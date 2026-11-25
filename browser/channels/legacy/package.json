@@ -1,0 +1,10 @@
+{
+  "name": "router-page-electron-legacy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Holds ONLY the pinned Electron runtime of the Legacy channel (ia32). See ../../README.md. Install with: npm run install:legacy",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "22.3.27"
+  }
+}

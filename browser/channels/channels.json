@@ -1,0 +1,23 @@
+{
+  "$comment": "Single source of truth for the two release channels (docs/platform-plan.md section 1). Read by scripts/, esbuild.mjs, electron-builder.config.cjs and test/helpers/channel.ts. A unit test keeps it in sync with package.json and channels/legacy/package.json.",
+  "modern": {
+    "id": "modern",
+    "label": "Modern",
+    "os": "Windows 10/11 (64-bit)",
+    "arch": "x64",
+    "electron": "42.11.18",
+    "electronPackageDir": ".",
+    "nodeTarget": "node24",
+    "chromeTarget": "chrome140"
+  },
+  "legacy": {
+    "id": "legacy",
+    "label": "Legacy",
+    "os": "Windows 7/8/8.1 and any 32-bit Windows",
+    "arch": "ia32",
+    "electron": "22.3.27",
+    "electronPackageDir": "channels/legacy",
+    "nodeTarget": "node16",
+    "chromeTarget": "chrome108"
+  }
+}

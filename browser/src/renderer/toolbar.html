@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+  <title>Router Page toolbar</title>
+  <link rel="stylesheet" href="toolbar.css">
+</head>
+<body>
+  <div class="row">
+    <button id="back" title="Back" disabled>&#8592;</button>
+    <button id="forward" title="Forward" disabled>&#8594;</button>
+    <button id="reload" title="Reload">&#8635;</button>
+    <input id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Router address, e.g. 192.168.1.1">
+    <button id="go">Go</button>
+  </div>
+  <div id="status" class="status"></div>
+  <div id="diag" class="diag" title="Connection diagnostics"></div>
+  <script src="toolbar.js"></script>
+</body>
+</html>

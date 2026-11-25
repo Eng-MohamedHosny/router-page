@@ -3,3 +3,6 @@ dist/
 out/
 .env
 *.log
+test-results/
+playwright-report/
+.tmp/

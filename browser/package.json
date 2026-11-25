@@ -1,0 +1,32 @@
+{
+  "name": "router-page-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Single-purpose browser for legacy router admin pages",
+  "license": "MIT",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node esbuild.mjs",
+    "start": "node esbuild.mjs && electron .",
+    "mock-router": "node test/mock-router/cli.ts",
+    "test": "vitest run",
+    "test:e2e": "node esbuild.mjs && playwright test",
+    "test:hg531": "node esbuild.mjs && playwright test --config playwright.hg531.config.ts"
+  },
+  "dependencies": {
+    "@peculiar/x509": "3.1.0",
+    "electron": "45.5.0",
+    "reflect-metadata": "0.2.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.10",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1",
+    "ws": "8.23.0"
+  }
+}

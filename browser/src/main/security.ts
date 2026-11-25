@@ -1,0 +1,213 @@
+/**
+ * Electron wiring of the security policy (plan 5.4, section 11 #1/#4/#5).
+ *
+ * Two sessions:
+ *  - ui     : toolbar only. Direct networking, nothing loads from the network.
+ *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
+ *             exclusively through the in-app proxy, locked down below.
+ */
+import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
+import type { RuntimeConfig } from './config';
+import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicResponse, type NavigationDecision } from './net-policy';
+import { classifyHostSync, resolveScope, normalizeHost } from './scope-policy';
+import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
+import { stripReferrerHeaders } from './proxy/headers';
+
+export const ROUTER_PARTITION = 'router';
+export const UI_PARTITION = 'ui';
+
+export interface SecurityContext {
+  config: RuntimeConfig;
+  state: ProxyState;
+  log: (m: string) => void;
+  /** Called when a top-level navigation hit a public address (offer system browser). */
+  onBlockedNavigation?: (url: string, decision: NavigationDecision) => void;
+  /** Per-host opt-in for public scripts (default empty => scripts from public hosts are blocked). */
+  allowPublicScriptHosts: Set<string>;
+}
+
+export interface Sessions {
+  ui: Session;
+  router: Session;
+}
+
+function denyAllPermissions(s: Session): void {
+  s.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  s.setPermissionCheckHandler(() => false);
+  s.setDevicePermissionHandler(() => false);
+}
+
+/** Creates both sessions and applies every session-level policy. */
+export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
+  const ui = session.fromPartition(UI_PARTITION);
+  const router = session.fromPartition(ROUTER_PARTITION);
+
+  denyAllPermissions(ui);
+  denyAllPermissions(router);
+  await ui.setProxy({ mode: 'direct' });
+
+  // A neutral UA without the "Electron/x" token (embedded routers sometimes sniff).
+  router.setUserAgent(router.getUserAgent().replace(/\s(Electron|router-page-browser)\/\S+/g, ''));
+
+  // Fixed proxy; '<-loopback>' removes Chromium's implicit loopback bypass so loopback is forced
+  // INTO the proxy, which refuses it in production and serves the mock router in test mode (#4).
+  await router.setProxy({
+    mode: 'fixed_servers',
+    proxyRules: `127.0.0.1:${ctx.state.port}`,
+    proxyBypassRules: '<-loopback>',
+  });
+
+  // Cert verification is bound to proxy state, not hostname guessing (#5).
+  router.setCertificateVerifyProc((request, callback) => {
+    callback(decideCertVerify({ hostname: request.hostname, certPem: request.certificate.data }, ctx.state));
+  });
+
+  installWebRequestPolicy(router, ctx);
+  installLoginHandler(ctx);
+  installWebContentsPolicy(router, ctx);
+  return { ui, router };
+}
+
+/** Supplies the proxy secret ONLY to our own proxy; answers router 401s via the test credentials, else cancels. */
+function installLoginHandler(ctx: SecurityContext): void {
+  app.on('login', (event, _wc, _request, authInfo, callback) => {
+    event.preventDefault();
+    if (authInfo.isProxy) {
+      if (authInfo.host === '127.0.0.1' && authInfo.port === ctx.state.port) {
+        callback(PROXY_USERNAME, ctx.state.secret);
+      } else {
+        callback(); // some other proxy asking: never hand it our secret
+      }
+      return;
+    }
+    // Router HTTP 401 (Basic/Digest). The interactive prompt arrives with M3; until then only the
+    // test-mode credentials are supplied and everything else is cancelled.
+    if (ctx.config.testAuth && classifyHostSync(authInfo.host, ctx.config.testMode) === 'private') {
+      callback(ctx.config.testAuth.username, ctx.config.testAuth.password);
+    } else {
+      callback();
+    }
+  });
+}
+
+/** Public sub-resource policy (#1): GET stylesheet/font/image only, scripts opt-in, no 3xx, no Referer/Origin. */
+function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
+  const publicRequestIds = new Set<number>();
+  const forget = (d: { id: number }) => void publicRequestIds.delete(d.id);
+
+  router.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    void (async () => {
+      try {
+        const url = new URL(details.url);
+        const isNet = ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol);
+        const scope = isNet
+          ? (await resolveScope(url.hostname, { testMode: ctx.config.testMode })).kind
+          : ('private' as const);
+        const initiator = details.referrer || (details as { initiator?: string }).initiator;
+        if (initiator && /^https?:/.test(initiator)) {
+          const init = classifyHostSync(new URL(initiator).hostname, ctx.config.testMode);
+          if (isPublicToPrivate(init, scope)) return callback({ cancel: true });
+        }
+        const decision = decideRequest({
+          url: details.url,
+          method: details.method,
+          resourceType: details.resourceType,
+          scope,
+          allowPublicScriptHosts: ctx.allowPublicScriptHosts,
+        });
+        if (!decision.allow) {
+          ctx.log(`blocked ${details.method} ${details.resourceType} ${details.url}: ${decision.reason}`);
+          if (details.resourceType === 'mainFrame') {
+            ctx.onBlockedNavigation?.(details.url, {
+              action: scope === 'public' ? 'external' : 'block',
+              reason: decision.reason,
+            });
+          }
+          return callback({ cancel: true });
+        }
+        if (decision.publicRequest) publicRequestIds.add(details.id);
+        callback({});
+      } catch {
+        callback({ cancel: true }); // fail closed
+      }
+    })();
+  });
+
+  router.webRequest.onBeforeSendHeaders({ urls: ['<all_urls>'] }, (details, callback) => {
+    if (publicRequestIds.has(details.id)) {
+      callback({ requestHeaders: stripReferrerHeaders(details.requestHeaders) as Record<string, string> });
+    } else callback({});
+  });
+
+  router.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (details, callback) => {
+    if (publicRequestIds.has(details.id) && shouldBlockPublicResponse(details.statusCode)) {
+      ctx.log(`blocked ${details.statusCode} redirect from public ${details.url}`);
+      return callback({ cancel: true });
+    }
+    callback({});
+  });
+  router.webRequest.onCompleted({ urls: ['<all_urls>'] }, forget);
+  router.webRequest.onErrorOccurred({ urls: ['<all_urls>'] }, forget);
+}
+
+/** Applies navigation/popup policy to EVERY webContents on the router session (popups included). */
+function installWebContentsPolicy(router: Session, ctx: SecurityContext): void {
+  app.on('web-contents-created', (_e, wc) => {
+    if (wc.session !== router) return;
+    hardenRouterContents(wc, ctx);
+  });
+}
+
+export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): void {
+  const check = (url: string): NavigationDecision => decideNavigation(url, ctx.config.testMode);
+
+  const guard = (event: { preventDefault(): void }, url: string) => {
+    const d = check(url);
+    if (d.action === 'allow') return;
+    event.preventDefault();
+    ctx.log(`navigation to ${url} ${d.action}: ${d.reason}`);
+    ctx.onBlockedNavigation?.(url, d);
+  };
+  wc.on('will-navigate', (e) => guard(e, e.url));
+  wc.on('will-redirect', (e) => guard(e, e.url));
+  wc.on('will-frame-navigate', (e) => guard(e, e.url));
+
+  // Popups: identical policy; allowed ones open as in-app child windows on the same router session.
+  wc.setWindowOpenHandler(({ url }) => {
+    const d = check(url);
+    if (d.action === 'allow') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 980,
+          height: 720,
+          autoHideMenuBar: true,
+          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+        },
+      };
+    }
+    ctx.log(`popup ${url} ${d.action}: ${d.reason}`);
+    ctx.onBlockedNavigation?.(url, d);
+    return { action: 'deny' };
+  });
+
+  // No WebRTC UDP outside the proxy (would leak LAN addresses and bypass the proxy).
+  wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+}
+
+/** Public link -> ask, then open in the system browser (http/https only). */
+export async function confirmOpenExternal(parent: BrowserWindow | undefined, url: string): Promise<void> {
+  if (!/^https?:\/\//i.test(url)) return;
+  const host = normalizeHost(new URL(url).hostname);
+  const opts = {
+    type: 'question' as const,
+    buttons: ['Open in system browser', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Public address',
+    message: `Router Page only opens router (private network) addresses.`,
+    detail: `Open ${host} in your system browser instead?`,
+  };
+  const r = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
+  if (r.response === 0) await shell.openExternal(url);
+}

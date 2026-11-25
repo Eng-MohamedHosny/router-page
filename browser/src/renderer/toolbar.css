@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 10px; font: 13px system-ui, sans-serif; background: #f3f4f6; color: #111; overflow: hidden; }
+.row { display: flex; gap: 6px; align-items: center; }
+button { padding: 5px 10px; border: 1px solid #b8bcc4; background: #fff; border-radius: 4px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+#address { flex: 1; padding: 6px 8px; border: 1px solid #b8bcc4; border-radius: 4px; font-size: 14px; }
+.status { margin-top: 6px; min-height: 16px; color: #b00020; }
+.diag { margin-top: 2px; min-height: 16px; color: #3b4351; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

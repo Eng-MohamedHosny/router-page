@@ -51,16 +51,27 @@ export async function launchApp(env: Record<string, string> = {}): Promise<Launc
   await detectSandbox();
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'routerpage-e2e-'));
   const logFile = path.join(userData, 'app.log');
-  const app = await _electron.launch({
-    executablePath: packagedExe ?? electronPath(),
-    args: [...(sandboxMode === 'no-sandbox' ? ['--no-sandbox'] : []), ...(packagedExe ? [] : [appDir])],
-    env: {
-      ...(process.env as Record<string, string>),
-      ROUTERPAGE_USER_DATA: userData,
-      ROUTERPAGE_LOG: process.env.ROUTERPAGE_LOG ?? logFile,
-      ...env,
-    },
-  });
+  // Occasionally (about 1 start in 20 here) a fresh Electron 42 start hangs before the app's main runs
+  // (empty userData, no self-test log). One quick retry instead of burning the whole 90 s hook timeout.
+  const start = () =>
+    _electron.launch({
+      executablePath: packagedExe ?? electronPath(),
+      args: [...(sandboxMode === 'no-sandbox' ? ['--no-sandbox'] : []), ...(packagedExe ? [] : [appDir])],
+      env: {
+        ...(process.env as Record<string, string>),
+        ROUTERPAGE_USER_DATA: userData,
+        ROUTERPAGE_LOG: process.env.ROUTERPAGE_LOG ?? logFile,
+        ...env,
+      },
+      timeout: 25_000,
+    });
+  let app: ElectronApplication;
+  try {
+    app = await start();
+  } catch (e) {
+    console.warn(`[e2e] Electron start failed (${(e as Error).message.split(String.fromCharCode(10))[0]}); retrying once`);
+    app = await start();
+  }
 
   // the app creates __rp asynchronously after `ready`
   for (let i = 0; i < 100; i++) {

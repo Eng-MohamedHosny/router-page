@@ -1,0 +1,68 @@
+// Shared state of the page view (one per window, reused by every tab that shows an internal screen).
+import type { AppInfo, FoundRouter, InternalPage, OpenError, OpenProgress, RouterStatus, SavedRouter, Settings, SettingsSection } from '../../../shared/contract';
+import { type ArtHandle, mountHero, mountRouterArt } from '../lib/art';
+import { h, icon } from '../lib/dom';
+import { S } from '../lib/strings';
+
+export interface PageState {
+  info: AppInfo;
+  settings: Settings;
+  routers: SavedRouter[];
+  status: Map<string, RouterStatus>;
+  route: { page: InternalPage | 'loading' | 'error'; section?: SettingsSection };
+  progress: OpenProgress | null;
+  error: OpenError | null;
+  hero: string;
+  /** per-screen UI state; reset on every route change */
+  ui: Record<string, any>;
+  scan: FoundRouter[] | null;
+}
+
+export interface Ctx {
+  st: PageState;
+  render(): void;
+  dark(): boolean;
+  /** a hero / router art host that survives re-renders while the same art + mode is shown */
+  art(key: string, id: string, kind: 'hero' | 'router' | 'steps', cls: string): HTMLElement;
+  setLit(key: string, n: number): void;
+}
+
+export function makeArtCache(dark: () => boolean) {
+  const nodes = new Map<string, { el: HTMLElement; handle: ArtHandle; sig: string; lit?: number }>();
+  return {
+    get(key: string, id: string, kind: 'hero' | 'router' | 'steps', cls: string): HTMLElement {
+      const sig = `${id}|${kind}|${dark()}`;
+      const cur = nodes.get(key);
+      if (cur && cur.sig === sig) { cur.el.className = cls; return cur.el; }
+      cur?.handle.dispose();
+      const el = h('div', { class: cls, role: 'img', 'aria-label': S.heroAlt });
+      // mount after insertion so the art can measure its box
+      const handle: ArtHandle = { item: null as never, setLit: () => undefined, dispose: () => undefined };
+      const entry: { el: HTMLElement; handle: ArtHandle; sig: string; lit?: number } = { el, handle, sig };
+      nodes.set(key, entry);
+      requestAnimationFrame(() => {
+        if (nodes.get(key) !== entry) return;
+        entry.handle = kind === 'hero' ? mountHero(el, id, dark()) : mountRouterArt(el, id, dark(), kind === 'steps');
+        if (entry.lit != null) entry.handle.setLit(entry.lit);
+      });
+      return el;
+    },
+    setLit(key: string, n: number) { const e = nodes.get(key); if (e) { e.lit = n; e.handle.setLit(n); } },
+    drop(keep: Set<string>) { for (const [k, v] of nodes) if (!keep.has(k)) { v.handle.dispose(); nodes.delete(k); } },
+  };
+}
+
+export const footer = () => h('div', { class: 'footer' },
+  h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), S.footerTls),
+  h('span', null, '·'), h('span', null, S.footerCerts), h('span', null, '·'), h('span', null, S.footerLocal));
+
+export function statusOf(st: PageState, id: string): RouterStatus['status'] {
+  return st.status.get(id)?.status ?? 'checking';
+}
+
+/** Right-click / ⋯ anchor in window coordinates (the page view sits under the chrome). */
+export function anchorFrom(e: MouseEvent, fromButton: boolean) {
+  const top = Number(getComputedStyle(document.documentElement).getPropertyValue('--rp-view-top').replace('px', '')) || 0;
+  if (fromButton) { const r = (e.currentTarget as Element).getBoundingClientRect(); return { x: r.left, y: r.top + top, width: r.width, height: r.height }; }
+  return { x: e.clientX, y: e.clientY + top, width: 0, height: 0 };
+}

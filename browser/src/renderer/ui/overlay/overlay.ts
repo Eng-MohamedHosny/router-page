@@ -1,0 +1,261 @@
+// The overlay view: ⋮ menu, router menu, add/edit dialog, diagnostics, confirm sign-in, find bar, toast.
+// Main sizes this view per request kind; menus/dialogs get the full window, find/toast tight rects.
+import type { DiagnosticsInfo, FindResult, OverlayRequest, RouterDraft, SavedRouter, Settings, ThemeId } from '../../../shared/contract';
+import { boot, rp } from '../lib/app';
+import { DIALOG_ICONS, iconSrc } from '../lib/catalog';
+import { h, icon, isIPv4, morph } from '../lib/dom';
+import { S } from '../lib/strings';
+
+const SWATCH: Record<ThemeId, [string, string]> = { sky: ['#0A7CC2', '#0F1115'], midnight: ['#0A7CC2', '#081120'], violet: ['#5B3DF5', '#0B0A18'] };
+
+interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; err: string; errField: string }
+
+export async function startOverlay(): Promise<void> {
+  const bridge = rp();
+  const root = document.getElementById('root')!;
+  let req: OverlayRequest | null = null;
+  let settings: Settings;
+  let routers: SavedRouter[] = [];
+  let diag: DiagnosticsInfo | null = null;
+  let find: FindResult = { query: '', activeMatch: 0, matches: 0 };
+  let form: Form | null = null;
+  let reqKey = '';
+
+  ({ settings } = await boot((s) => { settings = s; render(); }));
+  routers = await bridge.routers.list();
+  bridge.routers.onChange((l) => { routers = l; render(); });
+  bridge.diagnostics.onChange((d) => { diag = d; if (req?.kind === 'diagnostics') render(); });
+  bridge.find.onResult((r) => { find = r; if (req?.kind === 'find') render(); });
+  bridge.overlay.onRequest((r) => {
+    req = r;
+    const key = r ? JSON.stringify(r) : '';
+    const fresh = key !== reqKey;
+    reqKey = key;
+    if (fresh) {
+      form = null;
+      if (r?.kind === 'routerDialog') {
+        const ex = r.routerId ? routers.find((x) => x.id === r.routerId) : undefined;
+        const p = r.prefill ?? {};
+        form = {
+          id: ex?.id, name: p.name ?? ex?.name ?? '', ip: p.ip ?? ex?.ip ?? '', icon: p.icon ?? ex?.icon ?? 'white2c',
+          creds: p.rememberSignIn ?? !!ex?.creds, user: p.user ?? ex?.user ?? '', pass: '', hadCreds: !!ex?.creds, err: '', errField: '',
+        };
+      }
+      if (r?.kind === 'diagnostics') { diag = null; void bridge.diagnostics.get().then((d) => { diag = d; render(); }); }
+    }
+    render();
+    if (fresh) requestAnimationFrame(focusFirst);
+  });
+
+  const close = () => bridge.overlay.close();
+  const toast = (text: string, tone: 'ok' | 'bad' = 'ok') => bridge.overlay.toast({ tone, text });
+
+  function focusFirst(): void {
+    // menus take focus on the panel (arrow keys then move into the items), so nothing looks pre-selected
+    const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('.menu, .dialog input, .dialog button, .diag, .findbar input');
+    el?.focus();
+  }
+
+  // ---- keyboard: Esc closes; arrows move in menus; Tab stays inside dialogs
+  document.addEventListener('keydown', (e) => {
+    if (!req) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (req.kind === 'find') bridge.find.close(); else if (req.kind === 'confirmSignIn') bridge.overlay.respondSignIn(req.requestId, 'deny'); else close(); return; }
+    const menu = root.querySelector<HTMLElement>('.menu');
+    if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const items = [...menu.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      items[n]?.focus();
+    }
+    const trap = root.querySelector<HTMLElement>('.dialog, .menu, .diag');
+    if (trap && e.key === 'Tab') {
+      const f = [...trap.querySelectorAll<HTMLElement>('button:not([disabled]), input')];
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  const backdrop = (inner: Node, cls = 'backdrop') => h('div', { class: cls, style: { position: 'absolute', inset: '0' },
+    onMousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); },
+    onContextmenu: (e: MouseEvent) => { e.preventDefault(); if (e.target === e.currentTarget) close(); } }, inner);
+
+  // ------------------------------------------------------------------ ⋮ main menu
+  function mainMenu(r: Extract<OverlayRequest, { kind: 'mainMenu' }>): Node {
+    const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+    const sep = () => h('div', { class: 'sep', role: 'separator' });
+    const set = (p: Partial<Settings>) => void bridge.settings.set(p);
+    const zoomRow = h('div', { class: 'zoom-row-m' }, icon('search', 16, 2), h('span', { class: 'l' }, S.mm.zoom),
+      h('span', { class: 'zoom-grp' },
+        h('button', { 'aria-label': S.mm.zoomOut, onClick: () => bridge.browser.zoom(-1) }, '−'),
+        h('span', { 'aria-live': 'polite' }, settings.zoomPercent + '%'),
+        h('button', { 'aria-label': S.mm.zoomIn, onClick: () => bridge.browser.zoom(1) }, '+')),
+      h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
+    const themeRow = h('div', { class: 'theme-row' },
+      h('span', { class: 'h' }, icon('palette', 16, 2), h('span', null, S.mm.theme)),
+      h('span', { class: 'theme-opts', role: 'radiogroup', 'aria-label': S.mm.theme },
+        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), title: S.themeNames[t], onClick: () => set({ theme: t }) },
+          h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
+    const W = window.innerWidth;
+    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+      it(S.mm.newTab, 'plus', () => { bridge.tabs.newTab(); close(); }, 'Ctrl+T'),
+      it(S.mm.myRouters, 'router', () => { bridge.nav.showPage('routers'); close(); }, 'Ctrl+Shift+O'),
+      it(S.mm.addRouter, 'star', () => bridge.overlay.open({ kind: 'routerDialog', routerId: null }), 'Ctrl+D'),
+      sep(), zoomRow, themeRow,
+      it(S.mm.find, 'find', () => bridge.find.open(), 'Ctrl+F'),
+      it(S.mm.print, 'print', () => { bridge.browser.print(); close(); }, 'Ctrl+P'),
+      sep(),
+      it(S.mm.security, 'shield', () => { bridge.nav.showPage('settings', 'current', 'security'); close(); }),
+      it(S.mm.signins, 'key', () => { bridge.nav.showPage('settings', 'current', 'signins'); close(); }),
+      it(S.mm.clear, 'trash', () => { bridge.browser.clearBrowsingData(); close(); }, 'Ctrl+Shift+Del'),
+      sep(),
+      it(S.mm.settings, 'gear', () => { bridge.nav.showPage('settings', 'current', 'general'); close(); }),
+      it(S.mm.help, 'help', () => { bridge.browser.help(); close(); }, 'F1'),
+      it(S.mm.about, 'info', () => { bridge.nav.showPage('settings', 'current', 'about'); close(); }),
+      sep(),
+      it(S.mm.exit, 'exit', () => bridge.browser.exit())));
+  }
+
+  // ------------------------------------------------------------------ router menu
+  function routerMenu(r: Extract<OverlayRequest, { kind: 'routerMenu' }>): Node {
+    const R = routers.find((x) => x.id === r.routerId);
+    if (!R) { queueMicrotask(close); return h('div'); }
+    const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+    const sep = () => h('div', { class: 'sep', role: 'separator' });
+    const a = r.anchor;
+    const W = window.innerWidth, H = window.innerHeight;
+    let x = a.width > 0 ? a.x + a.width - 250 : a.x;
+    let y = a.width > 0 ? a.y + a.height + 4 : a.y;
+    x = Math.max(8, Math.min(x, W - 262));
+    y = Math.max(100, Math.min(y, H - 372));
+    return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, style: { left: x + 'px', top: y + 'px' } },
+      h('div', { class: 'menu-head' }, `${R.name} · ${R.ip}`),
+      it(S.rm.open, 'arrow', () => { bridge.nav.openRouter(R.id, 'current'); close(); }, 'Enter'),
+      it(S.rm.newTab, 'tab', () => { bridge.nav.openRouter(R.id, 'newTab'); close(); }, 'Ctrl+click'),
+      it(S.rm.newWindow, 'window', () => { bridge.nav.openRouter(R.id, 'newWindow'); close(); }, 'Shift+click'),
+      sep(),
+      it(S.rm.copy, 'copy', () => { void bridge.routers.copyIp(R.id).then(() => toast(S.tCopied(R.ip))); }),
+      it(S.rm.check, 'pulse', () => { void bridge.routers.check([R.id]).then(([s]) => s?.status === 'online' ? toast(S.tAnswered(R.name, s.ms ?? 3)) : toast(S.tNotAnswering(R.name), 'bad')); }),
+      R.creds
+        ? it(S.rm.forgetSignIn, 'key', () => { void bridge.routers.forgetSignIn(R.id).then(() => toast(S.tForgot(R.name))); })
+        : it(S.rm.saveSignIn, 'key', () => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id, prefill: { rememberSignIn: true } })),
+      it(S.rm.edit, 'edit', () => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id }), 'F2'),
+      sep(),
+      it(S.rm.remove, 'trash', () => { void bridge.routers.remove(R.id).then(() => toast(S.tRemoved(R.name), 'bad')); }, 'Del', true)));
+  }
+
+  // ------------------------------------------------------------------ add / edit dialog
+  function dialog(): Node {
+    const f = form!;
+    const isEdit = !!f.id;
+    const inp = (k: 'name' | 'ip' | 'user' | 'pass', attrs: Record<string, unknown>) => h('input', {
+      class: ['field', (k === 'user' || k === 'pass') && 'sm', f.errField === k || (k === 'pass' && f.errField === 'password') ? 'err' : null], value: f[k], 'data-k': 'dlg-' + k, autocomplete: 'off', spellcheck: 'false',
+      onInput: (e: Event) => { f[k] = (e.target as HTMLInputElement).value; if (f.err) { f.err = ''; f.errField = ''; render(); } },
+      onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') void save(); },
+      ...attrs,
+    });
+    const save = async () => {
+      const name = f.name.trim(), ip = f.ip.trim();
+      if (!name || !ip) { f.err = S.errNameIp; f.errField = !name ? 'name' : 'ip'; render(); return; }
+      if (!isIPv4(ip)) { f.err = S.errIp; f.errField = 'ip'; render(); return; }
+      const d: RouterDraft = { id: f.id, name, ip, icon: f.icon, rememberSignIn: f.creds };
+      if (f.creds) { d.user = f.user.trim(); if (f.pass) d.password = f.pass; }
+      else if (f.hadCreds) d.password = '';
+      const res = await bridge.routers.save(d);
+      if (!res.ok) { f.err = res.message; f.errField = res.field; render(); return; }
+      f.pass = '';
+      close();
+      toast(isEdit ? S.tSaved(res.router.name) : S.tAdded(res.router.name));
+    };
+    return h('div', { class: 'scrim', onMousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); } },
+      h('div', { class: 'dialog pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': isEdit ? S.dlgEdit : S.dlgAdd },
+        h('div', { class: 'dlg-head' }, h('h2', null, isEdit ? S.dlgEdit : S.dlgAdd), h('button', { class: 'x-btn', 'aria-label': S.close, onClick: close }, icon('close', 16, 2.2))),
+        h('div', { class: 'dlg-row' },
+          h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
+          h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { placeholder: S.ipPh }))),
+        h('div', { class: 'dlg-icons' }, h('span', { class: 'lbl' }, S.icon),
+          h('div', { class: 'row', role: 'radiogroup', 'aria-label': S.icon }, DIALOG_ICONS.map((id) =>
+            h('button', { class: 'dlg-icon', role: 'radio', 'aria-checked': String(f.icon === id), 'aria-label': S.iconLabel(id), onClick: () => { f.icon = id; render(); } }, h('img', { src: iconSrc(id), alt: '' }))))),
+        h('div', { class: 'creds', style: { 'margin-top': '0' } },
+          h('div', { class: 'creds-head' },
+            h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
+            h('span', { class: 't' }, h('b', null, S.rememberSignIn), h('span', null, S.rememberSignInNote))),
+          f.creds ? h('div', { class: 'creds-fields' },
+            inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
+            inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
+        h('div', { class: 'dlg-actions' },
+          isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(S.tRemoved(n), 'bad'); }); } }, S.remove) : null,
+          h('span', { class: 'err', role: 'alert' }, f.err),
+          h('button', { class: 'btn-ghost', onClick: close }, S.cancel),
+          h('button', { class: 'btn-primary', onClick: () => void save() }, isEdit ? S.saveChanges : S.addRouter))));
+  }
+
+  // ------------------------------------------------------------------ diagnostics popover
+  function diagnostics(r: Extract<OverlayRequest, { kind: 'diagnostics' }>): Node {
+    const W = window.innerWidth;
+    const d = diag;
+    const kv = (k: string, v: string | null | undefined, warn = false) => v ? h('div', { class: 'kv' }, h('span', null, k), h('b', { class: warn ? 'warn' : null }, v)) : null;
+    const c = d?.connection;
+    return backdrop(h('div', { class: 'diag pop', role: 'dialog', tabindex: '-1', 'aria-label': S.diagnostics, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+      h('div', { class: 'diag-title' }, icon('pulse', 18, 2), S.diagTitle),
+      !d ? h('div', { class: 'diag-note' }, icon('spinner', 14, 2.6, { class: 'spin' }))
+        : c ? h('div', { class: 'diag-sec' },
+          kv(S.diagRows.address, d.address), kv(S.diagRows.mode, S.diagModes[c.mode]), kv(S.diagRows.tls, c.tlsVersion, true), kv(S.diagRows.cipher, c.cipher),
+          kv(S.diagRows.cert, c.certSubject), kv(S.diagRows.valid, c.certValidTo), kv(S.diagRows.handshake, c.handshakeMs != null ? c.handshakeMs + ' ms' : null),
+          c.certProblems.length ? kv(S.diagRows.problems, c.certProblems.join(' · '), true) : null)
+        : h('div', { class: 'diag-note' }, S.diagInternal),
+      d ? h('div', { class: 'diag-sec' }, h('h4', null, S.diagNetwork),
+        kv(S.diagWifi, d.network.wifiName ?? 'Ethernet'), kv(S.diagPc, d.network.pcIp), kv(S.diagGateway, d.network.gateway),
+        kv(S.diagApp, S.diagAppLine(d.app.version, d.app.channel === 'modern' ? 'Modern' : 'Legacy', d.app.lowResource, d.app.hardwareAcceleration))) : null,
+      h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => toast(S.tReportCopied)); } }, icon('copy', 15, 2), S.copyReport))));
+  }
+
+  // ------------------------------------------------------------------ confirm sign-in (not on the canvas; same style as the dialog)
+  function confirm(r: Extract<OverlayRequest, { kind: 'confirmSignIn' }>): Node {
+    const ans = (a: 'allow' | 'allow-and-update' | 'deny') => bridge.overlay.respondSignIn(r.requestId, a);
+    const cert = r.reason === 'cert-changed';
+    return h('div', { class: 'scrim' },
+      h('div', { class: 'dialog narrow pop', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name) },
+        h('div', { class: 'dlg-title-row' }, h('span', { class: ['dlg-ic', cert && 'warn'] }, icon(cert ? 'shield' : 'key', 22, 2)), h('h2', null, cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name))),
+        h('p', { class: 'dlg-text' }, cert ? S.csCertText(r.ip) : S.csAskText(r.user, r.ip)),
+        h('div', { class: 'dlg-actions' },
+          h('span', { class: 'grow' }),
+          h('button', { class: 'btn-ghost', onClick: () => ans('deny') }, cert ? S.csCertDeny : S.csAskDeny),
+          cert ? h('button', { class: 'btn-secondary', onClick: () => ans('allow') }, S.csCertAllow) : null,
+          h('button', { class: 'btn-primary', 'data-autofocus': '', onClick: () => ans(cert ? 'allow-and-update' : 'allow') }, cert ? S.csCertUpdate : S.csAskAllow))));
+  }
+
+  // ------------------------------------------------------------------ find bar + toast (tight bounds)
+  function findBar(): Node {
+    return h('div', { class: 'findbar', role: 'search' },
+      icon('search', 16, 2),
+      h('input', { type: 'text', 'aria-label': S.findPh, placeholder: S.findPh, value: find.query, 'data-k': 'find', 'data-autofocus': '',
+        onInput: (e: Event) => bridge.find.query((e.target as HTMLInputElement).value),
+        onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { if (e.shiftKey) bridge.find.prev(); else bridge.find.next(); } } }),
+      h('span', { class: 'count', 'aria-live': 'polite' }, S.findCount(find.activeMatch, find.matches)),
+      h('button', { class: 'tb-btn', 'aria-label': S.findPrev, onClick: () => bridge.find.prev() }, icon('chevronUp', 16, 2)),
+      h('button', { class: 'tb-btn', 'aria-label': S.findNext, onClick: () => bridge.find.next() }, icon('chevronDown', 16, 2)),
+      h('button', { class: 'tb-btn', 'aria-label': S.findClose, onClick: () => bridge.find.close() }, icon('close', 14, 2.2)));
+  }
+
+  function render(): void {
+    const r = req;
+    let n: Node | null = null;
+    if (!r) n = null;
+    else if (r.kind === 'mainMenu') n = mainMenu(r);
+    else if (r.kind === 'routerMenu') n = routerMenu(r);
+    else if (r.kind === 'routerDialog') n = form ? dialog() : null;
+    else if (r.kind === 'diagnostics') n = diagnostics(r);
+    else if (r.kind === 'confirmSignIn') n = confirm(r);
+    else if (r.kind === 'find') n = findBar();
+    else if (r.kind === 'toast') n = h('div', { class: ['toast', r.toast.tone === 'bad' && 'bad'], role: 'status' }, h('span', { class: 'dot' }), h('span', { class: 't' }, r.toast.text));
+    morph(root, n);
+  }
+  // main sizes this view per request kind, possibly after the request arrives: lay out again on resize
+  window.addEventListener('resize', () => render());
+  render();
+}

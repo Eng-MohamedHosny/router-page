@@ -1,0 +1,108 @@
+// Start page (00 Final + 00d start view) and My routers (00c / 00d routers view).
+import type { SavedRouter } from '../../../shared/contract';
+import { rp } from '../lib/app';
+import { iconSrc } from '../lib/catalog';
+import { h, icon } from '../lib/dom';
+import { S } from '../lib/strings';
+import { anchorFrom, type Ctx, footer, statusOf } from './ctx';
+
+const COMMON_IPS = ['192.168.1.1', '192.168.0.1', '192.168.1.254', '10.0.0.1'];
+
+function openFromEvent(r: SavedRouter, e: MouseEvent): void {
+  rp().nav.openRouter(r.id, e.ctrlKey || e.metaKey || e.button === 1 ? 'newTab' : e.shiftKey ? 'newWindow' : 'current');
+}
+function routerMenu(r: SavedRouter, e: MouseEvent, fromButton: boolean): void {
+  e.preventDefault();
+  e.stopPropagation();
+  window.dispatchEvent(new CustomEvent('rp-menu-for', { detail: r.id }));
+  rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: anchorFrom(e, fromButton) });
+}
+function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
+  if (e.key === 'F2') { e.preventDefault(); rp().overlay.open({ kind: 'routerDialog', routerId: r.id }); }
+  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left, y: rr.bottom, width: 0, height: 0 } }); }
+  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left + 20, y: rr.top + 20, width: 0, height: 0 } }); }
+}
+
+export function startScreen(c: Ctx): Node[] {
+  const { st } = c;
+  const bridge = rp();
+  const ip: string = c.st.ui.ip ?? '';
+  const submit = (target: 'current' | 'newTab' = 'current') => { const v = (c.st.ui.ip ?? '').trim(); if (v) bridge.nav.open(v, target); };
+  const recent = st.settings.recentIps.slice(0, 2);
+  const chips = [
+    ...recent.map((x) => ({ ip: x, recent: true })),
+    ...COMMON_IPS.filter((x) => !recent.includes(x)).map((x) => ({ ip: x, recent: false })),
+  ].slice(0, 5);
+
+  const card = h('div', { class: 'hero-card glass' },
+    h('div', { class: 'hero-glow', 'aria-hidden': 'true' }),
+    c.art('hero', st.hero, 'hero', 'hero-slot'),
+    h('h1', null, S.startTitle),
+    h('p', { class: 'lead' }, S.startLead),
+    h('div', { class: 'ipfield' },
+      icon('router', 20, 2),
+      h('input', { type: 'text', 'aria-label': S.routerAddress, placeholder: S.ipPlaceholder, value: ip, spellcheck: 'false', autocomplete: 'off', 'data-k': 'start-ip',
+        onInput: (e: Event) => { c.st.ui.ip = (e.target as HTMLInputElement).value; },
+        onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') submit(e.altKey ? 'newTab' : 'current'); } }),
+      h('button', { class: 'btn-primary', onClick: (e: MouseEvent) => submit(e.ctrlKey ? 'newTab' : 'current') }, S.open, icon('arrow', 16, 2.2))),
+    h('div', { class: 'chips' }, chips.map((x) =>
+      h('button', { class: 'chip', title: x.recent ? S.openedBefore : S.commonAddress, onClick: () => { c.st.ui.ip = x.ip; c.render(); } },
+        x.recent ? icon('clock', 12, 2.4, { label: S.openedBefore }) : null, x.ip))));
+
+  const minis = st.routers.slice(0, 4).map((r) => {
+    const off = statusOf(st, r.id) === 'offline';
+    return h('button', { class: 'mini', title: S.rightClickMore, 'aria-label': S.openAt(r.name, r.ip),
+      onClick: (e: MouseEvent) => openFromEvent(r, e), onAuxclick: (e: MouseEvent) => { if (e.button === 1) openFromEvent(r, e); },
+      onContextmenu: (e: MouseEvent) => routerMenu(r, e, false), onKeydown: (e: KeyboardEvent) => routerKeys(r, e) },
+      h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null }),
+      h('span', { class: 't' }, h('span', { class: 'n' }, r.name), h('span', { class: 'ip' }, h('span', { class: ['dot', off && 'off'] }), r.ip)));
+  });
+
+  return [
+    h('div', { class: 'start' }, card,
+      st.routers.length ? h('div', { class: 'strip-head' },
+        h('span', { class: 'lbl' }, S.yourRouters),
+        h('button', { class: 'link', onClick: () => bridge.nav.showPage('routers') }, S.seeAll(st.routers.length), icon('chevron', 14, 2.4))) : null,
+      st.routers.length ? h('div', { class: 'minis' }, minis) : null),
+    footer(),
+  ];
+}
+
+export function routersScreen(c: Ctx): Node[] {
+  const { st } = c;
+  const bridge = rp();
+  const q: string = (st.ui.q ?? '').trim().toLowerCase();
+  const shown = st.routers.filter((r) => !q || r.name.toLowerCase().includes(q) || r.ip.includes(q));
+  const tiles = shown.map((r) => {
+    const s = statusOf(st, r.id);
+    const off = s === 'offline';
+    return h('div', { class: ['tile glass', st.ui.menuFor === r.id && 'menu-open'], onContextmenu: (e: MouseEvent) => routerMenu(r, e, false) },
+      h('button', { class: 'tile-open', 'aria-label': S.openAt(r.name, r.ip),
+        onClick: (e: MouseEvent) => openFromEvent(r, e), onAuxclick: (e: MouseEvent) => { if (e.button === 1) openFromEvent(r, e); },
+        onKeydown: (e: KeyboardEvent) => routerKeys(r, e) },
+        h('span', { class: ['tile-status', off && 'off', s === 'checking' && 'checking'] }, s === 'online' ? S.online : off ? S.offline : S.checking),
+        h('span', { class: 'thumb' }, h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null })),
+        h('span', { class: 'tile-name' }, r.name),
+        h('span', { class: 'tile-ip' }, r.ip),
+        h('span', { class: ['tile-cred', r.creds && 'on'] }, icon(r.creds ? 'key' : 'lock', 13, 2.2), r.creds ? S.signsInAs(r.user || 'admin') : S.asksForSignIn)),
+      h('button', { class: 'tile-more', 'aria-label': S.moreFor(r.name), 'aria-haspopup': 'menu', onClick: (e: MouseEvent) => routerMenu(r, e, true) }, icon('dotsH', 16)));
+  });
+  const add = () => bridge.overlay.open({ kind: 'routerDialog', routerId: null });
+  return [
+    h('div', { class: 'routers' },
+      h('div', { class: 'routers-head' },
+        h('div', { class: 't' }, h('h1', null, S.myRouters), h('p', null, S.routersLead(st.routers.length))),
+        h('div', { class: 'search' }, icon('search', 15, 2),
+          h('input', { type: 'search', 'aria-label': S.searchRouters, placeholder: S.searchPlaceholder, value: st.ui.q ?? '', 'data-k': 'search',
+            onInput: (e: Event) => { st.ui.q = (e.target as HTMLInputElement).value; c.render(); } })),
+        h('button', { class: 'btn-primary add-btn', onClick: add }, icon('plus', 16, 2.4), S.addRouter)),
+      h('div', { class: 'grid' },
+        tiles,
+        q && !shown.length ? h('div', { class: 'empty' }, S.noMatches) : null,
+        h('button', { class: 'tile-add', onClick: add },
+          h('span', { class: 'plus' }, icon('plus', 20, 2.4)),
+          h('span', { class: 'a' }, S.addARouter),
+          h('span', { class: 'b' }, S.addARouterSub)))),
+    footer(),
+  ];
+}

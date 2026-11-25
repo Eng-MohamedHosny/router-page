@@ -1,0 +1,59 @@
+/* GENERATED: drawn router styles from the canvas. */
+
+.art svg{width:100%;height:100%;display:block;overflow:visible}
+.art{--acc:#2f7bff;--scr:#e8edf6}
+.art.dark{--acc:#5aa6ff;--scr:#cfd9ea}
+.bob{animation:bob 3.2s ease-in-out infinite}
+.art:hover .bob{animation:hop .9s cubic-bezier(.3,.7,.4,1) infinite}
+.art:active .bob{animation:squash .35s ease-out}
+.shadow{transform-box:fill-box;transform-origin:center;animation:shd 3.2s ease-in-out infinite}
+.art:hover .shadow{animation:shdhop .9s cubic-bezier(.3,.7,.4,1) infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}12%{transform:translateY(0) scale(1.04,.96)}45%{transform:translateY(-34px) scale(.98,1.03)}80%{transform:translateY(0) scale(1.03,.97)}}
+@keyframes squash{0%{transform:scale(1)}40%{transform:scale(1.06,.9)}100%{transform:scale(1)}}
+@keyframes shd{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.9);opacity:.75}}
+@keyframes shdhop{0%,100%{transform:scale(1);opacity:1}45%{transform:scale(.7);opacity:.45}}
+/* network */
+.net .wire{fill:none;stroke:var(--acc);stroke-width:2.4;stroke-dasharray:9 8;animation:flow 1.1s linear infinite;opacity:.85}
+.net .pkt{fill:var(--acc);filter:drop-shadow(0 0 4px var(--acc))}
+.net .link:nth-child(odd) .wire{animation-direction:reverse}
+.net:hover .wire{animation-duration:.45s;stroke-width:3}
+@keyframes flow{to{stroke-dashoffset:-34}}
+.net .dev .bob{animation-delay:var(--d)}
+.net .dev{cursor:pointer}
+.net .dev:hover .bob{animation:hop .8s cubic-bezier(.3,.7,.4,1) infinite}
+.net .router .bob{animation:bob 3.2s ease-in-out infinite}
+.net .led{fill:#9dff3d;animation:led 1.4s steps(1) infinite;animation-delay:calc(var(--i) * .18s)}
+@keyframes led{0%,100%{opacity:1}50%{opacity:.25}}
+.net .ant{animation:sway 4s ease-in-out infinite;animation-delay:calc(var(--i) * -1.3s)}
+@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.net .arc{opacity:0;animation:arc 1.8s ease-out infinite;animation-delay:calc(var(--i) * .25s)}
+@keyframes arc{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+.net .tile{animation:led 2.4s steps(1) infinite;animation-delay:calc(var(--i) * .3s)}
+/* front */
+.front .ico{color:#2a3a4a;transition:color .3s;animation:icon 4.8s infinite;animation-delay:calc(var(--i) * .35s)}
+.front text{font:600 8.5px 'Inter',system-ui,sans-serif;letter-spacing:.06em;fill:currentColor}
+@keyframes icon{0%,8%{color:#26323e;filter:none}14%,82%{color:#38c6ff;filter:drop-shadow(0 0 4px #38c6ff)}90%,100%{color:#26323e;filter:none}}
+.front .ant-l{animation:swl 3.6s ease-in-out infinite}.front .ant-r{animation:swr 3.6s ease-in-out infinite}
+@keyframes swl{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(1deg)}}
+@keyframes swr{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-1deg)}}
+.front .wave{transform-box:fill-box;transform-origin:center;opacity:0;animation:wave 2.4s ease-out infinite;animation-delay:calc(var(--i) * .8s)}
+@keyframes wave{0%{transform:scale(.4);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.art.dark .front path[fill="url(#ftop)"]{stroke:#5b6170;stroke-width:1}
+/* paddle */
+.pad .led{fill:#1b2a3a;animation:chase 1.8s infinite;animation-delay:calc(var(--i) * .15s)}
+@keyframes chase{0%,100%{fill:#1b2a3a;filter:none}15%,45%{fill:#4fb2ff;filter:drop-shadow(0 0 5px #4fb2ff)}}
+.pad .ant{animation:sway 3.6s ease-in-out infinite;animation-delay:calc(var(--i) * -1.1s)}
+.pad .wps{animation:led 2s steps(1) infinite}
+.art:hover .pad .ant{animation-duration:.6s}
+/* app icon */
+.app .tile{transform-box:fill-box;transform-origin:50% 100%;animation:bob 3.2s ease-in-out infinite}
+.art:hover .app .tile{animation:hop .9s cubic-bezier(.3,.7,.4,1) infinite}
+.app .wf{animation:wf 2.4s infinite;animation-delay:calc(var(--i) * .3s + .3s)}
+@keyframes wf{0%,10%{opacity:.18}25%,80%{opacity:1}100%{opacity:.18}}
+.app .aled{animation:led 1.6s steps(1) infinite;animation-delay:calc(var(--i) * .2s)}
+.app .halo{animation:halo 3s ease-in-out infinite}
+@keyframes halo{0%,100%{opacity:.25}50%{opacity:.5}}
+.app .ant{animation:sway 4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.art *{animation:none!important}}
+

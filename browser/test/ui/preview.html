@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Router Page UI preview</title>
+<link rel="stylesheet" href="preview.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="ctl">
+  <b>Router Page UI preview</b>
+  <label>Screen
+    <select id="scenario">
+      <option value="">Live (start)</option>
+      <option value="start">Start</option>
+      <option value="routers">My routers</option>
+      <option value="routers:routerMenu">My routers + router menu</option>
+      <option value="start:menu">⋮ menu</option>
+      <option value="routers:dialogAdd">Add router dialog</option>
+      <option value="routers:dialogEdit">Edit router dialog</option>
+      <option value="loading:2">Loading</option>
+      <option value="error">Error</option>
+      <option value="router">Router page + banner</option>
+      <option value="router:find">Find bar</option>
+      <option value="router:diagnostics">Diagnostics</option>
+      <option value="start:toast">Toast</option>
+      <option value="router:confirmAsk">Confirm sign-in (ask)</option>
+      <option value="router:confirmCert">Confirm sign-in (certificate)</option>
+      <option value="settings:security">Settings · Security</option>
+      <option value="settings:appearance">Settings · Appearance</option>
+      <option value="settings:general">Settings · General</option>
+      <option value="settings:about">Settings · About</option>
+      <option value="onboarding">Onboarding</option>
+    </select>
+  </label>
+  <label>Theme <select id="theme"><option value="sky">sky</option><option value="midnight">midnight</option><option value="violet">violet</option></select></label>
+  <label>Mode <select id="mode"><option value="light">light</option><option value="dark">dark</option><option value="system">system</option></select></label>
+  <label>Channel <select id="channel"><option value="modern">modern</option><option value="legacy">legacy</option></select></label>
+  <label><input type="checkbox" id="lowres"> Low-resource</label>
+  <button id="live" title="Turn timers back on after a fixed screen">Live</button>
+</header>
+<div id="frame"></div>
+<script src="host.js"></script>
+</body>
+</html>

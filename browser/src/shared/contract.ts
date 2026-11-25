@@ -1,5 +1,5 @@
 /**
- * UI <-> main-process contract (v1). THE single source of truth shared by:
+ * UI <-> main-process contract (v2, frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
@@ -9,6 +9,12 @@
  *     Electron safeStorage (Windows DPAPI).
  *   - Renderers never touch the network or the router session. Everything goes through these calls.
  *   - Every payload is plain JSON (structured-clone safe). No functions, no class instances.
+ *   - SCOPE: tabs.*, screen.*, overlay.*, find.*, diagnostics.* and window.* are scoped to the BrowserWindow the
+ *     calling view lives in (OpenTarget 'newWindow' creates an independent window). settings.* and routers.*
+ *     are app-wide and pushed to every window.
+ *   - ROLES: each UI view gets only the subset of RpBridge listed in ROLE_API for its role. Main enforces it
+ *     (ipc-guard), and the mock enforces it too, so a screen calling a method outside its role fails in the
+ *     preview already.
  */
 
 // ------------------------------------------------------------------ app & settings
@@ -120,6 +126,7 @@ export interface FoundRouter {
 // ------------------------------------------------------------------ tabs & navigation
 
 export type InternalPage = 'start' | 'routers' | 'settings' | 'onboarding';
+export type SettingsSection = 'general' | 'appearance' | 'security' | 'signins' | 'routers' | 'about';
 
 export interface TabInfo {
   id: string;
@@ -169,8 +176,42 @@ export interface OpenError {
 export interface PageBanner {
   tabId: string;
   tls: string;
+  /** true ONLY after main VERIFIED the saved sign-in succeeded (never optimistic) */
   signedInAutomatically: boolean;
   user: string | null;
+}
+
+/** Everything the active tab's content screen needs, so a freshly mounted page never misses a push. */
+export interface ScreenState {
+  tabId: string;
+  progress: OpenProgress | null;
+  error: OpenError | null;
+  banner: PageBanner | null;
+}
+
+/** Connection diagnostics popover (toolbar pulse button). */
+export interface DiagnosticsInfo {
+  tabId: string;
+  address: string | null;
+  /** null on internal pages */
+  connection: {
+    mode: 'tls-mitm' | 'http-forward' | 'raw-tunnel' | 'blocked';
+    tlsVersion: string | null;
+    cipher: string | null;
+    rung: number | null;
+    certProblems: string[];
+    certSubject: string | null;
+    certValidTo: string | null;
+    handshakeMs: number | null;
+  } | null;
+  network: NetworkInfo;
+  app: { version: string; channel: ChannelId; lowResource: boolean; hardwareAcceleration: boolean };
+}
+
+export interface FindResult {
+  query: string;
+  activeMatch: number;
+  matches: number;
 }
 
 // ------------------------------------------------------------------ menus, dialogs, toasts (overlay layer)
@@ -178,13 +219,35 @@ export interface PageBanner {
 /** Rect in WINDOW coordinates (CSS px) the menu is anchored to. */
 export interface AnchorRect { x: number; y: number; width: number; height: number }
 
+/**
+ * What the overlay view renders. Main sizes the overlay view per kind, and the UI must lay out inside it:
+ *   mainMenu / routerMenu / routerDialog / diagnostics / confirmSignIn -> FULL window (outside click closes)
+ *   find  -> a tight rect, top-right just under the chrome: 380 x 56 px, 12px from the right edge
+ *   toast -> a tight rect, bottom-centre: 360 x 56 px, its bottom 60px above the window bottom
+ * (A full-window view would swallow every click on the page, so toasts and find never use full window.)
+ * When idle the overlay view is detached / 0x0.
+ */
 export type OverlayRequest =
   | { kind: 'mainMenu'; anchor: AnchorRect }
   | { kind: 'routerMenu'; routerId: string; anchor: AnchorRect }
   | { kind: 'routerDialog'; routerId: string | null; prefill?: Partial<RouterDraft> }
-  | { kind: 'diagnostics'; anchor: AnchorRect };
+  | { kind: 'diagnostics'; anchor: AnchorRect }
+  | {
+      kind: 'confirmSignIn';
+      requestId: string;
+      routerId: string;
+      name: string;
+      ip: string;
+      user: string;
+      /** 'ask' = askBeforeSavedSignIn is on; 'cert-changed' = the router's certificate differs from the one trusted at save time */
+      reason: 'ask' | 'cert-changed';
+    }
+  | { kind: 'find' }
+  | { kind: 'toast'; toast: Toast };
 
 export interface Toast { tone: 'ok' | 'bad'; text: string }
+
+export type SignInAnswer = 'allow' | 'allow-and-update' | 'deny';
 
 // ------------------------------------------------------------------ the bridge
 
@@ -208,8 +271,8 @@ export interface RpBridge {
     save(draft: RouterDraft): Promise<SaveResult>;
     remove(id: string): Promise<void>;
     forgetSignIn(id: string): Promise<void>;
-    /** re-check reachability now; results arrive via onStatus */
-    check(ids?: string[]): void;
+    /** re-check reachability now; resolves with the results (also pushed via onStatus). "Check connection" toasts from this. */
+    check(ids?: string[]): Promise<RouterStatus[]>;
     onChange(cb: (list: SavedRouter[]) => void): Unsubscribe;
     onStatus(cb: (s: RouterStatus[]) => void): Unsubscribe;
     copyIp(id: string): Promise<void>;
@@ -227,7 +290,7 @@ export interface RpBridge {
     forward(): void;
     reload(): void;
     home(): void;
-    showPage(page: InternalPage, target?: OpenTarget): void;
+    showPage(page: InternalPage, target?: OpenTarget, section?: SettingsSection): void;
     /** error page "Use x.x.x.x": updates the saved router's ip and retries */
     useFoundIp(routerId: string, ip: string): void;
   };
@@ -239,6 +302,10 @@ export interface RpBridge {
   };
   /** pushes for the content screens of the ACTIVE tab */
   screen: {
+    /** current state of the active tab's screen: call on mount, then follow the pushes */
+    getCurrent(): Promise<ScreenState>;
+    /** the internal page / settings section the page view should show (pushed on tab switch & showPage) */
+    onRoute(cb: (r: { page: InternalPage | 'loading' | 'error'; section?: SettingsSection }) => void): Unsubscribe;
     onProgress(cb: (p: OpenProgress) => void): Unsubscribe;
     onError(cb: (e: OpenError) => void): Unsubscribe;
     onBanner(cb: (b: PageBanner | null) => void): Unsubscribe;
@@ -249,13 +316,29 @@ export interface RpBridge {
     /** overlay view: the request it must render (null = hide) */
     onRequest(cb: (req: OverlayRequest | null) => void): Unsubscribe;
     close(): void;
+    /** shows a toast (main opens the overlay in toast bounds for 2.6 s) */
     toast(t: Toast): void;
-    onToast(cb: (t: Toast) => void): Unsubscribe;
+    /** answer a confirmSignIn request */
+    respondSignIn(requestId: string, answer: SignInAnswer): void;
+  };
+  find: {
+    /** opens the find bar (overlay kind 'find') for the active router tab */
+    open(): void;
+    query(text: string): void;
+    next(): void;
+    prev(): void;
+    close(): void;
+    onResult(cb: (r: FindResult) => void): Unsubscribe;
+  };
+  diagnostics: {
+    get(): Promise<DiagnosticsInfo>;
+    onChange(cb: (d: DiagnosticsInfo) => void): Unsubscribe;
+    /** copies a sanitized report (no cookies/passwords; private IPs masked) to the clipboard */
+    copyReport(): Promise<void>;
   };
   browser: {
     zoom(delta: -1 | 0 | 1): void;
     fullscreen(): void;
-    find(): void;
     print(): void;
     clearBrowsingData(): void;
     help(): void;
@@ -268,6 +351,48 @@ export interface RpBridge {
     onMaximized(cb: (maximized: boolean) => void): Unsubscribe;
   };
 }
+
+// ------------------------------------------------------------------ roles
+
+export type UiRole = 'chrome' | 'page' | 'overlay';
+
+/**
+ * Which `area.method` each view may call. Main rejects everything else (ipc-guard), and the mock throws.
+ * Subscriptions (on*) and getters are included where listed.
+ */
+export const ROLE_API: Record<UiRole, readonly string[]> = {
+  chrome: [
+    'app.info', 'settings.get', 'settings.set:appearance', 'settings.onChange',
+    'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.onChange',
+    'nav.open', 'nav.back', 'nav.forward', 'nav.reload', 'nav.home', 'nav.showPage',
+    'screen.getCurrent', 'screen.onBanner',
+    'overlay.open:mainMenu', 'overlay.open:diagnostics',
+    'routers.list', 'routers.onChange', 'routers.onStatus',
+    'window.minimize', 'window.toggleMaximize', 'window.close', 'window.onMaximized',
+  ],
+  page: [
+    'app.info', 'settings.get', 'settings.set', 'settings.onChange',
+    'routers.list', 'routers.onChange', 'routers.onStatus', 'routers.check', 'routers.copyIp', 'routers.forgetSignIn',
+    'network.info', 'network.scan',
+    'nav.open', 'nav.openRouter', 'nav.showPage', 'nav.useFoundIp', 'nav.reload',
+    'tabs.onChange',
+    'screen.getCurrent', 'screen.onRoute', 'screen.onProgress', 'screen.onError',
+    'overlay.open:routerMenu', 'overlay.open:routerDialog', 'overlay.toast',
+    'diagnostics.copyReport',
+  ],
+  overlay: [
+    'app.info', 'settings.get', 'settings.set:appearance', 'settings.onChange',
+    'routers.list', 'routers.onChange', 'routers.save', 'routers.remove', 'routers.forgetSignIn', 'routers.check', 'routers.copyIp',
+    'nav.openRouter', 'nav.showPage', 'tabs.newTab',
+    'overlay.onRequest', 'overlay.close', 'overlay.toast', 'overlay.respondSignIn', 'overlay.open:routerDialog',
+    'find.query', 'find.next', 'find.prev', 'find.close', 'find.onResult',
+    'diagnostics.get', 'diagnostics.onChange', 'diagnostics.copyReport',
+    'browser.zoom', 'browser.fullscreen', 'browser.print', 'browser.clearBrowsingData', 'browser.help', 'browser.exit',
+    'find.open',
+  ],
+};
+// 'settings.set:appearance' = only theme / mode / zoomPercent; security switches only from the page role
+// (the Settings screen). 'overlay.open:<kind>' = only that overlay kind.
 
 declare global {
   interface Window {

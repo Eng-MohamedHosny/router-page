@@ -42,7 +42,17 @@ if (existsSync('src/renderer/ui/entries')) {
   const entries = readdirSync('src/renderer/ui/entries').filter((f) => f.endsWith('.ts')).map((f) => `src/renderer/ui/entries/${f}`);
   if (entries.length) {
     await build({ ...common, entryPoints: entries, outdir: `${out}/ui`, platform: 'browser', format: 'iife',
-      target: ch.chromeTarget, loader: { '.woff2': 'file', '.webp': 'file', '.png': 'file', '.svg': 'text', '.glb': 'file' } });
+      target: ch.chromeTarget, loader: { '.woff2': 'file', '.webp': 'file', '.png': 'file', '.svg': 'text' } });
+  }
+}
+// Modern-only entries (the 3D hero: three.js + the GLB). NEVER built for Legacy, so dist/legacy has zero
+// three.js bytes. The GLB is embedded as a Uint8Array (binary loader) and parsed with GLTFLoader.parse(),
+// so no fetch is needed and CSP connect-src stays 'none'.
+if (channelId === 'modern' && existsSync('src/renderer/ui/entries-modern')) {
+  const entries = readdirSync('src/renderer/ui/entries-modern').filter((f) => f.endsWith('.ts')).map((f) => `src/renderer/ui/entries-modern/${f}`);
+  if (entries.length) {
+    await build({ ...common, entryPoints: entries, outdir: `${out}/ui`, platform: 'browser', format: 'iife',
+      target: ch.chromeTarget, loader: { '.glb': 'binary', '.webp': 'file', '.png': 'file' } });
   }
 }
 if (existsSync('src/renderer/ui/public')) cpSync('src/renderer/ui/public', `${out}/ui`, { recursive: true });

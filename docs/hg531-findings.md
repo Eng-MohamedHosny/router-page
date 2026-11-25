@@ -11,7 +11,7 @@ Run on 2026-11-25 with `npm run test:hg531` (from `browser/`) against `http://19
 | `http://192.168.1.250/` | `307 Location: https://192.168.1.250/` followed by the app |
 | Upstream TLS via the in-app proxy | ladder **rung 1** (TLS 1.0-1.2 offered) -> **TLSv1.1**, cipher **AES256-SHA** |
 | Upstream certificate | `CN=mediarouter.home`, expired 2026-07-09, hostname mismatch (shown in the toolbar as `expired, hostname-mismatch`) |
-| Login page renders | `#txt_Username` present, `window.__ieFallbackUsed`-style fallbacks stay inert |
+| Login page renders | `#txt_Username` present; page loaded `/js/util.js` and its images without errors |
 | `GET /html/ajaxref/updatachallangeajax.asp` | `200`, 23-byte body |
 
 The page loaded all its sub-resources (`/js/util.js`, `/lang/footer.res`, ~20 images) over parallel CONNECT tunnels without trouble.

@@ -223,6 +223,27 @@ test('overlay: full window for menus, tight rects for toast and find, detached w
   await ui.run('overlay', 'window.rp.find.next()');
   await ui.run('overlay', 'window.rp.find.close()');
   await until(() => ui.views(), (v) => !v.includes('overlay'));
+
+  // the chrome stays clickable next to the find bar: leaving the router page closes it
+  await ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[0].run('find'));
+  await until(() => ui.views(), (v) => v.includes('overlay'));
+  await ui.run('chrome', 'window.rp.nav.home()');
+  await until(() => ui.views(), (v) => v.join() === 'page,chrome');
+  await ui.run('chrome', 'window.rp.nav.back()');
+  await ui.waitView('router');
+});
+
+test('a screen change while minimized does not collapse the views', async () => {
+  const win = (code: 'minimize' | 'restore') =>
+    ui.app.evaluate((_e, c) => (globalThis as any).__rp.manager.all()[0].window[c](), code);
+  const before = await ui.bounds();
+  const size = await ui.size();
+  await win('minimize');
+  await ui.run('chrome', 'window.rp.nav.home()'); // lays out while the content area is 0x0
+  await ui.run('chrome', 'window.rp.nav.back()');
+  await win('restore');
+  await until(() => ui.size(), (s) => s.width === size.width && s.height === size.height);
+  await until(() => ui.bounds(), (b) => JSON.stringify(b) === JSON.stringify(before));
 });
 
 test('diagnostics: connection facts for the overlay; the copied report is sanitized', async () => {

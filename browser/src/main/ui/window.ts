@@ -197,7 +197,12 @@ export class AppWindow {
     this.window.on('unmaximize', maximized);
     this.window.on('enter-full-screen', () => this.layout());
     this.window.on('leave-full-screen', () => this.layout());
-    for (const ev of ['show', 'minimize', 'restore'] as const) this.window.on(ev as 'show', () => this.host.visibilityChanged());
+    for (const ev of ['show', 'minimize', 'restore'] as const) {
+      this.window.on(ev as 'show', () => {
+        this.layout();
+        this.host.visibilityChanged();
+      });
+    }
     this.window.once('closed', () => this.dispose());
 
     this.ready = Promise.all([chrome.loaded, page.loaded, overlay.loaded]).then(() => undefined);
@@ -309,6 +314,9 @@ export class AppWindow {
     if (order.some((v, i) => v !== desired[i])) for (const v of desired) compat.raiseView(this.window, v);
     this.attached = desired;
 
+    // A minimized window reports a 0x0 content area. Keep the old bounds ('restore' lays out again):
+    // collapsing the views now could leave them collapsed, because restoring need not emit 'resize'.
+    if (this.window.isMinimized() || !size.width || !size.height) return;
     this.lastBounds = {};
     this.place('chrome', this.chrome, bounds.chrome);
     if (desired.includes(this.pageView)) this.place('page', this.pageView, bounds.content);
@@ -394,6 +402,9 @@ export class AppWindow {
   }
 
   private refresh(): void {
+    // find belongs to the router page: its tight bounds leave the chrome clickable, so Home etc. must close it
+    const shown = this.active();
+    if (this.overlay.kind === 'find' && (!shown || this.kindOf(shown) !== 'router')) this.overlay.close();
     this.layout();
     this.pushTabs();
     this.pushScreen();
@@ -557,7 +568,9 @@ export class AppWindow {
   private cancelOpen(tab: Tab): void {
     tab.seq++;
     tab.session?.cancel();
+    const waiting = tab.activated;
     tab.activated = undefined;
+    waiting?.(); // a sign-in question waiting for this tab sees the new seq and gives up
     tab.pending = undefined;
   }
 

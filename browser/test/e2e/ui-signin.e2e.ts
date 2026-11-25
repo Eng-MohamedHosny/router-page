@@ -114,6 +114,37 @@ test('"Ask before using a saved sign-in": confirm first, then sign in on "allow"
   await ui.run('page', `window.rp.settings.set({ security: { askBeforeSavedSignIn: false } })`);
 });
 
+test('the question belongs to its tab: it waits while another tab is in front, and goes away with the tab', async () => {
+  await ui.run('page', `window.rp.settings.set({ security: { askBeforeSavedSignIn: true } })`);
+  const tabs = () => ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[0].tabInfos() as any[]);
+  const asked = () => ui.all<any>('overlay', 'overlay.onRequest').then((l) => l.some((r) => r?.kind === 'confirmSignIn'));
+  const openThenSwitchAway = async () => {
+    await open(formId);
+    const own = (await ui.activeTab()).id as string;
+    await ui.run('chrome', 'window.rp.tabs.newTab()');
+    await settle(2000);
+    expect(await asked()).toBe(false);
+    return own;
+  };
+  const logins = form.stats.logins;
+
+  let own = await openThenSwitchAway();
+  await ui.run('chrome', `window.rp.tabs.activate(${JSON.stringify(own)})`);
+  const request = await confirmShown();
+  await answer(request.requestId, 'deny');
+  await ui.waitView('router');
+
+  const others = (await tabs()).map((t) => t.id).filter((id) => id !== own);
+  for (const id of others) await ui.run('chrome', `window.rp.tabs.close(${JSON.stringify(id)})`);
+  own = await openThenSwitchAway();
+  await ui.run('chrome', `window.rp.tabs.close(${JSON.stringify(own)})`);
+  await settle(800);
+  expect(await asked()).toBe(false);
+  expect(form.stats.logins).toBe(logins);
+  expect(await tabs()).toHaveLength(1);
+  await ui.run('page', `window.rp.settings.set({ security: { askBeforeSavedSignIn: false } })`);
+});
+
 test('the router certificate changed: no automatic sign-in; "deny" sends nothing, "allow-and-update" re-binds', async () => {
   const before = stored(formId).binding.certSha256 as string;
   const ports = { http: form.httpPort, https: form.httpsPort };

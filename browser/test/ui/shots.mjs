@@ -67,12 +67,22 @@ const errors = [];
 // with connect-src 'none' (reproduced with a one-line page); the policy itself is enforced. Ignore only that line.
 page.on('console', (m) => { if (m.type() === 'error' && !/contains the keyword 'none' alongside/.test(m.text())) errors.push(m.text()); });
 
+// One page load per channel/low-resource combination (the 3D bundle is 5.6 MB under software WebGL);
+// screens, themes and modes then switch in place through the mock hub.
+let loadedFor = '';
 async function shot(file, scenario, query, actions = []) {
+  const qs = new URLSearchParams(query);
+  const group = `${qs.get('channel') ?? 'modern'}|${qs.get('lowres') ?? '0'}`;
+  if (group !== loadedFor) {
+    await page.goto(`http://localhost:${PORT}/?${query}`);
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+    loadedFor = group;
+  }
   errors.length = 0;
-  await page.goto(`http://localhost:${PORT}/?scenario=${encodeURIComponent(scenario)}&${query}`);
-  await page.waitForFunction(() => window.__ready === true, null, { timeout: 20000 });
+  await page.evaluate(({ scenario, theme, mode }) => { const h = window.__rpHub; h.api['settings.set']({ theme, mode }); h.scenario(scenario); }, { scenario, theme: qs.get('theme'), mode: qs.get('mode') });
+  await page.waitForTimeout(450);
   for (const a of actions) await a(page);
-  await page.waitForTimeout(scenario.startsWith('start') || scenario.startsWith('onboarding') ? 1400 : 500);
+  await page.waitForTimeout(scenario.startsWith('start') || scenario.startsWith('onboarding') ? 1300 : 450);
   await page.locator('#frame').screenshot({ path: join(OUT, file), animations: 'allow' });
   if (errors.length) console.log('  console errors in', file, '\n   ', errors.join('\n    '));
 }
@@ -84,14 +94,15 @@ for (const [name, scenario, q = '', actions] of SHOTS) {
     await shot(`${name}-${theme}-${mode}.png`, scenario, `theme=${theme}&mode=${mode}${q}`, actions);
     n++;
   }
-  if (EXTRA.includes(name)) {
-    for (const mode of MODES) {
-      await shot(`${name}-legacy-${mode}.png`, scenario, `theme=sky&mode=${mode}&channel=legacy${q}`, actions);
-      await shot(`${name}-lowres-${mode}.png`, scenario, `theme=sky&mode=${mode}&lowres=1${q}`, actions);
-      n += 2;
-    }
-  }
   console.log('done', name);
+}
+for (const [name, scenario, q = '', actions] of SHOTS) {
+  if (!want(name) || !EXTRA.includes(name)) continue;
+  for (const v of ['channel=legacy', 'lowres=1']) for (const mode of MODES) {
+    await shot(`${name}-${v.startsWith('channel') ? 'legacy' : 'lowres'}-${mode}.png`, scenario, `theme=sky&mode=${mode}&${v}${q}`, actions);
+    n++;
+  }
+  console.log('done extra', name);
 }
 console.log(`${n} screenshots in docs/ui-build/screens`);
 await browser.close();

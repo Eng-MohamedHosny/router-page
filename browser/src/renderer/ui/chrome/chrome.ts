@@ -5,7 +5,7 @@ import { boot, resolvedMode, rp } from '../lib/app';
 import { h, icon, morph } from '../lib/dom';
 import { S } from '../lib/strings';
 
-interface State { tabs: TabInfo[]; banner: PageBanner | null; settings: Settings; routers: SavedRouter[]; maximized: boolean; typing: string | null }
+interface State { tabs: TabInfo[]; banner: PageBanner | null; settings: Settings; routers: SavedRouter[]; maximized: boolean; typing: string | null; menuOpen?: boolean }
 
 export async function startChrome(): Promise<void> {
   const bridge = rp();
@@ -21,6 +21,12 @@ export async function startChrome(): Promise<void> {
   bridge.screen.onBanner((b) => { st.banner = b; render(); });
   bridge.routers.onChange((l) => { st.routers = l; render(); });
   bridge.window.onMaximized((m) => { st.maximized = m; render(); });
+
+  // canvas: ⋮ stays highlighted while its menu is open. The overlay covers the window meanwhile, so the next
+  // pointer activity in this view means the menu has closed.
+  const clearMenu = () => { if (st.menuOpen) { st.menuOpen = false; render(); } };
+  window.addEventListener('pointermove', clearMenu);
+  window.addEventListener('focus', clearMenu);
 
   const anchorOf = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
 
@@ -86,8 +92,8 @@ export async function startChrome(): Promise<void> {
         onClick: () => bridge.settings.set({ mode: dark ? 'light' : 'dark' }) }, dark ? icon('sun', 18, 2) : icon('moon', 17, 2)),
       h('button', { class: 'tb-btn', 'aria-label': S.diagnostics, title: S.diagnostics,
         onClick: (e: MouseEvent) => bridge.overlay.open({ kind: 'diagnostics', anchor: anchorOf(e.currentTarget as Element) }) }, icon('pulse', 18, 2)),
-      h('button', { class: 'tb-btn', 'aria-label': S.menu, 'aria-haspopup': 'menu', title: S.menu,
-        onClick: (e: MouseEvent) => bridge.overlay.open({ kind: 'mainMenu', anchor: anchorOf(e.currentTarget as Element) }) }, icon('dotsV', 18)));
+      h('button', { class: ['tb-btn', st.menuOpen && 'on'], 'aria-label': S.menu, 'aria-haspopup': 'menu', 'aria-expanded': String(!!st.menuOpen), title: S.menu,
+        onClick: (e: MouseEvent) => { const anchor = anchorOf(e.currentTarget as Element); st.menuOpen = true; render(); bridge.overlay.open({ kind: 'mainMenu', anchor }); } }, icon('dotsV', 18)));
 
     const b = isRouter && active.view === 'router' ? st.banner : null;
     const banner = b ? h('div', { class: 'banner', role: 'status' },

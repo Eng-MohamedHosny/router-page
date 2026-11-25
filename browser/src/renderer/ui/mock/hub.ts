@@ -89,7 +89,11 @@ export class Hub {
   }
   private emit(ev: string, v: unknown): void {
     for (const cb of [...(this.subs.get(ev) ?? [])]) {
-      try { cb(clone(v)); } catch { this.subs.get(ev)!.delete(cb); /* a reloaded view */ }
+      try { cb(clone(v)); } catch (e) {
+        // a reloaded view's callbacks throw "freed script"; anything else is a real bug in a view: report it
+        if (/freed script|dead object/i.test(String(e))) this.subs.get(ev)!.delete(cb);
+        else console.error(`[rp-mock] a view's ${ev} callback threw:`, e);
+      }
     }
   }
   onLayout(cb: (l: Layout) => void): void { this.layoutCbs.add(cb); cb(this.layout()); }
@@ -425,7 +429,9 @@ export class Hub {
     this.timers.forEach((x) => clearTimeout(x));
     this.timers = [];
     window.clearTimeout(this.toastTimer);
-    this.overlayReq = null;
+    this.setOverlay(null);
+    // a throwaway route first, so the page view resets its per-screen state even when the screen repeats
+    this.emit('route', { page: 'loading' });
     const t = this.newTabState();
     const t2 = this.newTabState();
     const home = this.targetFor('r1')!;

@@ -32,7 +32,9 @@ export function errorScreen(c: Ctx): Node[] {
   const ui = c.st.ui;
   const r = e.router;
   const lead = S.errLead[e.code](r.ip, e.waitedSeconds);
-  const found = ui.scan === 'done' ? (c.st.scan ?? []).find((f) => !f.savedId && f.ip !== r.ip) ?? null : null;
+  // a router that moved stays on the same subnet: offer the first unsaved device in the same /24
+  const net = r.ip.split('.').slice(0, 3).join('.') + '.';
+  const found = ui.scan === 'done' ? (c.st.scan ?? []).find((f) => !f.savedId && f.ip !== r.ip && f.ip.startsWith(net)) ?? null : null;
   const scanDone = ui.scan === 'done';
   const tip3 = scanDone && found
     ? { title: S.tip3FoundTitle(found.ip), text: S.tip3FoundText(r.name), btn: S.useIp(found.ip), primary: true }

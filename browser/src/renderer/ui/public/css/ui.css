@@ -10,7 +10,9 @@
 @font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; font-display: block; src: url('../fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
 
 /* ------------------------------------------------------------------ base */
-*, *::before, *::after { box-sizing: border-box; }
+/* The canvas boards use the browser default (content-box) and set border-box only on some elements:
+   mirror exactly that, so every padded box has the canvas size. */
+.start, .routers, .loading, .error, .settings, .onb, .hero-card, .err-card, .onb-card, .dialog, .field, .tip, .toolbar, .set-body, .grid, .toast, .findbar, .tabs, .diag, .banner { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--rp-fg); -webkit-font-smoothing: antialiased; user-select: none; }
 button { font: inherit; cursor: pointer; color: inherit; }

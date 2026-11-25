@@ -12,6 +12,7 @@ export type CertProblem =
   | 'expired'
   | 'not-yet-valid'
   | 'self-signed'
+  | 'untrusted-issuer'
   | 'hostname-mismatch'
   | 'weak-key'
   | 'sha1-signature'
@@ -25,7 +26,12 @@ export interface PeerCertInfo {
   problems: CertProblem[];
 }
 
-export function analyzeCertificate(der: Buffer, host: string, now: Date = new Date()): PeerCertInfo {
+export function analyzeCertificate(
+  der: Buffer,
+  host: string,
+  now: Date = new Date(),
+  authorizationError?: string,
+): PeerCertInfo {
   const problems: CertProblem[] = [];
   const cert = new X509Certificate(der);
   const from = new Date(cert.validFrom);
@@ -40,6 +46,10 @@ export function analyzeCertificate(der: Buffer, host: string, now: Date = new Da
     selfSigned = cert.issuer === cert.subject;
   }
   if (selfSigned) problems.push('self-signed');
+  // e.g. the HG531: signed by Huawei's own private root.home, which no system trusts
+  else if (authorizationError && /SELF_SIGNED|UNABLE_TO_(GET|VERIFY)/.test(authorizationError)) {
+    problems.push('untrusted-issuer');
+  }
 
   const h = host.replace(/^\[|\]$/g, '');
   const matches = isIP(h) ? cert.checkIP(h) !== undefined : cert.checkHost(h) !== undefined;

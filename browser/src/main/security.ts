@@ -99,6 +99,7 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
     void (async () => {
       try {
         const url = new URL(details.url);
+        ctx.log(`webRequest ${details.method} ${details.resourceType} ${details.url}`);
         const isNet = ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol);
         const scope = isNet
           ? (await resolveScope(url.hostname, { testMode: ctx.config.testMode })).kind

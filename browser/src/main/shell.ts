@@ -170,6 +170,16 @@ export function createShell(opts: {
     if (fromToolbar(e)) router.reload();
   });
 
+  // F12 / Ctrl+Shift+I toggles DevTools for the router page (needed for the manual M0 inspection).
+  router.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+      event.preventDefault();
+      if (router.isDevToolsOpened()) router.closeDevTools();
+      else router.openDevTools({ mode: 'detach' });
+    }
+  });
+
   window.once('ready-to-show', () => window.show());
   return { window, toolbar, router, navigate };
 }

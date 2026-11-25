@@ -142,6 +142,7 @@ class Proxy {
     this.track(client);
     client.on('error', noop);
     client.setNoDelay(true);
+    this.log(`CONNECT ${req.url}`);
 
     if (!isProxyAuthorized(req.headers['proxy-authorization'], this.state)) {
       return rejectSocket(client, 407, 'proxy-auth-required');
@@ -259,7 +260,9 @@ class Proxy {
   async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     this.track(req.socket);
     req.socket.on('error', noop);
+    this.log(`${req.method} ${req.url}`);
     const fail = (status: number, reason: string) => {
+      this.log(`-> ${status} ${reason}`);
       if (res.headersSent) { res.destroy(); return; }
       res.writeHead(status, {
         'Content-Length': '0',
@@ -319,6 +322,7 @@ class Proxy {
       fail(502, 'upstream-error');
     });
     upstream.once('response', (up) => {
+      this.log(`upstream ${up.statusCode} ${JSON.stringify(up.rawHeaders)}`);
       const raw = sanitizeRawHeaders(filterResponseHeaders(up.rawHeaders)); // guard (c)
       try {
         const msg = safeStatusMessage(up.statusMessage);

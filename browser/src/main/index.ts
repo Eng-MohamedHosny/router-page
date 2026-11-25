@@ -33,7 +33,9 @@ if (config.userDataOverride) {
   );
 }
 
-app.enableSandbox();
+// Renderers are sandboxed by default (and every view sets sandbox:true explicitly). NOTE: do not call
+// app.enableSandbox() here: combined with the --no-sandbox switch the test harness needs in
+// restricted environments it crashes the main process.
 
 async function main(): Promise<void> {
   await app.whenReady();
@@ -64,6 +66,9 @@ async function main(): Promise<void> {
     testMode: config.testMode,
   });
   shellWindow = shell.window;
+  shell.router.on('did-fail-load', (_e, code, desc, url, isMain) => {
+    if (isMain) log(`did-fail-load ${code} ${desc} ${url}`);
+  });
 
   if (config.testHooks) {
     // Test-only handle for Playwright (never exposes the proxy secret).

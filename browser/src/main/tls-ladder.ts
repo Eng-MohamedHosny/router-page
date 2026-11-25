@@ -229,13 +229,13 @@ function describe(
   fromCache: boolean,
 ): UpstreamInfo {
   let peer: PeerCertInfo | undefined;
+  const authError = socket.authorizationError;
   try {
     const raw = socket.getPeerCertificate(false)?.raw;
-    if (raw) peer = analyzeCertificate(raw, target.hostname);
+    if (raw) peer = analyzeCertificate(raw, target.hostname, new Date(), authError ? String(authError) : undefined);
   } catch {
     /* diagnostics only */
   }
-  const authError = socket.authorizationError;
   return {
     rung,
     protocol: socket.getProtocol() ?? 'unknown',

@@ -61,6 +61,8 @@ export async function launchApp(env: Record<string, string> = {}): Promise<Launc
         ...(process.env as Record<string, string>),
         ROUTERPAGE_USER_DATA: userData,
         ROUTERPAGE_LOG: process.env.ROUTERPAGE_LOG ?? logFile,
+        // these suites drive the minimal toolbar window; ui-*.e2e.ts launches the new UI (ui-harness.ts)
+        ROUTERPAGE_UI: 'toolbar',
         ...env,
       },
       timeout: 25_000,

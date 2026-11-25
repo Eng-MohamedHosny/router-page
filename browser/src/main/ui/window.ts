@@ -1,0 +1,1224 @@
+/**
+ * One Router Page window: the chrome view (tab strip + toolbar), ONE page view shared by every tab
+ * that shows an internal screen, a router view per router tab, and the overlay view on top. Tabs,
+ * screen state, overlay, find and diagnostics are all scoped to this window.
+ */
+import { BrowserWindow, clipboard, screen, webContents as allWebContents, type Event, type Input, type WebContents } from 'electron';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import {
+  ROLE_API,
+  type DiagnosticsInfo,
+  type InternalPage,
+  type OpenError,
+  type OpenErrorCode,
+  type OpenProgress,
+  type OpenTarget,
+  type OverlayRequest,
+  type PageBanner,
+  type ScreenState,
+  type SettingsSection,
+  type SignInAnswer,
+  type TabInfo,
+  type Toast,
+  type UiRole,
+} from '../../shared/contract';
+import type { CompatView } from '../compat';
+import type { HostDiagnostics } from '../diagnostics';
+import { resolveScope } from '../scope-policy';
+import { connectWithLadder, LadderError, RUNGS, type UpstreamInfo } from '../tls-ladder';
+import { confirmOpenExternal } from '../security';
+import type { NavigationDecision } from '../net-policy';
+import { tlsLabel } from '../net/format';
+import { codeForNetError, runOpen, type LoadResult } from '../open/pipeline';
+import { parseTarget, recentAddress, type Target } from '../open/target';
+import { FAILED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
+import { electronLoginPage } from '../signin/electron-page';
+import type { RouterRecord } from '../store/router-store';
+import { OverlayController, type OverlayHost } from './overlay';
+import { chromeHeight, overlayBounds, viewBounds, type Size } from './layout';
+import { matchShortcut, type Shortcut } from './shortcuts';
+import { buildReport } from './report';
+import { backgroundFor } from './theme';
+import type { Services } from './services';
+
+export interface OpenRequest {
+  input?: string;
+  routerId?: string | null;
+}
+
+export interface WindowHost {
+  createWindow(open?: OpenRequest | { page: InternalPage; section?: SettingsSection }): void;
+  /** is another tab (in any window) showing this router address right now? */
+  ipInUse(ip: string, except: object): boolean;
+  visibilityChanged(): void;
+  closed(win: AppWindow): void;
+  clearBrowsingData(): Promise<void>;
+  help(): void;
+  exit(): void;
+}
+
+type Entry = { kind: 'internal'; page: InternalPage; section?: SettingsSection } | { kind: 'router' };
+
+interface PendingLoad {
+  fail(code: OpenErrorCode, error: string): void;
+  proxyReason(reason: string): void;
+  /** the sign-in confirmation is on screen: the load timeout must not run */
+  pause(): void;
+  resume(): void;
+}
+
+interface Tab {
+  id: string;
+  entries: Entry[];
+  index: number;
+  /** state of the router entry */
+  state: 'loading' | 'router' | 'error';
+  view?: CompatView;
+  viewReady?: Promise<boolean>;
+  routerId: string | null;
+  name: string;
+  url: string;
+  /** bumped by every new open / cancel: stale async work compares against it */
+  seq: number;
+  spec?: OpenRequest;
+  session?: SignInSession;
+  progress: OpenProgress | null;
+  error: OpenError | null;
+  banner: PageBanner | null;
+  pending?: PendingLoad;
+  activated?: () => void;
+}
+
+export type ViewKind = TabInfo['view'];
+
+const MAX_TABS = 30;
+const MAX_ENTRIES = 20;
+const LOAD_TIMEOUT_MS = 30_000;
+const SETTLE_TIMEOUT_MS = 20_000;
+const STAGE_PROGRESS = { find: 0.1, tls: 0.35, signin: 0.6, page: 0.85 } as const;
+const PAGE_TITLES: Record<InternalPage, string> = {
+  start: 'New router tab',
+  routers: 'My routers',
+  settings: 'Settings',
+  onboarding: 'Welcome',
+};
+
+let nextTab = 1;
+
+export class AppWindow {
+  readonly window: BrowserWindow;
+  private readonly chrome: CompatView;
+  private readonly pageView: CompatView;
+  private readonly overlayView: CompatView;
+  private readonly ui: { role: UiRole; view: CompatView }[];
+  private tabs: Tab[] = [];
+  private activeId = '';
+  private attached: CompatView[] = [];
+  private overlayShown: OverlayRequest['kind'] | null = null;
+  private overlayRequest: OverlayRequest | null = null;
+  private focusBefore: WebContents | null = null;
+  private findText = '';
+  private diagnosticsTimer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+  readonly overlay: OverlayController;
+  /** resolves when the three UI documents are loaded */
+  readonly ready: Promise<void>;
+  sandboxReport: { sandboxed: boolean; contextIsolated: boolean } | undefined;
+
+  constructor(
+    readonly id: number,
+    private readonly s: Services,
+    private readonly host: WindowHost,
+    initial?: OpenRequest | { page: InternalPage; section?: SettingsSection },
+  ) {
+    const work = screen.getPrimaryDisplay().workAreaSize;
+    this.window = new BrowserWindow({
+      width: Math.min(1280, work.width),
+      height: Math.min(800, work.height),
+      minWidth: Math.min(820, work.width),
+      minHeight: Math.min(560, work.height),
+      frame: false,
+      show: false,
+      title: 'Router Page',
+      autoHideMenuBar: true,
+      backgroundColor: backgroundFor(s.settings.get()),
+    });
+
+    const chrome = this.createUiView('chrome', 'chrome.html', 'ui-chrome.js');
+    const page = this.createUiView('page', 'page.html', 'ui-page.js');
+    const overlay = this.createUiView('overlay', 'overlay.html', 'ui-overlay.js');
+    this.chrome = chrome.view;
+    this.pageView = page.view;
+    this.overlayView = overlay.view;
+    this.ui = [chrome, page, overlay];
+    s.compat.setViewBackground(this.overlayView, '#00000000');
+    this.applyBackground();
+
+    const host_: OverlayHost = {
+      send: (request) => {
+        this.overlayRequest = request;
+        this.emit('overlay.onRequest', request);
+      },
+      show: (kind, focus) => {
+        this.overlayShown = kind;
+        this.layout();
+        if (focus && !this.overlayView.webContents.isDestroyed()) this.overlayView.webContents.focus();
+      },
+      hide: () => {
+        this.overlayShown = null;
+        this.layout();
+      },
+      rememberFocus: () => {
+        const f = allWebContents.getFocusedWebContents();
+        this.focusBefore = f && this.ownViews().some((v) => v.webContents === f) ? f : null;
+      },
+      restoreFocus: () => this.focusContent(this.focusBefore),
+    };
+    this.overlay = new OverlayController(host_);
+    this.overlay.onClose((kind) => {
+      if (kind === 'find') {
+        this.findText = '';
+        const wc = this.routerContents(this.active());
+        wc?.stopFindInPage('clearSelection');
+      }
+    });
+
+    this.window.on('resize', () => this.layout());
+    const maximized = () => {
+      this.emit('window.onMaximized', this.window.isMaximized());
+      this.layout();
+    };
+    this.window.on('maximize', maximized);
+    this.window.on('unmaximize', maximized);
+    this.window.on('enter-full-screen', () => this.layout());
+    this.window.on('leave-full-screen', () => this.layout());
+    for (const ev of ['show', 'minimize', 'restore'] as const) this.window.on(ev as 'show', () => this.host.visibilityChanged());
+    this.window.once('closed', () => this.dispose());
+
+    this.ready = Promise.all([chrome.loaded, page.loaded, overlay.loaded]).then(() => undefined);
+    const reveal = () => {
+      if (this.window.isDestroyed() || this.window.isVisible()) return;
+      this.window.show();
+      this.focusContent(null);
+    };
+    chrome.view.webContents.once('did-finish-load', reveal);
+    setTimeout(reveal, 3000);
+
+    if (initial && 'page' in initial) this.addTab({ kind: 'internal', page: initial.page, section: initial.section });
+    else {
+      const first = s.settings.get().onboardingDone ? 'start' : 'onboarding';
+      const tab = this.addTab({ kind: 'internal', page: first });
+      if (initial) this.open(tab, initial);
+    }
+  }
+
+  // ---------------------------------------------------------------- views
+
+  private createUiView(role: UiRole, file: string, preload: string) {
+    const view = this.s.compat.createView({
+      session: this.s.sessions.ui,
+      preload: path.join(this.s.preloadDir, preload),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    });
+    const wc = view.webContents;
+    const url = pathToFileURL(path.join(this.s.uiDir, file)).href;
+    this.s.registry.register(wc, { role, windowId: this.id, fileUrl: url });
+    // our own file only: no navigation, no popups
+    wc.on('will-navigate', (e: Event) => e.preventDefault());
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    wc.on('before-input-event', (e: Event, input: Input) => this.onKey(e, input, wc));
+    const loaded = new Promise<void>((resolve, reject) => {
+      wc.once('did-finish-load', () => resolve());
+      wc.once('did-fail-load', (_e: Event, code: number, desc: string) => reject(new Error(`${file} failed to load: ${desc} (${code})`)));
+    });
+    void wc.loadURL(url).catch(() => {
+      /* did-fail-load rejects `ready` */
+    });
+    return { role, view, loaded };
+  }
+
+  private applyBackground(): void {
+    const color = backgroundFor(this.s.settings.get());
+    this.s.compat.setViewBackground(this.chrome, color);
+    this.s.compat.setViewBackground(this.pageView, color);
+    if (!this.window.isDestroyed()) this.window.setBackgroundColor(color);
+  }
+
+  private ownViews(): CompatView[] {
+    return [...this.ui.map((u) => u.view), ...this.tabs.flatMap((t) => t.view ?? [])];
+  }
+
+  get chromeContents(): WebContents {
+    return this.chrome.webContents;
+  }
+  get pageContents(): WebContents {
+    return this.pageView.webContents;
+  }
+  get overlayContents(): WebContents {
+    return this.overlayView.webContents;
+  }
+
+  /** test hook: the views attached right now, bottom to top */
+  attachedViews(): string[] {
+    return this.attached.map((v) =>
+      v === this.chrome ? 'chrome' : v === this.pageView ? 'page' : v === this.overlayView ? 'overlay' : 'router',
+    );
+  }
+
+  /** test hook: bounds each attached view was given */
+  boundsOf(): Record<string, { x: number; y: number; width: number; height: number }> {
+    return { ...this.lastBounds };
+  }
+  private lastBounds: Record<string, { x: number; y: number; width: number; height: number }> = {};
+
+  private place(name: string, view: CompatView, bounds: { x: number; y: number; width: number; height: number }): void {
+    view.setBounds(bounds);
+    this.lastBounds[name] = bounds;
+  }
+
+  private layout(): void {
+    if (this.disposed || this.window.isDestroyed()) return;
+    const content = this.window.getContentBounds();
+    const size: Size = { width: content.width, height: content.height };
+    const tab = this.active();
+    const kind = tab ? this.kindOf(tab) : 'internal';
+    const routerShown = kind === 'router' && !!tab?.view;
+    const bounds = viewBounds(size, chromeHeight(routerShown));
+
+    const desired: CompatView[] = [];
+    // while loading, the router view sits (rendering at its real size) under the loading screen
+    if (kind === 'loading' && tab?.view) desired.push(tab.view);
+    desired.push(routerShown ? tab!.view! : this.pageView);
+    desired.push(this.chrome);
+    if (this.overlayShown) desired.push(this.overlayView);
+
+    const compat = this.s.compat;
+    for (const v of this.attached) if (!desired.includes(v) && !v.webContents.isDestroyed()) compat.detachView(this.window, v);
+    const kept = this.attached.filter((v) => desired.includes(v));
+    const added = desired.filter((v) => !kept.includes(v));
+    for (const v of added) compat.attachView(this.window, v);
+    const order = [...kept, ...added];
+    if (order.some((v, i) => v !== desired[i])) for (const v of desired) compat.raiseView(this.window, v);
+    this.attached = desired;
+
+    this.lastBounds = {};
+    this.place('chrome', this.chrome, bounds.chrome);
+    if (desired.includes(this.pageView)) this.place('page', this.pageView, bounds.content);
+    if (tab?.view && desired.includes(tab.view)) {
+      this.place('router', tab.view, routerShown ? bounds.content : viewBounds(size, chromeHeight(true)).content);
+    }
+    if (this.overlayShown) this.place('overlay', this.overlayView, overlayBounds(this.overlayShown, size, bounds.chrome.height));
+  }
+
+  /** Gives the keyboard to `preferred` if it is still on screen, else to the active content view. */
+  private focusContent(preferred: WebContents | null): void {
+    if (this.disposed || this.window.isDestroyed()) return;
+    const onScreen = this.attached.find((v) => v.webContents === preferred);
+    const tab = this.active();
+    const target = onScreen ?? (tab && this.kindOf(tab) === 'router' ? tab.view : this.pageView);
+    if (target && !target.webContents.isDestroyed()) target.webContents.focus();
+  }
+
+  // ---------------------------------------------------------------- pushes
+
+  /** Sends an event to the views whose role may listen to it. */
+  emit(event: string, value: unknown): void {
+    if (this.disposed) return;
+    for (const u of this.ui) {
+      if (!ROLE_API[u.role].includes(event)) continue;
+      const wc = u.view.webContents;
+      if (!wc.isDestroyed()) wc.send(`rp:event:${event}`, value);
+    }
+  }
+
+  /** A view subscribed: send it the current value (the preload's on* calls rp:subscribe). */
+  replay(event: string, to: WebContents): void {
+    const send = (value: unknown) => {
+      if (!to.isDestroyed()) to.send(`rp:event:${event}`, value);
+    };
+    const tab = this.active();
+    switch (event) {
+      case 'tabs.onChange':
+        return send(this.tabInfos());
+      case 'window.onMaximized':
+        return send(this.window.isMaximized());
+      case 'screen.onRoute': {
+        const route = this.route();
+        if (route) send(route);
+        return;
+      }
+      case 'screen.onProgress':
+        if (tab?.progress && this.kindOf(tab) === 'loading') send(tab.progress);
+        return;
+      case 'screen.onError':
+        if (tab?.error && this.kindOf(tab) === 'error') send(tab.error);
+        return;
+      case 'screen.onBanner':
+        return send(this.screenState().banner);
+      case 'overlay.onRequest':
+        return send(this.overlayRequest);
+      case 'diagnostics.onChange':
+        void this.diagnosticsInfo().then(send);
+        return;
+    }
+  }
+
+  private route(): { page: InternalPage | 'loading' | 'error'; section?: SettingsSection } | null {
+    const tab = this.active();
+    if (!tab) return null;
+    const entry = tab.entries[tab.index]!;
+    if (entry.kind === 'internal') return entry.section ? { page: entry.page, section: entry.section } : { page: entry.page };
+    return tab.state === 'router' ? null : { page: tab.state };
+  }
+
+  private pushTabs(): void {
+    this.emit('tabs.onChange', this.tabInfos());
+  }
+
+  /** The active tab's screen changed: route first, then what that screen shows. */
+  private pushScreen(): void {
+    const route = this.route();
+    if (route) this.emit('screen.onRoute', route);
+    const state = this.screenState();
+    if (state.progress) this.emit('screen.onProgress', state.progress);
+    if (state.error) this.emit('screen.onError', state.error);
+    this.emit('screen.onBanner', state.banner);
+  }
+
+  private refresh(): void {
+    this.layout();
+    this.pushTabs();
+    this.pushScreen();
+    this.host.visibilityChanged();
+  }
+
+  screenState(): ScreenState {
+    const tab = this.active();
+    const kind = tab ? this.kindOf(tab) : 'internal';
+    return {
+      tabId: tab?.id ?? '',
+      progress: kind === 'loading' ? tab!.progress : null,
+      error: kind === 'error' ? tab!.error : null,
+      banner: kind === 'router' ? tab!.banner : null,
+    };
+  }
+
+  tabInfos(): TabInfo[] {
+    return this.tabs.map((t) => this.tabInfo(t));
+  }
+
+  private tabInfo(t: Tab): TabInfo {
+    const entry = t.entries[t.index]!;
+    const view = this.kindOf(t);
+    const wc = this.routerContents(t);
+    const history = view === 'router' && wc ? this.s.compat.history(wc) : undefined;
+    const address = view === 'internal' ? '' : view === 'router' && wc ? wc.getURL() || t.url : t.url;
+    let progress: number | null = null;
+    if (view === 'loading') {
+      const running = t.progress?.stages.find((x) => x.state === 'running');
+      const done = t.progress?.stages.filter((x) => x.state !== 'pending').at(-1);
+      progress = STAGE_PROGRESS[(running ?? done)?.id ?? 'find'];
+    } else if (view === 'error') progress = 1;
+    else if (view === 'router' && wc?.isLoading()) progress = 0.6;
+    const label = view === 'internal' ? null : this.securityLabel(address);
+    return {
+      id: t.id,
+      title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : t.name,
+      active: t.id === this.activeId,
+      view,
+      ...(entry.kind === 'internal' ? { page: entry.page } : {}),
+      address,
+      badge: view === 'internal' ? { kind: 'local' } : label ? { kind: 'tls', label } : null,
+      progress,
+      failed: view === 'error',
+      canGoBack: t.index > 0 || !!history?.canGoBack(),
+      canGoForward: t.index < t.entries.length - 1 || !!history?.canGoForward(),
+      routerId: entry.kind === 'router' ? t.routerId : null,
+    };
+  }
+
+  /** "TLS 1.1" / "HTTP", from what the proxy negotiated for this URL. */
+  private securityLabel(url: string): string | null {
+    if (/^http:/i.test(url)) return 'HTTP';
+    if (!/^https:/i.test(url)) return null;
+    return tlsLabel(this.s.diagnostics.getForUrl(url)?.protocol);
+  }
+
+  private kindOf(t: Tab): ViewKind {
+    return t.entries[t.index]!.kind === 'internal' ? 'internal' : t.state;
+  }
+
+  private active(): Tab | undefined {
+    return this.tabs.find((t) => t.id === this.activeId);
+  }
+
+  private routerContents(t: Tab | undefined): WebContents | undefined {
+    const wc = t?.view?.webContents;
+    return wc && !wc.isDestroyed() ? wc : undefined;
+  }
+
+  /** test hook / security hooks: the router view of the active tab */
+  activeRouterContents(): WebContents | undefined {
+    return this.routerContents(this.active());
+  }
+
+  /** What the visible tab shows (drives the reachability polling). */
+  visiblePage(): InternalPage | null {
+    if (this.window.isDestroyed() || this.window.isMinimized()) return null;
+    const t = this.active();
+    const entry = t?.entries[t.index];
+    return entry?.kind === 'internal' ? entry.page : null;
+  }
+
+  /** Is a tab other than `except` showing (or opening) this address? */
+  showsIp(ip: string, except: object): boolean {
+    return this.tabs.some((t) => t !== except && t.entries.some((e) => e.kind === 'router') && parseTarget(t.url)?.host === ip);
+  }
+
+  // ---------------------------------------------------------------- tabs
+
+  private addTab(entry: Entry): Tab {
+    const tab: Tab = {
+      id: `t${nextTab++}`,
+      entries: [entry],
+      index: 0,
+      state: 'loading',
+      routerId: null,
+      name: '',
+      url: '',
+      seq: 0,
+      progress: null,
+      error: null,
+      banner: null,
+    };
+    this.tabs.push(tab);
+    this.activate(tab.id);
+    return tab;
+  }
+
+  newTab(page: InternalPage = 'start', section?: SettingsSection): Tab | undefined {
+    if (this.tabs.length >= MAX_TABS) return undefined;
+    return this.addTab({ kind: 'internal', page, ...(section ? { section } : {}) });
+  }
+
+  activate(id: string): void {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (!tab) return;
+    if (id !== this.activeId) this.overlay?.dismiss();
+    this.activeId = id;
+    tab.activated?.();
+    this.refresh();
+    this.focusContent(null);
+  }
+
+  closeTab(id: string): void {
+    const i = this.tabs.findIndex((t) => t.id === id);
+    if (i < 0) return;
+    if (this.tabs.length === 1) return this.window.close();
+    const [tab] = this.tabs.splice(i, 1);
+    if (id === this.activeId) this.overlay.dismiss();
+    this.destroyTab(tab!);
+    if (id === this.activeId) this.activate(this.tabs[Math.min(i, this.tabs.length - 1)]!.id);
+    else this.pushTabs();
+  }
+
+  private destroyTab(tab: Tab): void {
+    this.cancelOpen(tab);
+    if (tab.view) {
+      this.attached = this.attached.filter((v) => v !== tab.view);
+      this.s.compat.destroyView(this.window, tab.view);
+      tab.view = undefined;
+    }
+  }
+
+  private cycleTab(step: 1 | -1): void {
+    const i = this.tabs.findIndex((t) => t.id === this.activeId);
+    this.activate(this.tabs[(i + step + this.tabs.length) % this.tabs.length]!.id);
+  }
+
+  // ---------------------------------------------------------------- navigation
+
+  private pushEntry(tab: Tab, entry: Entry): void {
+    tab.entries = [...tab.entries.slice(0, tab.index + 1), entry].slice(-MAX_ENTRIES);
+    tab.index = tab.entries.length - 1;
+  }
+
+  /** Stops an open in progress; the loading entry goes away with it. */
+  private cancelOpen(tab: Tab): void {
+    tab.seq++;
+    tab.session?.cancel();
+    tab.activated = undefined;
+    tab.pending = undefined;
+  }
+
+  private abandonLoading(tab: Tab): void {
+    if (this.kindOf(tab) !== 'loading') return;
+    this.cancelOpen(tab);
+    this.routerContents(tab)?.stop();
+    tab.entries.splice(tab.index, 1);
+    tab.index = Math.max(0, tab.index - 1);
+    if (!tab.entries.length) {
+      tab.entries = [{ kind: 'internal', page: 'start' }];
+      tab.index = 0;
+    }
+  }
+
+  showPage(page: InternalPage, target: OpenTarget = 'current', section?: SettingsSection): void {
+    if (target === 'newWindow') return this.host.createWindow({ page, section });
+    this.overlay.dismiss();
+    if (target === 'newTab') return void this.newTab(page, section);
+    const tab = this.active();
+    if (!tab) return;
+    this.abandonLoading(tab);
+    const entry = tab.entries[tab.index]!;
+    const next: Entry = { kind: 'internal', page, ...(section ? { section } : {}) };
+    if (entry.kind === 'internal' && entry.page === page) tab.entries[tab.index] = next;
+    else this.pushEntry(tab, next);
+    this.refresh();
+    this.focusContent(null);
+  }
+
+  home(): void {
+    this.showPage('start');
+  }
+
+  back(): void {
+    const tab = this.active();
+    if (!tab) return;
+    const wc = this.routerContents(tab);
+    if (this.kindOf(tab) === 'router' && wc) {
+      const history = this.s.compat.history(wc);
+      if (history.canGoBack()) return history.goBack();
+    }
+    if (this.kindOf(tab) === 'loading') this.abandonLoading(tab);
+    else if (tab.index > 0) tab.index--;
+    else return;
+    this.refresh();
+  }
+
+  forward(): void {
+    const tab = this.active();
+    if (!tab) return;
+    const wc = this.routerContents(tab);
+    if (this.kindOf(tab) === 'router' && wc) {
+      const history = this.s.compat.history(wc);
+      if (history.canGoForward()) return history.goForward();
+    }
+    if (tab.index >= tab.entries.length - 1) return;
+    tab.index++;
+    this.refresh();
+  }
+
+  reload(): void {
+    const tab = this.active();
+    if (!tab) return;
+    const kind = this.kindOf(tab);
+    // a reload never signs in again; only "Try again" on the error screen is a new open action
+    if (kind === 'router') this.routerContents(tab)?.reload();
+    else if (kind === 'error' && tab.spec) this.open(tab, tab.spec);
+  }
+
+  navigate(request: OpenRequest, target: OpenTarget = 'current'): void {
+    if (target === 'newWindow') return this.host.createWindow(request);
+    this.overlay.dismiss();
+    const tab = target === 'newTab' ? this.newTab() : this.active();
+    if (tab) this.open(tab, request);
+  }
+
+  useFoundIp(routerId: string, ip: string): void {
+    if (!this.s.routers.updateIp(routerId, ip)) return this.toast({ tone: 'bad', text: 'That address cannot be saved' });
+    this.navigate({ routerId });
+  }
+
+  // ---------------------------------------------------------------- the open pipeline
+
+  private open(tab: Tab, request: OpenRequest): void {
+    this.cancelOpen(tab);
+    const seq = tab.seq;
+    let record: RouterRecord | undefined;
+    if (request.routerId) {
+      record = this.s.routers.get(request.routerId);
+      if (!record) return this.toast({ tone: 'bad', text: 'That router is no longer saved' });
+    }
+    const input = (record ? record.ip : (request.input ?? '')).trim();
+    if (!input) return;
+    const target = parseTarget(input);
+    if (!record && target) {
+      // a typed address that belongs to exactly one saved router IS that router
+      const same = this.s.routers.byIp(target.host);
+      if (same.length === 1) record = same[0];
+    }
+
+    // the new open replaces an earlier router entry of this tab (one router view per tab)
+    const before = tab.entries.slice(0, tab.index + 1).filter((e) => e.kind === 'internal');
+    tab.entries = [...before, { kind: 'router' } as Entry].slice(-MAX_ENTRIES);
+    tab.index = tab.entries.length - 1;
+    tab.spec = record && request.routerId ? { routerId: record.id } : { input };
+    tab.routerId = record?.id ?? null;
+    tab.name = record?.name ?? target?.host ?? input.slice(0, 60);
+    tab.url = target?.url.href ?? input;
+    tab.state = 'loading';
+    tab.progress = null;
+    tab.error = null;
+    tab.banner = null;
+    tab.session = undefined;
+
+    if (!target) return void this.showInvalid(tab, seq, input);
+
+    const router = { id: record?.id ?? null, name: tab.name, ip: record?.ip ?? target.host, icon: record?.icon ?? null };
+    const session = record?.secret ? this.createSession(tab, seq, record, target) : undefined;
+    tab.session = session;
+    this.refresh();
+    void this.runPipeline(tab, seq, target, router, record, session);
+  }
+
+  private async showInvalid(tab: Tab, seq: number, input: string): Promise<void> {
+    const network = await this.s.network();
+    if (seq !== tab.seq || this.disposed) return;
+    tab.state = 'error';
+    tab.error = {
+      tabId: tab.id,
+      router: { id: null, name: input.slice(0, 60), ip: input.slice(0, 60), icon: null },
+      code: 'invalid-address',
+      waitedSeconds: 0,
+      network,
+      technical: { error: 'That is not a router address', portsTried: [], tlsAttempts: [] },
+    };
+    this.refresh();
+  }
+
+  private async runPipeline(
+    tab: Tab,
+    seq: number,
+    target: Target,
+    router: { id: string | null; name: string; ip: string; icon: string | null },
+    record: RouterRecord | undefined,
+    session: SignInSession | undefined,
+  ): Promise<void> {
+    const s = this.s;
+    const stale = () => this.disposed || seq !== tab.seq;
+    try {
+      // a fresh open of a saved router must be challenged again, so the certificate check runs again
+      if (session && !this.host.ipInUse(target.host, tab)) await s.routerSession.clearAuthCache();
+      if (stale()) return;
+      const ready = await this.ensureRouterView(tab);
+      if (!ready || stale()) return;
+      this.layout();
+      const result = await runOpen(
+        {
+          tabId: tab.id,
+          target,
+          router,
+          ...(session ? { signInUser: record!.user } : {}),
+          ...(record?.binding ? { binding: record.binding } : {}),
+        },
+        {
+          scope: (host) => resolveScope(host, { testMode: s.testMode, resolver: s.resolver }),
+          portsFor: s.portsFor,
+          probeTls: (ip, port, hostname) => this.probeTls(ip, port, hostname),
+          security: () => s.settings.get().security,
+          network: s.network,
+          load: (url) => this.load(tab, url),
+          signIn: () => this.signIn(tab, session),
+          settled: () => this.settled(tab),
+          progress: (p) => {
+            if (stale()) return;
+            tab.progress = p;
+            this.pushTabs();
+            if (tab.id === this.activeId && this.kindOf(tab) === 'loading') this.emit('screen.onProgress', p);
+          },
+          cancelled: stale,
+          stageFloorMs: s.test.stageFloorMs,
+        },
+      );
+      if (stale() || result.kind === 'cancelled') return;
+      if (result.kind === 'error') {
+        session?.cancel();
+        this.routerContents(tab)?.stop();
+        s.log(`open failed: ${result.error.code} ${result.error.technical.error}`);
+        tab.state = 'error';
+        tab.error = result.error;
+        tab.progress = null;
+      } else {
+        tab.state = 'router';
+        tab.url = result.url;
+        tab.progress = null;
+        tab.banner = {
+          tabId: tab.id,
+          tls: result.tls,
+          signedInAutomatically: !!session?.signedIn,
+          user: session?.signedIn ? session.router.user : null,
+        };
+        const wc = this.routerContents(tab);
+        // "back" from the router page goes to the screen it was opened from, not through the login flow
+        if (wc) this.clearHistory(wc);
+        s.settings.addRecent(recentAddress(target));
+      }
+      if (tab.id === this.activeId) {
+        this.refresh();
+        if (!this.overlayShown) this.focusContent(null);
+      } else this.pushTabs();
+    } catch (e) {
+      s.log(`open crashed: ${(e as Error).stack ?? e}`);
+    }
+  }
+
+  private clearHistory(wc: WebContents): void {
+    const nh = (wc as unknown as { navigationHistory?: { clear?: () => void } }).navigationHistory;
+    if (nh?.clear) nh.clear();
+    else (wc as unknown as { clearHistory?: () => void }).clearHistory?.();
+  }
+
+  private async probeTls(ip: string, port: number, hostname: string): Promise<UpstreamInfo> {
+    const security = this.s.settings.get().security;
+    try {
+      const r = await connectWithLadder(
+        { ip, port, hostname },
+        {
+          ...(security.allowLegacyTls ? {} : { minVersion: 'TLSv1.2' as const }),
+          ...(security.acceptOldCerts ? {} : { requireValidCert: true }),
+        },
+      );
+      r.socket.on('error', () => {});
+      r.socket.destroy();
+      this.s.diagnostics.recordUpstream(hostname, port, ip, r.info);
+      return r.info;
+    } catch (e) {
+      this.s.diagnostics.recordFailure(hostname, port, ip, (e as Error).message, e instanceof LadderError ? e.attempts : []);
+      throw e;
+    }
+  }
+
+  private ensureRouterView(tab: Tab): Promise<boolean> {
+    if (this.routerContents(tab) && tab.viewReady) return tab.viewReady;
+    const s = this.s;
+    const view = s.compat.createView({
+      session: s.sessions.router,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: false,
+    });
+    tab.view = view;
+    const wc = view.webContents;
+    // no preload and no IPC: shims arrive over the DevTools protocol (see shim-injector.ts)
+    const injector = s.injectShims(wc);
+    const blank = wc.loadURL('about:blank');
+    this.wireRouterEvents(tab, wc);
+    tab.viewReady = Promise.all([blank, injector.ready]).then(
+      () => !wc.isDestroyed() && s.checkSeparation(this.chrome.webContents.getOSProcessId(), wc.getOSProcessId(), 'router view'),
+      (e) => {
+        s.log(`router view failed to start: ${(e as Error).message}`);
+        return false;
+      },
+    );
+    return tab.viewReady;
+  }
+
+  private wireRouterEvents(tab: Tab, wc: WebContents): void {
+    const applyZoom = () => wc.setZoomFactor(this.s.settings.get().zoomPercent / 100);
+    const changed = () => this.pushTabs();
+    const navigated = (url: string) => {
+      if (!/^https?:/i.test(url)) return;
+      if (tab.state === 'router') {
+        tab.url = url;
+        const label = this.securityLabel(url);
+        if (tab.banner && label && tab.banner.tls !== label) {
+          tab.banner = { ...tab.banner, tls: label };
+          if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
+        }
+      }
+      this.pushTabs();
+    };
+    wc.on('did-start-loading', changed);
+    wc.on('did-stop-loading', changed);
+    wc.on('page-title-updated', changed);
+    wc.on('did-navigate', (_e: Event, url: string) => {
+      applyZoom();
+      navigated(url);
+      if (/^https?:/i.test(url)) this.s.checkSeparation(this.chrome.webContents.getOSProcessId(), wc.getOSProcessId(), 'after navigation');
+    });
+    wc.on('did-navigate-in-page', (_e: Event, url: string, isMainFrame: boolean) => {
+      if (isMainFrame) navigated(url);
+    });
+    wc.on('found-in-page', (_e: Event, r: { activeMatchOrdinal: number; matches: number }) => {
+      if (this.overlay.kind !== 'find' || tab.id !== this.activeId) return;
+      this.emit('find.onResult', { query: this.findText, activeMatch: r.activeMatchOrdinal, matches: r.matches });
+    });
+    wc.on('before-input-event', (e: Event, input: Input) => this.onKey(e, input, wc));
+  }
+
+  private load(tab: Tab, url: string): Promise<LoadResult> {
+    const wc = this.routerContents(tab);
+    if (!wc) return Promise.resolve({ ok: false, url, error: 'no router view' });
+    return new Promise<LoadResult>((resolve) => {
+      let reason: string | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let done = false;
+      const finish = (r: LoadResult) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        tab.pending = undefined;
+        if (!wc.isDestroyed()) {
+          wc.removeListener('did-finish-load', onFinish);
+          wc.removeListener('did-fail-load', onFail);
+          wc.removeListener('render-process-gone', onGone);
+        }
+        resolve(r);
+      };
+      const fail = (error: string, failedUrl: string, code?: OpenErrorCode) => {
+        const d = this.s.diagnostics.getForUrl(failedUrl);
+        let detail = d?.error ? `${error} (${d.error})` : error;
+        if (d?.error && !this.s.settings.get().security.allowLegacyTls) detail = `Legacy TLS is turned off in Settings. ${detail}`;
+        finish({ ok: false, url: failedUrl, error: detail, code: code ?? codeForNetError(error, !!d?.error) });
+      };
+      const onFinish = () => {
+        // our proxy's own refusals arrive as small error responses, not as network errors
+        if (reason) return fail(`Router Page proxy: ${reason}`, wc.getURL(), reason === 'upstream-error' ? 'unreachable' : 'blocked-public');
+        finish({ ok: true, url: wc.getURL() });
+      };
+      const onFail = (_e: Event, code: number, desc: string, failedUrl: string, isMainFrame: boolean) => {
+        if (isMainFrame && code !== -3 /* ERR_ABORTED: replaced by another navigation */) fail(desc || `net error ${code}`, failedUrl || url);
+      };
+      const onGone = () => finish({ ok: false, url, error: 'the page process stopped' });
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fail('ERR_TIMED_OUT', url, 'timeout'), LOAD_TIMEOUT_MS);
+      };
+      tab.pending = {
+        fail: (code, error) => fail(error, url, code),
+        proxyReason: (r) => (reason = r),
+        pause: () => clearTimeout(timer),
+        resume: arm,
+      };
+      wc.on('did-finish-load', onFinish);
+      wc.on('did-fail-load', onFail);
+      wc.on('render-process-gone', onGone);
+      arm();
+      void wc.loadURL(url).catch(() => {
+        /* did-fail-load reports it */
+      });
+    });
+  }
+
+  private async settled(tab: Tab): Promise<LoadResult> {
+    const wc = this.routerContents(tab);
+    if (!wc) return { ok: false, url: tab.url, error: 'no router view' };
+    const until = Date.now() + SETTLE_TIMEOUT_MS;
+    while (!wc.isDestroyed() && wc.isLoading() && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+    return { ok: !wc.isDestroyed(), url: wc.isDestroyed() ? tab.url : wc.getURL() };
+  }
+
+  // ---------------------------------------------------------------- sign-in
+
+  private createSession(tab: Tab, seq: number, record: RouterRecord, target: Target): SignInSession {
+    const s = this.s;
+    return new SignInSession(
+      { id: record.id, name: record.name, ip: target.host, user: record.user },
+      {
+        store: s.routers,
+        askBeforeSavedSignIn: () => s.settings.get().security.askBeforeSavedSignIn,
+        certSha256: (ip, port) => {
+          const d = s.diagnostics.get(ip, port);
+          return d && !d.error ? d.certSha256 : undefined;
+        },
+        network: async () => {
+          const n = await s.network();
+          return { subnet: n.subnet, gateway: n.gateway };
+        },
+        confirm: (request) => this.confirmSignIn(tab, seq, request),
+        pin: (ip, port, sha) => s.proxy.pin(ip, port, sha),
+        onResult: (outcome, why) => this.signInResult(tab, seq, outcome, why),
+        log: s.log,
+      },
+    );
+  }
+
+  private async signIn(tab: Tab, session: SignInSession | undefined): Promise<boolean> {
+    if (!session) return true;
+    const wc = this.routerContents(tab);
+    if (!wc) return true;
+    if (!session.attempted) await session.runForm(electronLoginPage(wc));
+    // an HTTP 401 answer is still being verified
+    if (session.attempted && !session.outcome) await session.done;
+    return session.outcome !== 'failed';
+  }
+
+  private async confirmSignIn(tab: Tab, seq: number, request: ConfirmRequest): Promise<SignInAnswer> {
+    tab.pending?.pause();
+    try {
+      // the question is shown over ITS tab only: wait until the user is looking at it
+      while (tab.id !== this.activeId && seq === tab.seq && !this.disposed) {
+        await new Promise<void>((resolve) => (tab.activated = resolve));
+      }
+      if (seq !== tab.seq || this.disposed) return 'deny';
+      return await this.overlay.confirm(request);
+    } finally {
+      tab.pending?.resume();
+    }
+  }
+
+  private signInResult(tab: Tab, seq: number, outcome: SignInOutcome, why?: string): void {
+    if (seq !== tab.seq || this.disposed) return;
+    if (outcome === 'success' && tab.banner) {
+      tab.banner = { ...tab.banner, signedInAutomatically: true, user: tab.session?.router.user ?? null };
+      if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
+    } else if (outcome === 'failed') {
+      this.toast({ tone: 'bad', text: FAILED_TEXT });
+    } else if (outcome === 'skipped' && why !== 'no saved sign-in') {
+      this.toast({ tone: 'bad', text: 'Saved sign-in not used — sign in manually' });
+    }
+  }
+
+  // ---------------------------------------------------------------- hooks from the router session
+
+  private tabForContents(webContentsId: number | undefined): Tab | undefined {
+    if (webContentsId === undefined) return undefined;
+    return this.tabs.find((t) => this.routerContents(t)?.id === webContentsId);
+  }
+
+  ownsRouterContents(webContentsId: number): boolean {
+    return !!this.tabForContents(webContentsId);
+  }
+
+  /** HTTP Basic/Digest for a tab opened for a saved router; null = do not answer. */
+  answerAuth(webContentsId: number, url: string, challenge: AuthChallenge): Promise<{ username: string; password: string } | null> {
+    const tab = this.tabForContents(webContentsId);
+    return tab?.session ? tab.session.answerAuth(url, challenge) : Promise.resolve(null);
+  }
+
+  onRouterResponse(webContentsId: number, url: string, status: number, resourceType: string, proxyReason: string | undefined): void {
+    const tab = this.tabForContents(webContentsId);
+    if (!tab) return;
+    if (proxyReason && resourceType === 'mainFrame') tab.pending?.proxyReason(proxyReason);
+    tab.session?.onResponse(url, status);
+  }
+
+  onBlockedNavigation(webContentsId: number | undefined, url: string, decision: NavigationDecision): void {
+    const tab = this.tabForContents(webContentsId);
+    if (tab && this.kindOf(tab) === 'loading') {
+      return tab.pending?.fail(decision.action === 'external' ? 'blocked-public' : 'invalid-address', 'ERR_BLOCKED_BY_CLIENT');
+    }
+    if (decision.action === 'external') void confirmOpenExternal(this.window, url);
+  }
+
+  // ---------------------------------------------------------------- overlay
+
+  openOverlay(request: OverlayRequest): void {
+    if (request.kind === 'toast' || request.kind === 'confirmSignIn') return;
+    if (request.kind === 'find') return this.findOpen();
+    if ((request.kind === 'routerMenu' || request.kind === 'routerDialog') && request.routerId && !this.s.routers.get(request.routerId)) return;
+    this.overlay.open(request);
+  }
+
+  toast(toast: Toast): void {
+    this.overlay.toast(toast);
+  }
+
+  // ---------------------------------------------------------------- find
+
+  findOpen(): void {
+    const tab = this.active();
+    if (!tab || this.kindOf(tab) !== 'router') return;
+    this.overlay.open({ kind: 'find' });
+  }
+
+  findQuery(text: string): void {
+    const wc = this.routerContents(this.active());
+    if (!wc || this.overlay.kind !== 'find') return;
+    this.findText = text;
+    if (!text) {
+      wc.stopFindInPage('clearSelection');
+      this.emit('find.onResult', { query: '', activeMatch: 0, matches: 0 });
+      return;
+    }
+    wc.findInPage(text, { findNext: true }); // true = a new search session
+  }
+
+  findStep(forward: boolean): void {
+    const wc = this.routerContents(this.active());
+    if (wc && this.findText && this.overlay.kind === 'find') wc.findInPage(this.findText, { forward, findNext: false });
+  }
+
+  findClose(): void {
+    if (this.overlay.kind === 'find') this.overlay.close();
+  }
+
+  // ---------------------------------------------------------------- diagnostics
+
+  async diagnosticsInfo(): Promise<DiagnosticsInfo> {
+    const tab = this.active();
+    const info = tab ? this.tabInfo(tab) : undefined;
+    const address = info && info.view !== 'internal' ? info.address : null;
+    const d: HostDiagnostics | undefined = address ? this.s.diagnostics.getForUrl(address) : undefined;
+    const app = this.s.appInfo();
+    return {
+      tabId: tab?.id ?? '',
+      address,
+      connection: d
+        ? {
+            mode: d.mode === 'public-tunnel' ? 'raw-tunnel' : d.mode,
+            tlsVersion: tlsLabel(d.protocol),
+            cipher: d.cipher ?? null,
+            rung: d.rung ?? null,
+            certProblems: [...d.certProblems],
+            certSubject: d.peerSubject ?? null,
+            certValidTo: d.peerValidTo ?? null,
+            handshakeMs: d.handshakeMs ?? null,
+          }
+        : null,
+      network: await this.s.network(),
+      app: {
+        version: app.version,
+        channel: app.channel,
+        lowResource: app.lowResource,
+        hardwareAcceleration: this.s.tuning.hardwareAcceleration,
+      },
+    };
+  }
+
+  diagnosticsChanged(): void {
+    if (this.overlay.kind !== 'diagnostics' || this.diagnosticsTimer) return;
+    this.diagnosticsTimer = setTimeout(() => {
+      this.diagnosticsTimer = undefined;
+      void this.diagnosticsInfo().then((d) => this.emit('diagnostics.onChange', d));
+    }, 200);
+  }
+
+  async copyReport(): Promise<void> {
+    const info = await this.diagnosticsInfo();
+    const d = info.address ? this.s.diagnostics.getForUrl(info.address) : undefined;
+    clipboard.writeText(
+      buildReport(info, {
+        electron: process.versions.electron ?? '',
+        chromium: process.versions.chrome ?? '',
+        os: `${os.type()} ${os.release()} ${process.arch}`,
+        attempts: d?.attempts.map((a) => `rung ${a.rung} ${RUNGS[a.rung].label}: ${a.ok ? 'ok' : a.error} (${a.ms} ms)`),
+        error: d?.error ?? this.screenState().error?.technical.error,
+      }),
+    );
+  }
+
+  // ---------------------------------------------------------------- browser actions
+
+  zoom(delta: -1 | 0 | 1): void {
+    const current = this.s.settings.get().zoomPercent;
+    this.s.settings.apply({ zoomPercent: delta === 0 ? 100 : current + delta * 10 });
+  }
+
+  fullscreen(): void {
+    this.window.setFullScreen(!this.window.isFullScreen());
+  }
+
+  print(): void {
+    const tab = this.active();
+    const wc = tab && this.kindOf(tab) === 'router' ? this.routerContents(tab) : undefined;
+    if (!wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
+    this.overlay.dismiss();
+    wc.print({});
+  }
+
+  clearBrowsingData(): void {
+    void this.host.clearBrowsingData().then(
+      () => this.toast({ tone: 'ok', text: 'Browsing data cleared' }),
+      () => this.toast({ tone: 'bad', text: 'Could not clear browsing data' }),
+    );
+  }
+
+  /** App-wide settings changed. */
+  onSettings(): void {
+    this.applyBackground();
+    const zoom = this.s.settings.get().zoomPercent / 100;
+    for (const t of this.tabs) this.routerContents(t)?.setZoomFactor(zoom);
+    this.emit('settings.onChange', this.s.settings.get());
+  }
+
+  // ---------------------------------------------------------------- keyboard
+
+  private onKey(event: Event, input: Input, from: WebContents): void {
+    const shortcut = matchShortcut(input);
+    if (!shortcut) return;
+    // a dialog or the sign-in question owns the keyboard
+    const kind = this.overlay.kind;
+    if (kind === 'confirmSignIn' || kind === 'routerDialog') return;
+    if (shortcut === 'devtools') {
+      const wc = this.tabs.map((t) => this.routerContents(t)).find((w) => w === from) ?? this.activeRouterContents();
+      if (!wc) return;
+      event.preventDefault();
+      if (wc.isDevToolsOpened()) wc.closeDevTools();
+      else wc.openDevTools({ mode: 'detach' });
+      return;
+    }
+    event.preventDefault();
+    // never act from inside the input callback: some actions destroy the view that raised it
+    setImmediate(() => this.run(shortcut));
+  }
+
+  run(shortcut: Shortcut): void {
+    if (this.disposed) return;
+    switch (shortcut) {
+      case 'newTab':
+        this.overlay.dismiss();
+        return void this.newTab();
+      case 'closeTab':
+        return this.closeTab(this.activeId);
+      case 'nextTab':
+        return this.cycleTab(1);
+      case 'previousTab':
+        return this.cycleTab(-1);
+      case 'showRouters':
+        return this.showPage('routers');
+      case 'addRouter':
+        return this.openOverlay({ kind: 'routerDialog', routerId: null });
+      case 'find':
+        return this.findOpen();
+      case 'print':
+        return this.print();
+      case 'clearData':
+        this.overlay.dismiss();
+        return this.clearBrowsingData();
+      case 'help':
+        return this.host.help();
+      case 'reload':
+        return this.reload();
+      case 'back':
+        return this.back();
+      case 'forward':
+        return this.forward();
+      case 'zoomIn':
+        return this.zoom(1);
+      case 'zoomOut':
+        return this.zoom(-1);
+      case 'zoomReset':
+        return this.zoom(0);
+      case 'fullscreen':
+        return this.fullscreen();
+    }
+  }
+
+  // ---------------------------------------------------------------- lifetime
+
+  private dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    clearTimeout(this.diagnosticsTimer);
+    this.overlay.dispose();
+    for (const t of this.tabs) {
+      this.cancelOpen(t);
+      if (t.view) this.s.compat.destroyView(this.window, t.view);
+    }
+    this.tabs = [];
+    for (const u of this.ui) {
+      this.s.registry.unregister(u.view.webContents);
+      this.s.compat.destroyView(this.window, u.view);
+    }
+    this.host.closed(this);
+  }
+}

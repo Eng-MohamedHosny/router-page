@@ -66,3 +66,13 @@ On launch, write to a log file next to the app:
 - summed working set and private bytes from `app.getAppMetrics()` at +10 s
 - startup ms
 - the HG531 handshake rung and latency (if a router was opened)
+
+## Implementation notes (sections 1-6 implemented; measured 2026-11-25 on the dev machine)
+- **Sandbox**: works on Electron 42.11.18 and 22.3.27 here; the gate (`scripts/sandbox-gate.mjs`) passes on both and *fails* on 45.5.0 (renderer crash 0x80000003), so it detects the known breakage. `--no-sandbox` was never needed.
+- **Playwright 1.65 `_electron` drives Electron 22.3.27** (ia32) fine: the full e2e suite runs on both channels, dev bundles and packaged builds.
+- **`@peculiar/x509` 3.1.0 runs on Electron 22's Node 16.17** (CA create / leafFor / signedByThisCa / real handshake): no replacement needed. Proven by `smoke:legacy` under `ELECTRON_RUN_AS_NODE`.
+- **Real bugs the Legacy runtime exposed**: `security.ts` read `e.url` (undefined on 22), now `compat.onNavigationAttempt`; `server.closeAllConnections()` does not exist on Node 16, the proxy now tracks its sockets; Electron 22 *exports* `WebContentsView`/`BaseWindow` but has no `win.contentView`, so the view class is chosen by version (>= 30) and not by `typeof`.
+- **WebGPU switches (deviation)**: `--disable-features=WebGPU` and `--disable-blink-features=WebGPU` do nothing on Chromium 148 (`navigator.gpu.requestAdapter()` still returned an AMD adapter). `--disable-features=WebGPUService` makes it resolve to `null`. Modern passes `WebGPUService,WebGPU` + `disable-blink-features=WebGPU`; the e2e asserts the adapter is `null`.
+- **Modern sub-frame preload**: `session.registerPreloadScript` alone did not reach frameset sub-frames on Electron 42; the router view also needs `nodeIntegrationInSubFrames: true` (harmless: `sandbox: true`, `nodeIntegration: false`, import-free preload). Both channels therefore use the same webPreferences.
+- **Preload caveat**: under heavy CPU load (12 busy loops on a 12-thread box) the Electron 22 sub-frame preload was skipped in about 1 of 8 frameset loads (never in 30+ normal runs). Treat IE shims on Legacy as best-effort until M3 adds a fallback (e.g. re-inject on `did-frame-finish-load`).
+- **Measured RAM on the HG531 login page** (packaged builds, `app.getAppMetrics()` at +12 s, median of 3, working set / private): Modern normal 427 / 241 MB, Modern low-resource (GPU off) 363 / 161 MB; Legacy normal 317 / 146 MB, Legacy low-resource (GPU off) 299 / 166 MB. The targets (< 320 MB Modern, < 200 MB Legacy) are **not** met on this machine; `--in-process-gpu` would take Legacy to about 265 MB but removes the GPU process sandbox, so it is not enabled.

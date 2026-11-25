@@ -180,6 +180,15 @@ export function createShell(opts: {
     }
   });
 
-  window.once('ready-to-show', () => window.show());
+  // The window's own webContents never loads anything (all content lives in the two
+  // WebContentsViews), so 'ready-to-show' never fires. Show once the toolbar has painted,
+  // with a fallback so a toolbar failure can never leave an invisible app.
+  const reveal = () => {
+    if (window.isDestroyed() || window.isVisible()) return;
+    window.show();
+    toolbar.focus();
+  };
+  toolbar.once('did-finish-load', reveal);
+  setTimeout(reveal, 3000);
   return { window, toolbar, router, navigate };
 }

@@ -5,12 +5,14 @@
  */
 import { test, expect } from '@playwright/test';
 import { hg531 } from '../../src/main/signin/models/hg531.ts';
-import { until } from '../e2e/harness.ts';
+import { packagedExe, until } from '../e2e/harness.ts';
 import { launchUi, type UiHarness } from '../e2e/ui-harness.ts';
 import { tcpProbe } from '../../src/main/net/reach.ts';
 
 const HOST = process.env.HG531_HOST ?? '192.168.1.250';
 let ui: UiHarness | undefined;
+
+test.skip(!!packagedExe, 'needs an unpackaged build');
 
 test.beforeAll(async () => {
   test.skip(!(await tcpProbe(HOST, 443, 3000)).ok, `HG531 not reachable at ${HOST}:443`);

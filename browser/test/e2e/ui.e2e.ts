@@ -6,10 +6,12 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
-import { channelId, until } from './harness.ts';
+import { channelId, packagedExe, until } from './harness.ts';
 import { closedPort, launchUi, portsEnv, type UiHarness } from './ui-harness.ts';
 
 test.describe.configure({ mode: 'serial' });
+// placeholder pages cannot be loaded by a packaged build (the UI folder override is refused there)
+test.skip(!!packagedExe, 'needs an unpackaged build');
 
 const PASSWORD = 'S3cret-pw-42';
 let mock: MockRouter;
@@ -66,6 +68,14 @@ test('first launch: frameless window, onboarding route replayed to a late subscr
     expect(await ui.run<string[]>(role, `['require','process','module','ipcRenderer'].filter(n => typeof window[n] !== 'undefined')`)).toEqual([]);
     expect(await ui.run(role, 'window.__csp')).toEqual([]);
   }
+});
+
+test('self-test log: the new UI, sandboxed chrome renderer', async () => {
+  const file = await ui.app.evaluate(() => (globalThis as any).__rp.info.selftestFile as string);
+  await until(async () => fs.readFileSync(file, 'utf8'), (t) => /startup: window shown/.test(t) && /sandbox: /.test(t));
+  const text = fs.readFileSync(file, 'utf8');
+  expect(text).toMatch(/ui: new/);
+  expect(text).toMatch(/sandbox: toolbar renderer process\.sandboxed=true contextIsolated=true/);
 });
 
 test('main rejects what a role may not do; settings reach every view; recentIps and strictPublic are main-owned', async () => {
@@ -154,6 +164,16 @@ test('open pipeline: four stages, progress in tab and page, auto sign-in on the 
   expect(banner).toMatchObject({ tabId: tab.id, tls: 'TLS 1.0', signedInAutomatically: true, user: 'admin' });
   expect(mock.stats.logins).toBe(1);
   expect(await ui.router<string>('location.pathname')).toBe('/main.html');
+  // the router view: no preload, sandboxed, and its renderer is not the UI's
+  const prefs = await ui.app.evaluate(() => {
+    const w = (globalThis as any).__rp.manager.all()[0];
+    const wc = w.activeRouterContents();
+    const p = wc.getLastWebPreferences();
+    return { preload: p.preload ?? null, sandbox: p.sandbox, contextIsolation: p.contextIsolation, pids: [w.chromeContents.getOSProcessId(), wc.getOSProcessId()] };
+  });
+  expect(prefs).toMatchObject({ preload: null, sandbox: true, contextIsolation: true });
+  expect(prefs.pids[0]).not.toBe(prefs.pids[1]);
+  expect(await ui.router<string[]>(`['require','process','ipcRenderer','rp'].filter(n => typeof window[n] !== 'undefined')`)).toEqual([]);
   // nothing about the sign-in is left in the page
   const leaked = `Object.getOwnPropertyNames(window).filter(k => { try { return typeof window[k] === 'string' && window[k].includes(${JSON.stringify(PASSWORD)}); } catch (e) { return false; } })`;
   expect(await ui.router<string[]>(leaked)).toEqual([]);

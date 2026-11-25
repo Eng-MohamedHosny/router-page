@@ -7,10 +7,12 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
-import { until } from './harness.ts';
+import { packagedExe, until } from './harness.ts';
 import { launchUi, portsEnv, type UiHarness } from './ui-harness.ts';
 
 test.describe.configure({ mode: 'serial' });
+// placeholder pages cannot be loaded by a packaged build (the UI folder override is refused there)
+test.skip(!!packagedExe, 'needs an unpackaged build');
 
 const PASSWORD = 'right-pw';
 const FAILED_TOAST = 'Saved sign-in failed — sign in manually';

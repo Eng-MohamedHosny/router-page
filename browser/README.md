@@ -107,6 +107,8 @@ masked to `192.168.1.x`.
   and prints it. The shipped app never passes it. (On the dev machine the sandbox works on both channels, so it is not used.)
 * Do not call `app.enableSandbox()` in the app: with `--no-sandbox` it segfaults the main process.
   Every view already sets `sandbox: true`.
+* Electron-based editors/tools (T3 Code, VS Code...) open `.asar` archives they find in a watched folder and keep them locked, so a second
+  `dist:*` into the same `release/<channel>/` can fail with `EBUSY ... app.asar`. Build outside the workspace: `ROUTERPAGE_RELEASE_DIR=C:	empp-release npm run dist:legacy`.
 * `hg531` only loads the login page and issues the challenge `GET`; it never logs in or submits forms.
 * `@peculiar/x509` 3.1.0 declares `engines.node ^20.19 || >=22.12`, but it runs correctly on Electron 22's Node 16.17
   (proved by `smoke:legacy`); the engines warning is expected and harmless.

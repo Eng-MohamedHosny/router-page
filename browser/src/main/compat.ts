@@ -2,9 +2,9 @@
  * Electron 22 <-> 42 compatibility adapter (docs/platform-plan.md section 2).
  *
  * EVERY API difference between the two channels lives here, so the rest of the app has no version
- * checks. Differences are detected by feature where possible; the single version fact (the
- * `will-frame-navigate` event, Electron 25+, cannot be probed without a live webContents) is
- * derived once in `detectCapabilities`.
+ * checks. Differences are detected by feature where possible; the version facts (WebContentsView
+ * usable from 30, `will-frame-navigate` from 25: neither can be probed reliably) are derived once
+ * in `detectCapabilities`.
  *
  * The module has no runtime `electron` import: callers pass the electron namespace in, so the whole
  * adapter is unit-testable with plain fakes.
@@ -20,8 +20,6 @@ type ViewCtor = new (options: { webPreferences: WebPreferences }) => NativeView;
 
 /** The slice of the `electron` namespace the adapter needs. */
 export interface ElectronLike {
-  /** Electron 30+. Electron 21/22 already export a half-finished WebContentsView, but no BaseWindow / win.contentView. */
-  BaseWindow?: unknown;
   WebContentsView?: ViewCtor;
   BrowserView?: ViewCtor;
 }
@@ -35,7 +33,9 @@ export interface Capabilities {
 
 export function detectCapabilities(electron: ElectronLike, versions: { electron?: string } = process.versions): Capabilities {
   return {
-    webContentsView: typeof electron.BaseWindow === 'function' && typeof electron.WebContentsView === 'function',
+    // Electron 22 already EXPORTS BaseWindow/WebContentsView (experimental, no win.contentView), so the class
+    // alone proves nothing: WebContentsView is only usable from 30 on.
+    webContentsView: electronMajor(versions) >= 30 && typeof electron.WebContentsView === 'function',
     willFrameNavigate: electronMajor(versions) >= 25,
   };
 }

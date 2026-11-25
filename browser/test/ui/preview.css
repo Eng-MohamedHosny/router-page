@@ -1,0 +1,7 @@
+body { margin: 0; background: #D9DBE1; font: 13px system-ui, sans-serif; }
+.ctl { display: flex; gap: 14px; align-items: center; padding: 10px 40px; flex-wrap: wrap; }
+.ctl label { display: flex; gap: 6px; align-items: center; }
+#frame { position: relative; width: 1280px; height: 800px; margin: 10px 40px 40px; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(15,18,30,.25); background: #fff; }
+#frame iframe { position: absolute; border: 0; display: none; background: transparent; }
+#overlay { z-index: 5; }
+#chrome { z-index: 2; }

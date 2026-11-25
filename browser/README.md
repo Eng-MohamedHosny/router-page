@@ -1,21 +1,76 @@
-# Router Page browser (M0 + M1)
+# Router Page browser
 
-Electron 45.5.0 + TypeScript. Design: [`../docs/browser-plan.md`](../docs/browser-plan.md).
+Electron + TypeScript. Design: [`../docs/browser-plan.md`](../docs/browser-plan.md); platform / size / low-end plan:
+[`../docs/platform-plan.md`](../docs/platform-plan.md). Manual Windows 7 test steps: [`../docs/win7-test.md`](../docs/win7-test.md).
+
+## Two release channels, one codebase
+
+| Channel | For | Arch | Electron (pinned exactly) |
+|---|---|---|---|
+| **Modern** | Windows 10 / 11 (64-bit) | x64 | 42.11.18 |
+| **Legacy** | Windows 7 / 8 / 8.1 **and every 32-bit Windows** | ia32 | 22.3.27 (end-of-life Chromium 108: hardened, see below) |
+
+* `channels/channels.json` is the single source of truth for the pins, arch and esbuild targets.
+* The Modern runtime is the root `electron` devDependency. The Legacy runtime lives in its own tiny manifest,
+  `channels/legacy/package.json`, so both can be installed side by side. Everything else (the app code, `@peculiar/x509`, ...) is
+  bundled by esbuild into `dist/<channel>/` and ships **no** runtime `node_modules`.
+* All Electron 22 <-> 42 differences live in `src/main/compat.ts` (BrowserView vs WebContentsView, navigation history,
+  `will-navigate` URL argument, no `will-frame-navigate`, subframe preload strategy). The code is built with
+  `node24`/`chrome140` (Modern) or `node16`/`chrome108` (Legacy).
 
 ```
-npm install
-npm run build        # typecheck + bundle to dist/
-npm start            # build + run the app
-npm test             # unit + security regression + CI guard (Vitest)
-npm run test:e2e     # Playwright _electron against the mock router
-npm run test:hg531   # OPT-IN real-device smoke test (read-only), see below
-npm run mock-router  # standalone mock legacy router on the system Node
+npm ci                       # root deps + the Modern Electron package
+npm run install:modern       # downloads the Modern Electron binary   (npm 11 blocks install scripts, so this is explicit)
+npm run install:legacy       # npm ci in channels/legacy for ia32 + downloads the Legacy binary
+
+npm run build:modern | build:legacy       # typecheck + bundle to dist/<channel>/
+npm run start:modern | start:legacy       # build + run
+npm run test:modern  | test:legacy        # typecheck + unit + channel smoke + sandbox gate + e2e
+npm run dist:modern  | dist:legacy        # build + sandbox gate + electron-builder -> release/<channel>/ (.zip + .7z) + size report
 ```
+
+Individual steps (`<c>` = `modern` or `legacy`): `unit:<c>` (Vitest on the system Node; the CI guard probes that channel's Electron),
+`smoke:<c>` (CA + TLS ladder + proxy under that channel's own runtime via `ELECTRON_RUN_AS_NODE`, i.e. Node 24 / Node 16),
+`gate:<c>` (sandbox gate), `e2e:<c>` (Playwright `_electron` against the mock router), `hg531:<c>` (opt-in real device).
+`npm test` / `npm run test:e2e` / `npm run test:hg531` remain as shortcuts (Modern).
+To test a packaged build instead of `dist/<channel>`: `ROUTERPAGE_PACKAGED_EXE=<path to RouterPage.exe>`.
+`npm run measure -- <channel> --packaged` prints working set / private bytes on the HG531 login page (see `scripts/measure.mjs`).
+
+**Sandbox gate** (`scripts/sandbox-gate.mjs`, run by `dist:*`): starts the channel's Electron with a sandboxed window and
+fails if the renderer crashes or is not really sandboxed. (Electron 43-45 crashed every sandboxed renderer on the dev machine,
+which is why Modern is pinned to 42.) The app never uses `--no-sandbox`.
+
+### Legacy channel hardening
+
+Chromium 108 is unpatched, so on the Legacy channel: **every public sub-resource is blocked** unless the user opted that host in
+(strict LAN-only, in the webRequest policy *and* as a proxy backstop); `sandbox: true` everywhere; router frames get **zero IPC**
+(their preload imports nothing from `electron`; every IPC handler validates `event.senderFrame`); and the app refuses to start if the
+toolbar and the router page ever share a renderer process.
+
+### Low-resource mode
+
+Automatic on the Legacy channel or when total RAM <= 4 GiB: `renderer-process-limit=2` (never 1), site-isolation trials off (only
+because the ui != router process split is asserted), spellchecker off, hardware acceleration off, and on Legacy
+`--js-flags=--max-old-space-size=256`. Override: `--low-resource[=on|off|auto]` / `ROUTERPAGE_LOW_RESOURCE=1|0|auto`. Hardware acceleration
+is a **separate** switch for A/B testing: `--hwaccel=on|off|auto` / `ROUTERPAGE_HWACCEL=1|0|auto` (the packaged builds include
+`RouterPage-GPU-ON.bat` / `RouterPage-GPU-OFF.bat`). Command line wins over the environment.
+
+### Self-test log
+
+Every launch writes `RouterPage-selftest.log` next to the app (falls back to the userData folder when that is not writable):
+versions, OS, RAM, channel, low-resource / GPU decisions, sandbox, ui and router renderer PIDs, startup time, summed working set +
+private bytes at +10 s, and the router handshake (rung, TLS version, ms). No URLs, cookies or credentials; private IPv4 hosts are
+masked to `192.168.1.x`.
 
 ## Layout
 
 | Path | What |
 |---|---|
+| `channels/` | `channels.json` (pins) and `legacy/package.json` (the Legacy Electron runtime) |
+| `scripts/` | `channel.mjs` (CLI behind the npm scripts), `sandbox-gate.mjs`, `measure.mjs`, `size-report.mjs`, `after-pack.cjs` |
+| `electron-builder.config.cjs`, `packaging/` | packaging (asar, `en-US` + `ar` locales only, zip + 7z), GPU A/B launchers |
+| `src/main/compat.ts` | every Electron 22 <-> 42 difference |
+| `src/main/channel.ts`, `tuning.ts`, `process-separation.ts`, `ipc-guard.ts`, `selftest.ts` | channel policy, low-resource + switches, ui != router assertion, IPC sender check, self-test log |
 | `src/main/proxy/` | in-process proxy: auth, scope, CONNECT peek + TLS MITM, forward proxy, public tunnel |
 | `src/main/tls-ladder.ts` | upstream TLS rungs 1-4, per-(ip,port) cache |
 | `src/main/ca.ts` | ephemeral in-memory CA + leaf minting |
@@ -23,27 +78,73 @@ npm run mock-router  # standalone mock legacy router on the system Node
 | `src/main/net-policy.ts` | request / navigation decisions (pure) |
 | `src/main/security.ts` | sessions, proxy config, login, cert verify proc, webRequest, navigation policy |
 | `src/main/shell.ts` | window + minimal toolbar + diagnostics readout |
+| `src/preload/` | toolbar bridge, and the import-free router preload (home of the IE shims) |
 | `test/mock-router/` | legacy-router fixtures (system Node/OpenSSL, TLS 1.0 needs `@SECLEVEL=0`) |
-| `test/unit`, `test/e2e`, `test/hg531` | tests |
+| `test/unit`, `test/channel-smoke`, `test/e2e`, `test/hg531` | tests |
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
 | `ROUTERPAGE_TEST_MODE=1` | loopback counts as private scope (mock router). **Never set in production.** |
-| `ROUTERPAGE_TEST_HOOKS=1` | exposes `globalThis.__rp` for Playwright (implied by test mode); relaxes nothing |
+| `ROUTERPAGE_TEST_HOOKS=1` | exposes `globalThis.__rp` for Playwright and the shim probe (implied by test mode); relaxes nothing |
 | `ROUTERPAGE_TEST_AUTH=user:pass` | answers HTTP 401 prompts (test mode only) |
 | `ROUTERPAGE_USER_DATA=dir` | overrides the userData directory |
 | `ROUTERPAGE_PORTABLE=1` | applies the portable userData rule when unpackaged |
 | `ROUTERPAGE_LOG=file` | append-only debug log (Electron GUI processes don't print to a piped stdout) |
+| `ROUTERPAGE_LOW_RESOURCE=1\|0\|auto` | low-resource mode (also `--low-resource[=...]`) |
+| `ROUTERPAGE_HWACCEL=1\|0\|auto` | hardware acceleration (also `--hwaccel=...`) |
+| `ROUTERPAGE_SELFTEST_LOG=file` | self-test log location; `ROUTERPAGE_SELFTEST_DELAY_MS` moves the memory sample (default 10000) |
+| `ROUTERPAGE_CHANNEL=modern\|legacy` | which channel the tests and `test/helpers` use (default `modern`) |
+| `ROUTERPAGE_PACKAGED_EXE=path` | e2e / hg531 tests drive a packaged build |
 | `HG531_HOST` | real-device smoke test target (default `192.168.1.250`) |
 | `ROUTERPAGE_E2E_NO_SANDBOX=1` | force `--no-sandbox` in the e2e harness (auto-detected otherwise) |
 
 ## Notes
 
-* The e2e harness probes whether Chromium's renderer sandbox can start. In restricted environments
-  (e.g. agent shells in a job object) it cannot and every navigation fails with `ERR_FAILED`; the harness
-  then runs the **tests** with `--no-sandbox`. The shipped app never passes it.
+* The e2e harness runs the sandbox probe against the channel's stock Electron. In restricted environments (e.g. agent shells in a job
+  object) the sandbox cannot start and every navigation fails with `ERR_FAILED`; the harness then runs the **tests** with `--no-sandbox`
+  and prints it. The shipped app never passes it. (On the dev machine the sandbox works on both channels, so it is not used.)
 * Do not call `app.enableSandbox()` in the app: with `--no-sandbox` it segfaults the main process.
   Every view already sets `sandbox: true`.
-* `test:hg531` only loads the login page and issues the challenge `GET`; it never logs in or submits forms.
+* `hg531` only loads the login page and issues the challenge `GET`; it never logs in or submits forms.
+* `@peculiar/x509` 3.1.0 declares `engines.node ^20.19 || >=22.12`, but it runs correctly on Electron 22's Node 16.17
+  (proved by `smoke:legacy`); the engines warning is expected and harmless.
+* npm 11 blocks dependency install scripts and Electron >= 42 has no postinstall: always use `npm run install:<channel>` for the binary.
+  Electron 22's installer (`extract-zip` 2) silently leaves a half-extracted `dist/` on Node >= 24; `scripts/channel.mjs` detects that
+  and extracts the cached zip with Windows' own `tar.exe`.
+
+---
+
+## Windows 7 / 8 / 8.1 و Windows 32-bit (النسخة Legacy) — المتطلبات
+
+> **Router Page Legacy** هي النسخة المخصصة لويندوز 7 / 8 / 8.1 ولأي ويندوز **32-bit**. تعتمد على Chromium 108 (قديم ولم يعد يتلقى تحديثات أمان)،
+> لذلك تفتح **صفحات الراوتر على الشبكة المحلية فقط** وتمنع أي موارد خارجية (CDN وغيرها) افتراضياً. لا تستخدمها لتصفح الإنترنت.
+
+قبل التشغيل على ويندوز 7 لازم يكون الجهاز عليه:
+
+1. **Windows 7 Service Pack 1** — [KB976932](https://support.microsoft.com/kb/976932) ([كتالوج مايكروسوفت](https://www.catalog.update.microsoft.com/Search.aspx?q=KB976932)).
+2. **التحديث KB2533623** (تحميل مكتبات النظام بأمان) — [الشرح](https://support.microsoft.com/help/2533623) · [التحميل](https://www.catalog.update.microsoft.com/Search.aspx?q=KB2533623).
+3. **Universal C Runtime (KB2999226)** — [الشرح](https://support.microsoft.com/help/2999226) · [التحميل](https://www.catalog.update.microsoft.com/Search.aspx?q=KB2999226)
+   (أو حزمة **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe> إن قبلت التثبيت على جهازك).
+4. معالج يدعم **SSE3** (أي معالج من بعد Pentium 4 Prescott / Core 2 تقريباً) و **2 جيجا رام** على الأقل.
+
+الاستخدام: فك الضغط عن ملف `RouterPage-…-legacy-ia32.zip` في أي مجلد (مثلاً سطح المكتب) ثم شغّل `RouterPage.exe`. لا يحتاج تثبيت.
+ملف `RouterPage-selftest.log` بيتكتب جنب البرنامج — ابعته لو في مشكلة. خطوات الاختبار الكاملة في [`../docs/win7-test.md`](../docs/win7-test.md).
+
+## Windows 7 / 8 / 8.1 and 32-bit Windows (Legacy channel): prerequisites
+
+> **Router Page Legacy** targets Windows 7 / 8 / 8.1 and **any 32-bit Windows**. It is built on Chromium 108, which no longer receives
+> security fixes, so it only opens **router pages on the local network** and blocks every public sub-resource (CDNs etc.) by default.
+> Do not use it to browse the internet.
+
+Before running on Windows 7 the PC needs:
+
+1. **Windows 7 Service Pack 1**: [KB976932](https://support.microsoft.com/kb/976932) ([Microsoft Update Catalog](https://www.catalog.update.microsoft.com/Search.aspx?q=KB976932)).
+2. **Update KB2533623** (secure library loading): [description](https://support.microsoft.com/help/2533623) · [download](https://www.catalog.update.microsoft.com/Search.aspx?q=KB2533623).
+3. **Universal C Runtime (KB2999226)**: [description](https://support.microsoft.com/help/2999226) · [download](https://www.catalog.update.microsoft.com/Search.aspx?q=KB2999226)
+   (or the **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe>, if it installs on that PC).
+4. A CPU with **SSE3** (anything from about Pentium 4 Prescott / Core 2 on) and at least **2 GB RAM**.
+
+Usage: unzip `RouterPage-…-legacy-ia32.zip` anywhere and run `RouterPage.exe`; nothing to install. A `RouterPage-selftest.log` is written next to the
+program: send it back with any bug report. Full test steps: [`../docs/win7-test.md`](../docs/win7-test.md).

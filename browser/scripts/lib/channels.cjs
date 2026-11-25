@@ -16,8 +16,8 @@ function channelOf(id) {
 
 /** dist/<channel>: the bundled app (has its own package.json, so `electron dist/<channel>` runs it). */
 const distDir = (id) => path.join(appDir, 'dist', id);
-/** Where electron-builder writes the channel's artifacts. */
-const releaseDir = (id) => path.join(appDir, 'release', id);
+/** Where electron-builder writes the channel's artifacts (ROUTERPAGE_RELEASE_DIR overrides the root, e.g. when a previous build is locked). */
+const releaseDir = (id) => path.join(process.env.ROUTERPAGE_RELEASE_DIR || path.join(appDir, 'release'), id);
 /** The npm package directory that holds this channel's `electron` package. */
 const electronPackageDir = (id) => path.join(appDir, channelOf(id).electronPackageDir, 'node_modules', 'electron');
 /** Directory with the unpacked Electron runtime of the channel (electron.exe etc.). */

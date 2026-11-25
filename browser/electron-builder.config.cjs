@@ -8,7 +8,7 @@
 // the version/arch are exactly the pinned ones.
 'use strict';
 const path = require('node:path');
-const { channelOf, electronDistDir } = require('./scripts/lib/channels.cjs');
+const { channelOf, electronDistDir, releaseDir } = require('./scripts/lib/channels.cjs');
 
 const id = process.env.ROUTERPAGE_DIST_CHANNEL || 'modern';
 const ch = channelOf(id);
@@ -20,7 +20,7 @@ module.exports = {
   copyright: 'Router Page contributors (MIT)',
   electronVersion: ch.electron,
   electronDist: electronDistDir(id),
-  directories: { app: path.join('dist', id), output: path.join('release', id) },
+  directories: { app: path.join('dist', id), output: releaseDir(id) },
   asar: true,
   electronLanguages: ['en-US', 'ar'],
   compression: 'maximum',

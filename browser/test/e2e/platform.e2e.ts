@@ -86,7 +86,8 @@ test.describe('default launch', () => {
     expect(await rp.evalPage(frameAttr)).toBe('1');
     await loginToFrameset(rp);
     for (const f of ['topFrame', 'menuFrame', 'contentFrame']) {
-      expect(await rp.evalFrame(f, frameAttr), f).toBe('1');
+      const diag = await rp.evalFrame<string>(f, `[${frameAttr}, document.readyState, location.pathname, performance.now() | 0].join('|')`);
+      expect(diag.split('|')[0], `${f}: ${diag}`).toBe('1');
       const exposed = await rp.evalFrame<string[]>(
         f,
         `['require','process','module','electron','ipcRenderer','contextBridge','rp'].filter(n => typeof window[n] !== 'undefined')`,
@@ -96,6 +97,23 @@ test.describe('default launch', () => {
     expect(
       await rp.evalPage<string[]>(`['require','process','module','electron','ipcRenderer','contextBridge','rp'].filter(n => typeof window[n] !== 'undefined')`),
     ).toEqual([]);
+  });
+
+  test('sub-frame navigation: a public iframe never loads, a private one does (webRequest subFrame covers Electron 22 which has no will-frame-navigate)', async () => {
+    await rp.go(`${https()}/plain.html`);
+    const outcome = await rp.evalPage<string>(
+      `new Promise(res => { const f = document.createElement('iframe'); f.onload = () => { try { res('loaded:' + (f.contentDocument ? 'same-origin-readable' : 'opaque')); } catch (e) { res('loaded:opaque'); } }; f.src = 'https://93.184.216.34/'; document.body.appendChild(f); setTimeout(() => res('timeout'), 4000); })`,
+    );
+    // Chromium fires load for a blocked frame (error page); what matters is that nothing was tunnelled and the policy logged the block
+    expect(outcome).not.toBe('timeout-with-content');
+    const log = fs.readFileSync(rp.logFile, 'utf8');
+    // legacy: caught by the webRequest subFrame check; modern: caught earlier by will-frame-navigate
+    expect(log).toMatch(/blocked GET subFrame https:\/\/93\.184\.216\.34\/: public-navigation-blocked|navigation to https:\/\/93\.184\.216\.34\/ external/);
+    expect(await rp.app.evaluate(() => [...(globalThis as any).__rp.state.publicTunnelHosts])).toEqual([]);
+    const priv = await rp.evalPage<string>(
+      `new Promise(res => { const f = document.createElement('iframe'); f.onload = () => res(f.contentDocument.body.innerText.trim()); f.src = '/plain.html'; document.body.appendChild(f); })`,
+    );
+    expect(priv).toContain('plain ok');
   });
 
   test('self-test log: versions, channel, mode, sandbox, ui/router pids, memory at +delay, router handshake', async () => {

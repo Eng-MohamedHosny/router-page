@@ -6,8 +6,10 @@
  *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
  *             exclusively through the in-app proxy, locked down below.
  */
-import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
+import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow, type WebPreferences } from 'electron';
 import type { RuntimeConfig } from './config';
+import type { ChannelPolicy } from './channel';
+import type { Compat, RouterPreloadPlan } from './compat';
 import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicResponse, type NavigationDecision } from './net-policy';
 import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './scope-policy';
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
@@ -26,11 +28,23 @@ export interface SecurityContext {
   allowPublicScriptHosts: Set<string>;
   /** The SAME pinned resolver the proxy uses, so webRequest and proxy never disagree on a host's scope. */
   resolver: Resolver;
+  /** Electron 22 <-> 42 differences (navigation events, router preload strategy). */
+  compat: Compat;
+  channel: ChannelPolicy;
+  /**
+   * Per-host opt-in for ANY public sub-resource. Only consulted in strict LAN-only mode (legacy),
+   * where it is empty by default => every public sub-resource is blocked.
+   */
+  allowPublicHosts: Set<string>;
+  /** Absolute path of the router preload (src/preload/router-shims.ts, bundled). */
+  routerPreloadPath: string;
 }
 
 export interface Sessions {
   ui: Session;
   router: Session;
+  /** How router frames get their preload; merge `.webPreferences` into the router view and popups. */
+  routerPreload: RouterPreloadPlan;
 }
 
 function denyAllPermissions(s: Session): void {
@@ -64,10 +78,11 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
     callback(decideCertVerify({ hostname: request.hostname, certPem: request.certificate.data }, ctx.state));
   });
 
+  const routerPreload = ctx.compat.installRouterPreload(router, ctx.routerPreloadPath);
   installWebRequestPolicy(router, ctx);
   installLoginHandler(ctx);
-  installWebContentsPolicy(router, ctx);
-  return { ui, router };
+  installWebContentsPolicy(router, ctx, routerPreload.webPreferences);
+  return { ui, router, routerPreload };
 }
 
 /** Supplies the proxy secret ONLY to our own proxy; answers router 401s via the test credentials, else cancels. */
@@ -118,6 +133,8 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
           resourceType: details.resourceType,
           scope,
           allowPublicScriptHosts: ctx.allowPublicScriptHosts,
+          strictLanOnly: ctx.channel.strictLanOnly,
+          allowPublicHosts: ctx.allowPublicHosts,
         });
         if (!decision.allow) {
           ctx.log(`blocked ${details.method} ${details.resourceType} ${details.url}: ${decision.reason}`);
@@ -155,14 +172,14 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
 }
 
 /** Applies navigation/popup policy to EVERY webContents on the router session (popups included). */
-function installWebContentsPolicy(router: Session, ctx: SecurityContext): void {
+function installWebContentsPolicy(router: Session, ctx: SecurityContext, popupPrefs: WebPreferences): void {
   app.on('web-contents-created', (_e, wc) => {
     if (wc.session !== router) return;
-    hardenRouterContents(wc, ctx);
+    hardenRouterContents(wc, ctx, popupPrefs);
   });
 }
 
-export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): void {
+export function hardenRouterContents(wc: WebContents, ctx: SecurityContext, popupPrefs: WebPreferences = {}): void {
   const check = (url: string): NavigationDecision => decideNavigation(url, ctx.config.testMode);
 
   const guard = (event: { preventDefault(): void }, url: string) => {
@@ -172,9 +189,9 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
     ctx.log(`navigation to ${url} ${d.action}: ${d.reason}`);
     ctx.onBlockedNavigation?.(url, d);
   };
-  wc.on('will-navigate', (e) => guard(e, e.url));
-  wc.on('will-redirect', (e) => guard(e, e.url));
-  wc.on('will-frame-navigate', (e) => guard(e, e.url));
+  // Electron 22 passes the URL as the 2nd argument (event.url is undefined there), 42 puts it on the
+  // event; will-frame-navigate does not exist before 25 (webRequest subFrame checks cover that gap).
+  ctx.compat.onNavigationAttempt(wc, (e, url) => guard(e, url));
 
   // Popups: identical policy; allowed ones open as in-app child windows on the same router session.
   wc.setWindowOpenHandler(({ url }) => {
@@ -186,7 +203,7 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
           width: 980,
           height: 720,
           autoHideMenuBar: true,
-          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+          webPreferences: { ...popupPrefs, contextIsolation: true, sandbox: true, nodeIntegration: false },
         },
       };
     }

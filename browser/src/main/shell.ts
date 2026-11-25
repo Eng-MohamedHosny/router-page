@@ -2,13 +2,15 @@
  * Window shell: a minimal toolbar view (address bar, go, back, forward, reload, diagnostics
  * readout) above the router view. M2 replaces the toolbar with the real start screen / ar-en UI.
  */
-import { BrowserWindow, WebContentsView, ipcMain, type WebContents } from 'electron';
+import { BrowserWindow, ipcMain, type WebContents } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Sessions } from './security';
 import { confirmOpenExternal } from './security';
 import type { DiagnosticsStore, HostDiagnostics } from './diagnostics';
 import { decideNavigation, normalizeAddressInput } from './net-policy';
+import type { Compat } from './compat';
+import { isTrustedSender } from './ipc-guard';
 
 const TOOLBAR_HEIGHT = 92;
 
@@ -26,6 +28,13 @@ export interface Shell {
   toolbar: WebContents;
   router: WebContents;
   navigate(rawInput: string): string | null;
+  /**
+   * Resolves once the toolbar has loaded and the router view has loaded about:blank, i.e. when both
+   * renderer processes exist (needed for the ui != router process assertion). Rejects on a toolbar load failure.
+   */
+  ready: Promise<void>;
+  /** The toolbar renderer's own report of `process.sandboxed` (undefined until it arrives). */
+  sandboxReport(): { sandboxed: boolean; contextIsolated: boolean } | undefined;
 }
 
 export function describeDiagnostics(d: HostDiagnostics | undefined, url: string): string {
@@ -40,13 +49,17 @@ export function describeDiagnostics(d: HostDiagnostics | undefined, url: string)
 }
 
 export function createShell(opts: {
+  compat: Compat;
   sessions: Sessions;
   diagnostics: DiagnosticsStore;
   rendererDir: string;
   preloadPath: string;
   testMode: boolean;
+  /** Adds the shim probe argument to the router view (tests only). */
+  testHooks: boolean;
+  onSandboxReport?: (r: { sandboxed: boolean; contextIsolated: boolean }) => void;
 }): Shell {
-  const { sessions, diagnostics } = opts;
+  const { sessions, diagnostics, compat } = opts;
   const window = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -57,27 +70,31 @@ export function createShell(opts: {
     autoHideMenuBar: true,
   });
 
-  const toolbarView = new WebContentsView({
-    webPreferences: {
-      session: sessions.ui,
-      preload: opts.preloadPath,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
+  const toolbarView = compat.createView({
+    session: sessions.ui,
+    preload: opts.preloadPath,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    spellcheck: false,
   });
-  const routerView = new WebContentsView({
-    webPreferences: {
-      session: sessions.router,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      spellcheck: false,
-    },
+  const routerView = compat.createView({
+    session: sessions.router,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    webSecurity: true,
+    spellcheck: false,
+    // Router-only subframe preload strategy (compat.installRouterPreload). Never given to the toolbar.
+    ...sessions.routerPreload.webPreferences,
+    ...(opts.testHooks ? { additionalArguments: ['--rp-shim-probe'] } : {}),
   });
-  window.contentView.addChildView(routerView);
-  window.contentView.addChildView(toolbarView);
+  compat.attachView(window, routerView);
+  compat.attachView(window, toolbarView);
+  window.once('closed', () => {
+    compat.destroyView(window, routerView);
+    compat.destroyView(window, toolbarView);
+  });
 
   const toolbar = toolbarView.webContents;
   const router = routerView.webContents;
@@ -91,19 +108,28 @@ export function createShell(opts: {
   layout();
 
   const toolbarUrl = pathToFileURL(path.join(opts.rendererDir, 'toolbar.html')).href;
-  void toolbar.loadURL(toolbarUrl);
+  const toolbarLoaded = new Promise<void>((resolve, reject) => {
+    toolbar.once('did-finish-load', () => resolve());
+    toolbar.once('did-fail-load', (_e, code, desc) => reject(new Error(`toolbar failed to load: ${desc} (${code})`)));
+  });
+  void toolbar.loadURL(toolbarUrl).catch(() => {
+    /* did-fail-load rejects `ready` */
+  });
+  const routerBlank = router.loadURL('about:blank');
+  const ready = Promise.all([toolbarLoaded, routerBlank]).then(() => undefined);
 
   // The toolbar must only ever show our own file; no navigation, no popups.
   toolbar.on('will-navigate', (e) => e.preventDefault());
   toolbar.setWindowOpenHandler(() => ({ action: 'deny' }));
 
+  const history = compat.history(router);
   let lastError: string | undefined;
   const state = (): NavState => ({
     url: router.getURL(),
     title: router.getTitle(),
     loading: router.isLoading(),
-    canGoBack: router.navigationHistory.canGoBack(),
-    canGoForward: router.navigationHistory.canGoForward(),
+    canGoBack: history.canGoBack(),
+    canGoForward: history.canGoForward(),
     error: lastError,
   });
   const pushState = () => {
@@ -155,16 +181,25 @@ export function createShell(opts: {
     return url;
   };
 
-  // IPC: accept only from our own toolbar frame.
-  const fromToolbar = (e: { sender: WebContents }) => e.sender === toolbar;
+  // IPC: accept only from the main frame of our own toolbar view, showing our own file (sender AND
+  // senderFrame are checked: see ipc-guard.ts).
+  const fromToolbar = (e: { sender: WebContents; senderFrame?: unknown }) =>
+    isTrustedSender(e as Parameters<typeof isTrustedSender>[0], { contents: toolbar, mainFrame: toolbar.mainFrame, url: toolbarUrl });
+  let sandboxReport: { sandboxed: boolean; contextIsolated: boolean } | undefined;
+  ipcMain.on('rp:sandbox-report', (e, r: unknown) => {
+    if (!fromToolbar(e) || !r || typeof r !== 'object') return;
+    const o = r as Record<string, unknown>;
+    sandboxReport = { sandboxed: o.sandboxed === true, contextIsolated: o.contextIsolated === true };
+    opts.onSandboxReport?.(sandboxReport);
+  });
   ipcMain.on('rp:go', (e, input: unknown) => {
     if (fromToolbar(e) && typeof input === 'string') navigate(input);
   });
   ipcMain.on('rp:back', (e) => {
-    if (fromToolbar(e) && router.navigationHistory.canGoBack()) router.navigationHistory.goBack();
+    if (fromToolbar(e) && history.canGoBack()) history.goBack();
   });
   ipcMain.on('rp:forward', (e) => {
-    if (fromToolbar(e) && router.navigationHistory.canGoForward()) router.navigationHistory.goForward();
+    if (fromToolbar(e) && history.canGoForward()) history.goForward();
   });
   ipcMain.on('rp:reload', (e) => {
     if (fromToolbar(e)) router.reload();
@@ -190,5 +225,5 @@ export function createShell(opts: {
   };
   toolbar.once('did-finish-load', reveal);
   setTimeout(reveal, 3000);
-  return { window, toolbar, router, navigate };
+  return { window, toolbar, router, navigate, ready, sandboxReport: () => sandboxReport };
 }

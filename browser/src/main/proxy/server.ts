@@ -43,6 +43,11 @@ export interface ProxyDeps {
   privateDialTimeoutMs?: number;
   /** How long to wait for the first byte after `200` on CONNECT (default 20000 ms). */
   peekTimeoutMs?: number;
+  /**
+   * Strict LAN-only backstop (Legacy channel): called with the host of every public CONNECT; return
+   * false to refuse the tunnel (403). Omitted = public tunnels follow only the webRequest policy.
+   */
+  allowPublicTunnel?: (host: string) => boolean;
 }
 
 export interface RunningProxy {
@@ -166,6 +171,10 @@ class Proxy {
     if (port !== 443) {
       this.deps.diagnostics.recordMode(host, port, ip, 'blocked', 'public-non-443');
       return rejectSocket(client, 403, 'public-port-not-allowed');
+    }
+    if (this.deps.allowPublicTunnel && !this.deps.allowPublicTunnel(normalizeHost(host))) {
+      this.deps.diagnostics.recordMode(host, port, ip, 'blocked', 'public-blocked-strict-lan');
+      return rejectSocket(client, 403, 'public-blocked-strict-lan');
     }
     let upstream: net.Socket;
     try {

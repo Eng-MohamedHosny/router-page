@@ -20,7 +20,10 @@ const url = args.find((a) => a.startsWith('--url='))?.slice(6) ?? 'http://192.16
 const exe = packaged
   ? path.join(releaseDir(id), id === 'legacy' ? 'win-ia32-unpacked' : 'win-unpacked', 'RouterPage.exe')
   : electronBinary(id);
-const appArgs = packaged ? [url] : [distDir(id), url];
+// --extra="--flag --flag2": extra Chromium switches for experiments (e.g. --in-process-gpu)
+const extra = (args.find((a) => a.startsWith('--extra='))?.slice(8) ?? '').split(' ').filter(Boolean);
+const only = args.find((a) => a.startsWith('--only='))?.slice(7);
+const appArgs = packaged ? [...extra, url] : [distDir(id), ...extra, url];
 if (!existsSync(exe)) throw new Error(`missing ${exe}`);
 
 const configs = [
@@ -59,8 +62,8 @@ async function once(env) {
   return { processes: Number(m[1]), ws: Number(m[2]), priv: Number(m[3]), handshake: hs, rows };
 }
 
-console.log(`channel=${id} electron=${ch.electron} arch=${ch.arch} ${packaged ? 'packaged' : 'dev bundle'} url=${url} runs=${runs} host=${os.type()} ${os.release()} ${Math.round(os.totalmem() / 1048576)} MB RAM`);
-for (const c of configs) {
+console.log(`channel=${id} electron=${ch.electron} arch=${ch.arch} ${packaged ? 'packaged' : 'dev bundle'} url=${url} runs=${runs} extra=[${extra.join(' ')}] host=${os.type()} ${os.release()} ${Math.round(os.totalmem() / 1048576)} MB RAM`);
+for (const c of configs.filter((c) => !only || c.name.startsWith(only))) {
   const res = [];
   for (let i = 0; i < runs; i++) res.push(await once(c.env));
   const last = res.at(-1);

@@ -15,6 +15,7 @@
  */
 import tls from 'node:tls';
 import { isIP } from 'node:net';
+import { createHash } from 'node:crypto';
 import { analyzeCertificate, type PeerCertInfo } from './cert-diagnostics';
 
 export type RungId = 1 | 2 | 3 | 4;
@@ -61,6 +62,8 @@ export interface UpstreamInfo {
   cipher: string;
   peer?: PeerCertInfo;
   authorizationError?: string;
+  /** SHA-256 (hex) of the leaf certificate the router presented (auto sign-in binds to it) */
+  certSha256?: string;
   attempts: RungAttempt[];
   fromCache: boolean;
 }
@@ -77,6 +80,17 @@ export class LadderError extends Error {
   ) {
     super(message);
     this.name = 'LadderError';
+  }
+}
+
+/** The handshake worked, but "Accept old and self-signed certificates" is off. */
+export class OldCertificateError extends LadderError {
+  constructor(
+    readonly problems: string[],
+    attempts: RungAttempt[],
+  ) {
+    super(`Old and self-signed certificates are turned off in Settings (certificate: ${problems.join(', ')})`, attempts);
+    this.name = 'OldCertificateError';
   }
 }
 
@@ -106,6 +120,10 @@ export interface LadderDeps {
   /** Test seam: lets tests adapt options for the system OpenSSL (e.g. @SECLEVEL=0). Unused in production. */
   tuneOptions?: (rung: RungSpec, options: tls.ConnectionOptions) => tls.ConnectionOptions;
   now?: () => number;
+  /** "Allow TLS 1.0 and 1.1" is off: nothing below TLS 1.2 is offered to any host. */
+  minVersion?: 'TLSv1.2';
+  /** "Accept old and self-signed certificates" is off: a certificate with problems fails the connection. */
+  requireValidCert?: boolean;
 }
 
 export const defaultLadderCache = new LadderCache();
@@ -185,14 +203,29 @@ export async function connectWithLadder(target: LadderTarget, userDeps: LadderDe
   const attempts: RungAttempt[] = [];
 
   const errors = new Map<RungId, unknown>();
+  const legacyOff = userDeps.minVersion === 'TLSv1.2';
+  const allowed = (id: RungId) => !legacyOff || RUNGS[id].options.maxVersion !== 'TLSv1';
+  const specFor = (id: RungId): RungSpec =>
+    legacyOff ? { ...RUNGS[id], options: { ...RUNGS[id].options, minVersion: 'TLSv1.2' } } : RUNGS[id];
   const tryRung = async (id: RungId, fromCache: boolean): Promise<LadderResult | undefined> => {
     const started = now();
     try {
-      const socket = await attemptRung(RUNGS[id], target, deps);
+      const socket = await attemptRung(specFor(id), target, deps);
       attempts.push({ rung: id, ok: true, ms: now() - started });
+      const info = describe(socket, id, target, attempts, fromCache);
+      if (userDeps.requireValidCert) {
+        // the host name is judged by our own check (cert-diagnostics): rung 3 sends no SNI
+        const chain = info.authorizationError && !/ALTNAME/.test(info.authorizationError) ? [info.authorizationError] : [];
+        const problems: string[] = info.peer ? (info.peer.problems.length ? info.peer.problems : chain) : ['unreadable'];
+        if (problems.length) {
+          socket.destroy();
+          throw new OldCertificateError(problems, [...attempts]);
+        }
+      }
       cache.set(target.ip, target.port, id);
-      return { socket, info: describe(socket, id, target, attempts, fromCache) };
+      return { socket, info };
     } catch (e) {
+      if (e instanceof OldCertificateError) throw e; // another rung would show the same certificate
       const re = e as RungError;
       attempts.push({ rung: id, ok: false, error: re.message, timedOut: re.timedOut, ms: now() - started });
       errors.set(id, re.cause0 ?? re);
@@ -202,7 +235,7 @@ export async function connectWithLadder(target: LadderTarget, userDeps: LadderDe
   const tried = (id: RungId) => attempts.some((a) => a.rung === id);
 
   const cached = cache.get(target.ip, target.port);
-  if (cached) {
+  if (cached && allowed(cached)) {
     const r = await tryRung(cached, true);
     if (r) return r;
     cache.delete(target.ip, target.port); // stale: fall through to the full ladder
@@ -212,8 +245,9 @@ export async function connectWithLadder(target: LadderTarget, userDeps: LadderDe
     const r = await tryRung(1, false);
     if (r) return r;
   }
-  for (const id of ladderOrder(isProtocolVersionAlert(errors.get(1)))) {
-    if (tried(id)) continue;
+  // with TLS 1.0 / 1.1 off only rung 1 (floor raised to 1.2) and rung 4 are left
+  for (const id of legacyOff ? ([4] as RungId[]) : ladderOrder(isProtocolVersionAlert(errors.get(1)))) {
+    if (tried(id) || !allowed(id)) continue;
     const r = await tryRung(id, false);
     if (r) return r;
   }
@@ -230,8 +264,10 @@ function describe(
 ): UpstreamInfo {
   let peer: PeerCertInfo | undefined;
   const authError = socket.authorizationError;
+  let certSha256: string | undefined;
   try {
     const raw = socket.getPeerCertificate(false)?.raw;
+    if (raw) certSha256 = createHash('sha256').update(raw).digest('hex');
     if (raw) peer = analyzeCertificate(raw, target.hostname, new Date(), authError ? String(authError) : undefined);
   } catch {
     /* diagnostics only */
@@ -242,6 +278,7 @@ function describe(
     cipher: socket.getCipher()?.name ?? 'unknown',
     peer,
     authorizationError: authError ? String(authError) : undefined,
+    certSha256,
     attempts: [...attempts],
     fromCache,
   };

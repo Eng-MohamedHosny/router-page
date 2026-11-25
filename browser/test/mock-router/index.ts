@@ -27,11 +27,24 @@ export interface MockRouter {
   blackholed(): number;
   /** HTTP requests the mock actually served (plain + TLS). */
   served(): number;
+  /** form-login submissions and requests that carried an Authorization header to `/` */
+  stats: { logins: number; authHeaders: number };
   close(): Promise<void>;
 }
 
-export async function startMockRouter(opts: { host?: string } = {}): Promise<MockRouter> {
+export interface MockOptions {
+  host?: string;
+  /** listen on these ports (restarting a mock at the same address, e.g. with a new certificate) */
+  ports?: { http: number; https: number };
+  /** form-login password */
+  password?: string;
+  /** `/` demands HTTP Basic or Digest auth instead of showing the login form */
+  rootAuth?: 'basic' | 'digest';
+}
+
+export async function startMockRouter(opts: MockOptions = {}): Promise<MockRouter> {
   const host = opts.host ?? '127.0.0.1';
+  const stats = { logins: 0, authHeaders: 0 };
   const cert = await makeExpiredSelfSignedCert();
   let httpsPort = 0;
   const sockets = new Set<net.Socket>();
@@ -42,8 +55,9 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
   let blackholeCount = 0;
   let servedCount = 0;
 
-  const plainCtx: AppContext = { scheme: 'http', httpsOrigin: () => `https://${host}:${httpsPort}` };
-  const tlsCtx: AppContext = { scheme: 'https', httpsOrigin: () => `https://${host}:${httpsPort}` };
+  const shared = { password: opts.password, rootAuth: opts.rootAuth, stats };
+  const plainCtx: AppContext = { scheme: 'http', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
+  const tlsCtx: AppContext = { scheme: 'https', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
 
   const httpServer = http.createServer((req, res) => {
     servedCount++;
@@ -81,10 +95,13 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
     });
   }
 
-  const listen = (server: http.Server | https.Server | net.Server): Promise<number> =>
-    new Promise((resolve) => server.listen(0, host, () => resolve((server.address() as AddressInfo).port)));
+  const listen = (server: http.Server | https.Server | net.Server, port = 0): Promise<number> =>
+    new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, host, () => resolve((server.address() as AddressInfo).port));
+    });
 
-  const httpPort = await listen(httpServer);
+  const httpPort = await listen(httpServer, opts.ports?.http);
   const tlsPort = await listen(tlsServer);
 
   // TLS front with the TLS 1.3 blackhole.
@@ -115,7 +132,7 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
     };
     client.on('data', onData);
   });
-  httpsPort = await listen(front);
+  httpsPort = await listen(front, opts.ports?.https);
 
   return {
     host,
@@ -124,6 +141,7 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
     tlsPort,
     blackholed: () => blackholeCount,
     served: () => servedCount,
+    stats,
     close: () =>
       new Promise<void>((resolve) => {
         for (const s of sockets) s.destroy();

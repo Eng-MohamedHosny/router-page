@@ -47,9 +47,9 @@ async function detectSandbox(): Promise<void> {
 /** True when the tests had to fall back to --no-sandbox (reported in the final summary). */
 export const usedNoSandbox = () => sandboxMode === 'no-sandbox';
 
-export async function launchApp(env: Record<string, string> = {}): Promise<Launched> {
+/** Starts the app with `env` on a given userData folder and waits for the test handle. */
+export async function launchElectron(env: Record<string, string>, userData: string): Promise<ElectronApplication> {
   await detectSandbox();
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'routerpage-e2e-'));
   const logFile = path.join(userData, 'app.log');
   // Occasionally (about 1 start in 20 here) a fresh Electron 42 start hangs before the app's main runs
   // (empty userData, no self-test log). One quick retry instead of burning the whole 90 s hook timeout.
@@ -79,6 +79,14 @@ export async function launchApp(env: Record<string, string> = {}): Promise<Launc
     if (ready) break;
     await new Promise((r) => setTimeout(r, 200));
   }
+  return app;
+}
+
+export async function launchApp(env: Record<string, string> = {}): Promise<Launched> {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'routerpage-e2e-'));
+  const logFile = path.join(userData, 'app.log');
+  // these suites drive the minimal toolbar window; ui.e2e.ts launches the new UI (ui-harness.ts)
+  const app = await launchElectron({ ROUTERPAGE_UI: 'toolbar', ...env }, userData);
 
   const evalPage = <T,>(code: string) =>
     app.evaluate((_e, c) => (globalThis as any).__rp.router.executeJavaScript(c), code) as Promise<T>;

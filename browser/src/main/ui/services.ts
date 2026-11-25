@@ -1,0 +1,50 @@
+/** Everything a window needs from the app, in one object (built once in main/index.ts). */
+import type { Session, WebContents } from 'electron';
+import type { AppInfo, NetworkInfo } from '../../shared/contract';
+import type { Compat } from '../compat';
+import type { DiagnosticsStore } from '../diagnostics';
+import type { Sessions } from '../security';
+import type { RunningProxy } from '../proxy/server';
+import type { Resolver } from '../scope-policy';
+import type { SettingsStore } from '../store/settings-store';
+import type { RouterStore } from '../store/router-store';
+import type { Ports } from '../net/reach';
+import type { Injector } from '../shim-injector';
+import type { Tuning } from '../tuning';
+import type { ViewRegistry } from '../ipc-guard';
+
+export interface TestOptions {
+  /** loopback -> mock router ports (ROUTERPAGE_TEST_PORTS) */
+  ports: Map<string, Ports>;
+  /** scan these instead of the subnet candidates */
+  scanCandidates?: string[];
+  /** minimum duration of a loading stage */
+  stageFloorMs: number;
+  /** fake PC network (so the http "network changed" rule is testable) */
+  network?: () => NetworkInfo | undefined;
+}
+
+export interface Services {
+  compat: Compat;
+  sessions: Sessions;
+  routerSession: Session;
+  diagnostics: DiagnosticsStore;
+  proxy: RunningProxy;
+  resolver: Resolver;
+  settings: SettingsStore;
+  routers: RouterStore;
+  registry: ViewRegistry;
+  testMode: boolean;
+  test: TestOptions;
+  uiDir: string;
+  preloadDir: string;
+  userDataDir: string;
+  tuning: Tuning;
+  appInfo: () => AppInfo;
+  network: () => Promise<NetworkInfo>;
+  portsFor: (host: string) => Ports;
+  injectShims: (wc: WebContents) => Injector;
+  /** ui and router renderer processes must differ; false = the app is already stopping */
+  checkSeparation: (uiPid: number, routerPid: number, where: string) => boolean;
+  log: (m: string) => void;
+}

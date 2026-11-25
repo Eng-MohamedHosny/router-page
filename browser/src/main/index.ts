@@ -1,4 +1,4 @@
-import { app, dialog } from 'electron';
+import { app, dialog, Menu, safeStorage, nativeTheme } from 'electron';
 import * as electron from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,6 +18,9 @@ import { applyTuning, decideTuning } from './tuning';
 import { enforceProcessSeparation } from './process-separation';
 import { attachShimInjector, buildShimSource } from './shim-injector';
 import { SelfTestLog, maskHost, resolveSelfTestLogPath, summarizeMetrics } from './selftest';
+import { decideUiMode, resolveUiDir } from './ui/mode';
+import { startUi, type UiApp } from './ui/start';
+import { SettingsStore } from './store/settings-store';
 
 const config = readConfig();
 const channel = currentChannel();
@@ -105,6 +108,20 @@ async function main(): Promise<void> {
   const compat = createCompat(electron);
   selftest.add('compat', compat.describe());
 
+  // The designer's UI (ui/*.html) or the minimal toolbar: see ui/mode.ts
+  const uiDir = resolveUiDir({
+    bundled: path.join(__dirname, '..', 'ui'),
+    override: process.env.ROUTERPAGE_UI_DIR,
+    allowOverride: config.testHooks && !app.isPackaged,
+  });
+  const uiMode = decideUiMode(process.env.ROUTERPAGE_UI, uiDir);
+  selftest.add('ui', uiMode);
+  let ui: UiApp | undefined;
+  const settings =
+    uiMode === 'new'
+      ? new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), () => nativeTheme.shouldUseDarkColors, log)
+      : undefined;
+
   const ca = await CertAuthority.create(); // ephemeral, in memory only
   const state = createProxyState(ca, config.testMode);
   const diagnostics = new DiagnosticsStore();
@@ -116,6 +133,7 @@ async function main(): Promise<void> {
     log,
     resolver,
     allowPublicTunnel: policy.strictLanOnly ? (host) => allowPublicHosts.has(host) : undefined,
+    tlsPolicy: settings ? () => settings.get().security : undefined,
   });
   log(`proxy listening on 127.0.0.1:${proxy.port} testMode=${config.testMode} channel=${channel}`);
 
@@ -134,9 +152,16 @@ async function main(): Promise<void> {
     compat,
     channel: policy,
     injectShims: (wc) => void attachShimInjector(wc, shimSource, { log }),
-    onBlockedNavigation: (url, decision) => {
+    onBlockedNavigation: (url, decision, webContentsId) => {
+      if (ui) return ui.manager.onBlockedNavigation(url, decision, webContentsId);
       if (decision.action === 'external') void confirmOpenExternal(shellWindow, url);
     },
+    ...(uiMode === 'new'
+      ? {
+          answerRouterAuth: (wc, url, challenge) => ui?.manager.answerRouterAuth(wc, url, challenge) ?? Promise.resolve(null),
+          onRouterResponse: (id, url, status, type, reason) => ui?.manager.onRouterResponse(id, url, status, type, reason),
+        }
+      : {}),
   });
   selftest.add('router-shims', 'injected over the DevTools protocol (main world, document start); router frames have no preload');
   if (tuning.disableSpellcheck) {
@@ -149,35 +174,81 @@ async function main(): Promise<void> {
     }
   }
 
-  const shell = createShell({
-    compat,
-    sessions,
-    diagnostics,
-    rendererDir: path.join(__dirname, '..', 'renderer'),
-    preloadPath: path.join(__dirname, '..', 'preload', 'toolbar.js'),
-    testMode: config.testMode,
-    injectShims: (wc) => attachShimInjector(wc, shimSource, { log }).ready,
-    onSandboxReport: (r) => selftest.add('sandbox', `toolbar renderer process.sandboxed=${r.sandboxed} contextIsolated=${r.contextIsolated}`),
-  });
-  shellWindow = shell.window;
-  shell.router.on('did-fail-load', (_e, code, desc, url, isMain) => {
-    if (isMain) log(`did-fail-load ${code} ${desc} ${url}`);
-  });
-  shell.window.once('show', () => selftest.add('startup', `window shown ${Math.round(process.uptime() * 1000)} ms after process start`));
+  let toolbarHandle: Record<string, unknown> = {};
+  /** The minimal M1 toolbar window (until the designer's UI is merged). */
+  async function startToolbar(): Promise<boolean> {
+    const shell = createShell({
+      compat,
+      sessions,
+      diagnostics,
+      rendererDir: path.join(__dirname, '..', 'renderer'),
+      preloadPath: path.join(__dirname, '..', 'preload', 'toolbar.js'),
+      testMode: config.testMode,
+      injectShims: (wc) => attachShimInjector(wc, shimSource, { log }).ready,
+      onSandboxReport: (r) => selftest.add('sandbox', `toolbar renderer process.sandboxed=${r.sandboxed} contextIsolated=${r.contextIsolated}`),
+    });
+    shellWindow = shell.window;
+    shell.router.on('did-fail-load', (_e, code, desc, url, isMain) => {
+      if (isMain) log(`did-fail-load ${code} ${desc} ${url}`);
+    });
+    shell.window.once('show', () => selftest.add('startup', `window shown ${Math.round(process.uptime() * 1000)} ms after process start`));
 
-  try {
-    await shell.ready;
-  } catch (e) {
-    return fatal(`The window did not start: ${(e as Error).message}`);
+    try {
+      await shell.ready;
+    } catch (e) {
+      fatal(`The window did not start: ${(e as Error).message}`);
+      return false;
+    }
+
+    // The toolbar and the router page must never share a renderer process (platform plan section 1).
+    const pids = () => ({ ui: shell.toolbar.getOSProcessId(), router: shell.router.getOSProcessId() });
+    const check = (where: string) =>
+      enforceProcessSeparation(pids(), (reason) => fatal(`${reason} (${where}). Router Page refuses to run in this state.`));
+    if (!check('startup')) return false;
+    selftest.add('processes', `ui renderer pid=${pids().ui}, router renderer pid=${pids().router} -> separated`);
+    shell.router.on('did-navigate', () => void check('after navigation'));
+    toolbarHandle = {
+      router: shell.router,
+      toolbar: shell.toolbar,
+      navigate: shell.navigate,
+      sandboxReport: shell.sandboxReport,
+    };
+    if (initial) shell.navigate(initial);
+    return true;
   }
 
-  // The toolbar and the router page must never share a renderer process (platform plan section 1).
-  const pids = () => ({ ui: shell.toolbar.getOSProcessId(), router: shell.router.getOSProcessId() });
-  const check = (where: string) =>
-    enforceProcessSeparation(pids(), (reason) => fatal(`${reason} (${where}). Router Page refuses to run in this state.`));
-  if (!check('startup')) return;
-  selftest.add('processes', `ui renderer pid=${pids().ui}, router renderer pid=${pids().router} -> separated`);
-  shell.router.on('did-navigate', () => void check('after navigation'));
+  const initial = process.argv.slice(1).find((a) => /^https?:\/\//i.test(a));
+  if (settings) {
+    ui = startUi({
+      compat,
+      sessions,
+      diagnostics,
+      proxy,
+      resolver,
+      settings,
+      safeStorage,
+      config,
+      channel,
+      tuning,
+      uiDir,
+      preloadDir: path.join(__dirname, '..', 'preload'),
+      shimSource,
+      log,
+      selftest,
+      fatal,
+      initialUrl: initial,
+      env: process.env,
+    });
+    // Menu accelerators (reload, close, devtools) would bypass our own shortcut handling
+    Menu.setApplicationMenu(null);
+    try {
+      await ui.ready;
+    } catch (e) {
+      return fatal(`The window did not start: ${(e as Error).message}`);
+    }
+  } else if (!(await startToolbar())) {
+    return;
+  }
 
   // Self-test: summed working set / private bytes shortly after start (default +10 s).
   const metricsDelay = Number(process.env.ROUTERPAGE_SELFTEST_DELAY_MS) || 10_000;
@@ -211,23 +282,20 @@ async function main(): Promise<void> {
   if (config.testHooks) {
     // Test-only handle for Playwright (never exposes the proxy secret).
     (globalThis as Record<string, unknown>).__rp = {
-      router: shell.router,
-      toolbar: shell.toolbar,
-      navigate: shell.navigate,
+      ...(ui ? ui.testHandle : toolbarHandle),
       diagnostics,
       proxyPort: proxy.port,
       state: { publicTunnelHosts: state.publicTunnelHosts },
-      info: { channel, tuning, selftestFile: selftest.file, compat: compat.describe() },
+      info: { channel, tuning, selftestFile: selftest.file, compat: compat.describe(), ui: uiMode },
       allowPublicHosts,
-      sandboxReport: shell.sandboxReport,
     };
   }
 
-  const initial = process.argv.slice(1).find((a) => /^https?:\/\//i.test(a));
-  if (initial) shell.navigate(initial);
-
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => void proxy.close());
+  app.on('before-quit', () => {
+    ui?.manager.dispose();
+    void proxy.close();
+  });
 }
 
 main().catch((e) => {

@@ -1,0 +1,7 @@
+html, body { margin: 0; height: 100%; overflow: hidden; font: 13px "Segoe UI", sans-serif; background: #dfe8f2; }
+.strip { height: 42px; -webkit-app-region: drag; background: #b9cbe0; }
+.nodrag { -webkit-app-region: no-drag; }
+.log { padding: 4px 8px; }
+#btn { position: absolute; left: 20px; top: 20px; width: 160px; height: 40px; }
+.see-through { background: transparent; }
+.panel { position: fixed; right: 0; top: 0; padding: 8px; background: #fff; }

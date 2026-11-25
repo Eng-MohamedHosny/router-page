@@ -4,7 +4,7 @@
  * and the TLS-MITM path (https://).
  *
  * Credentials here are fixtures, not secrets:
- *   form login   admin / admin   (Huawei-like challenge flow)
+ *   form login   admin / admin   (Huawei-like challenge flow; the password is configurable)
  *   Basic/Digest admin / secret
  */
 import http from 'node:http';
@@ -14,6 +14,12 @@ export interface AppContext {
   scheme: 'http' | 'https';
   /** Where plain-HTTP `/` redirects to (the TLS front), set once listeners are up. */
   httpsOrigin: () => string;
+  /** form-login password (default 'admin') */
+  password?: string;
+  /** `/` itself demands HTTP auth (admin / secret), like routers that use no login form */
+  rootAuth?: 'basic' | 'digest';
+  /** what the mock saw: sign-in submissions and Authorization headers */
+  stats?: { logins: number; authHeaders: number };
 }
 
 const sessions = new Set<string>();
@@ -84,17 +90,25 @@ function xhr(method, url, body, cb){
   x.onreadystatechange = function(){ if (x.readyState === 4) cb(x); };
   x.send(body || null);
 }
-document.getElementById('btnLogin').onclick = function(){
+// like the HG531: an XHR for the challenge, then a real form POST (a full navigation) to login.cgi
+function SubmitFormWithChallange(flag){
   var u = document.getElementById('txt_Username').value, pw = document.getElementById('txt_Password').value;
   xhr('GET', '/html/ajaxref/updatachallangeajax.asp', null, function(r){
     var challenge = r.responseText;
-    var hashed = sha256hex(btoa(sha256hex(pw)) + challenge);
-    xhr('POST', '/index/login.cgi', 'UserName=' + encodeURIComponent(u) + '&Password=' + hashed, function(r2){
-      document.getElementById('msg').textContent = r2.status === 200 ? 'login ok' : 'login failed ' + r2.status;
-      if (r2.status === 200) location.href = '/main.html';
-    });
+    var form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/index/login.cgi';
+    var fields = { Username: u, Password: sha256hex(btoa(sha256hex(pw)) + challenge), challange: challenge };
+    for (var name in fields) {
+      var input = document.createElement('input');
+      input.type = 'hidden'; input.name = name; input.value = fields[name];
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
   });
-};
+}
+document.getElementById('btnLogin').onclick = function(){ SubmitFormWithChallange(1); };
 </script></body></html>`;
 
 const FRAMESET = `<!doctype html><html><head><title>Mock Router Main</title></head>
@@ -111,6 +125,26 @@ function parseDigest(header: string): Record<string, string> {
   return out;
 }
 
+function httpAuthOk(scheme: 'basic' | 'digest', req: http.IncomingMessage): boolean {
+  const auth = req.headers.authorization;
+  if (scheme === 'basic') return auth === 'Basic ' + Buffer.from('admin:secret').toString('base64');
+  if (!auth || !/^Digest /i.test(auth)) return false;
+  const d = parseDigest(auth);
+  const ha1 = md5(`admin:${DIGEST_REALM}:secret`);
+  const ha2 = md5(`${req.method}:${d.uri}`);
+  const expected = md5(`${ha1}:${d.nonce}:${d.nc}:${d.cnonce}:${d.qop}:${ha2}`);
+  return d.username === 'admin' && d.nonce === DIGEST_NONCE && d.response === expected;
+}
+
+function challengeAuth(scheme: 'basic' | 'digest', res: http.ServerResponse): void {
+  const value =
+    scheme === 'basic'
+      ? `Basic realm="${DIGEST_REALM}"`
+      : `Digest realm="${DIGEST_REALM}", qop="auth", nonce="${DIGEST_NONCE}", algorithm=MD5`;
+  res.writeHead(401, { 'WWW-Authenticate': value, 'Content-Length': '0' });
+  res.end();
+}
+
 export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', `${ctx.scheme}://${req.headers.host ?? 'localhost'}`);
   const path = url.pathname;
@@ -123,6 +157,11 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
         // HG531: http:// answers 307 -> https://
         res.writeHead(307, { Location: ctx.httpsOrigin() + '/', 'Content-Length': '0' });
         return void res.end();
+      }
+      if (ctx.rootAuth) {
+        if (req.headers.authorization && ctx.stats) ctx.stats.authHeaders++;
+        if (!httpAuthOk(ctx.rootAuth, req)) return challengeAuth(ctx.rootAuth, res);
+        return html(res, '<!doctype html><title>Auth Router</title><body id="auth">signed in over http auth</body>');
       }
       return html(res, LOGIN_PAGE);
 
@@ -154,20 +193,19 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
       if (req.method !== 'POST') return html(res, 'method', 405);
       const body = new URLSearchParams((await readBody(req)).toString('latin1'));
       const challenge = cookies.cid ? challenges.get(cookies.cid) : undefined;
-      const want = challenge ? sha256hex(Buffer.from(sha256hex('admin')).toString('base64') + challenge) : '';
+      if (ctx.stats) ctx.stats.logins++;
+      const password = ctx.password ?? 'admin';
+      const want = challenge ? sha256hex(Buffer.from(sha256hex(password)).toString('base64') + challenge) : '';
       const jsCookieOk = cookies.Language === 'en'; // the page must have set it from JS
-      if (body.get('UserName') === 'admin' && body.get('Password') === want && jsCookieOk) {
+      if (body.get('Username') === 'admin' && body.get('Password') === want && jsCookieOk) {
         const sid = randomBytes(12).toString('hex');
         sessions.add(sid);
         // two Set-Cookie headers on purpose: multi-value headers must survive the proxy
-        res.writeHead(200, {
-          'Content-Type': 'text/plain',
+        return html(res, '<!doctype html><title>ok</title><script>location.replace("/main.html")</script>', 200, {
           'Set-Cookie': [`SessionID=${sid}; Path=/; HttpOnly`, 'UserInfo=admin; Path=/'],
         });
-        return void res.end('ok');
       }
-      res.writeHead(403, { 'Content-Type': 'text/plain' });
-      return void res.end('denied');
+      return html(res, LOGIN_PAGE); // wrong password: the login page again, as the real router does
     }
     case '/main.html':
       if (!loggedIn) {
@@ -193,27 +231,10 @@ document.getElementById('shimprobe').textContent = document.documentElement.getA
       return void res.end(JSON.stringify({ loggedIn }));
 
     // ---- HTTP auth ----------------------------------------------------------------------
-    case '/auth/basic': {
-      const want = 'Basic ' + Buffer.from('admin:secret').toString('base64');
-      if (req.headers.authorization === want) return html(res, '<body id="auth">basic ok</body>');
-      res.writeHead(401, { 'WWW-Authenticate': `Basic realm="${DIGEST_REALM}"`, 'Content-Length': '0' });
-      return void res.end();
-    }
-    case '/auth/digest': {
-      const challenge = `Digest realm="${DIGEST_REALM}", qop="auth", nonce="${DIGEST_NONCE}", algorithm=MD5`;
-      const auth = req.headers.authorization;
-      if (auth && /^Digest /i.test(auth)) {
-        const d = parseDigest(auth);
-        const ha1 = md5(`admin:${DIGEST_REALM}:secret`);
-        const ha2 = md5(`${req.method}:${d.uri}`);
-        const expected = md5(`${ha1}:${d.nonce}:${d.nc}:${d.cnonce}:${d.qop}:${ha2}`);
-        if (d.username === 'admin' && d.nonce === DIGEST_NONCE && d.response === expected) {
-          return html(res, '<body id="auth">digest ok</body>');
-        }
-      }
-      res.writeHead(401, { 'WWW-Authenticate': challenge, 'Content-Length': '0' });
-      return void res.end();
-    }
+    case '/auth/basic':
+      return httpAuthOk('basic', req) ? html(res, '<body id="auth">basic ok</body>') : challengeAuth('basic', res);
+    case '/auth/digest':
+      return httpAuthOk('digest', req) ? html(res, '<body id="auth">digest ok</body>') : challengeAuth('digest', res);
 
     // ---- quirks -------------------------------------------------------------------------
     case '/quirks/malformed': {

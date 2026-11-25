@@ -2,7 +2,7 @@
  * Electron wiring of the security policy (plan 5.4, section 11 #1/#4/#5).
  *
  * Two sessions:
- *  - ui     : toolbar only. Direct networking, nothing loads from the network.
+ *  - ui     : our own UI views only. Every http/https/ws/wss request is cancelled.
  *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
  *             exclusively through the in-app proxy, locked down below.
  */
@@ -23,7 +23,21 @@ export interface SecurityContext {
   state: ProxyState;
   log: (m: string) => void;
   /** Called when a top-level navigation hit a public address (offer system browser). */
-  onBlockedNavigation?: (url: string, decision: NavigationDecision) => void;
+  onBlockedNavigation?: (url: string, decision: NavigationDecision, webContentsId?: number) => void;
+  /** Saved sign-in for a router's HTTP Basic/Digest challenge; null = do not answer with it. */
+  answerRouterAuth?: (
+    wc: WebContents | undefined,
+    url: string,
+    challenge: { isProxy: boolean; host: string; port: number },
+  ) => Promise<{ username: string; password: string } | null>;
+  /** Every finished router-session response (the sign-in verification and proxy errors need it). */
+  onRouterResponse?: (
+    webContentsId: number | undefined,
+    url: string,
+    status: number,
+    resourceType: string,
+    proxyReason: string | undefined,
+  ) => void;
   /** Per-host opt-in for public scripts (default empty => scripts from public hosts are blocked). */
   allowPublicScriptHosts: Set<string>;
   /** The SAME pinned resolver the proxy uses, so webRequest and proxy never disagree on a host's scope. */
@@ -59,6 +73,11 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
   denyAllPermissions(ui);
   denyAllPermissions(router);
   await ui.setProxy({ mode: 'direct' });
+  // defence in depth next to the CSP: our UI never talks to the network
+  ui.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
+    ctx.log(`ui session: cancelled ${details.method} ${details.url}`);
+    callback({ cancel: true });
+  });
 
   // A neutral UA without the "Electron/x" token (embedded routers sometimes sniff).
   router.setUserAgent(router.getUserAgent().replace(/\s(Electron|router-page-browser)\/\S+/g, ''));
@@ -82,9 +101,12 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
   return { ui, router };
 }
 
-/** Supplies the proxy secret ONLY to our own proxy; answers router 401s via the test credentials, else cancels. */
+/**
+ * Supplies the proxy secret ONLY to our own proxy. A router's 401 is answered by the tab's saved
+ * sign-in (one answer per open), or by the test credentials in test mode; anything else is cancelled.
+ */
 function installLoginHandler(ctx: SecurityContext): void {
-  app.on('login', (event, _wc, _request, authInfo, callback) => {
+  app.on('login', (event, wc, request, authInfo, callback) => {
     event.preventDefault();
     if (authInfo.isProxy) {
       if (authInfo.host === '127.0.0.1' && authInfo.port === ctx.state.port) {
@@ -94,13 +116,19 @@ function installLoginHandler(ctx: SecurityContext): void {
       }
       return;
     }
-    // Router HTTP 401 (Basic/Digest). The interactive prompt arrives with M3; until then only the
-    // test-mode credentials are supplied and everything else is cancelled.
-    if (ctx.config.testAuth && classifyHostSync(authInfo.host, ctx.config.testMode) === 'private') {
-      callback(ctx.config.testAuth.username, ctx.config.testAuth.password);
-    } else {
-      callback();
-    }
+    // Router HTTP 401 (Basic/Digest). There is no interactive prompt yet.
+    const fallback = () => {
+      if (ctx.config.testAuth && classifyHostSync(authInfo.host, ctx.config.testMode) === 'private') {
+        callback(ctx.config.testAuth.username, ctx.config.testAuth.password);
+      } else {
+        callback();
+      }
+    };
+    if (!ctx.answerRouterAuth) return fallback();
+    ctx.answerRouterAuth(wc ?? undefined, request.url, authInfo).then(
+      (creds) => (creds ? callback(creds.username, creds.password) : fallback()),
+      () => callback(),
+    );
   });
 }
 
@@ -136,10 +164,11 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
         if (!decision.allow) {
           ctx.log(`blocked ${details.method} ${details.resourceType} ${details.url}: ${decision.reason}`);
           if (details.resourceType === 'mainFrame') {
-            ctx.onBlockedNavigation?.(details.url, {
-              action: scope === 'public' ? 'external' : 'block',
-              reason: decision.reason,
-            });
+            ctx.onBlockedNavigation?.(
+              details.url,
+              { action: scope === 'public' ? 'external' : 'block', reason: decision.reason },
+              details.webContentsId,
+            );
           }
           return callback({ cancel: true });
         }
@@ -164,7 +193,11 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
     }
     callback({});
   });
-  router.webRequest.onCompleted({ urls: ['<all_urls>'] }, forget);
+  router.webRequest.onCompleted({ urls: ['<all_urls>'] }, (details) => {
+    forget(details);
+    const header = Object.entries(details.responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'x-routerpage-reason');
+    ctx.onRouterResponse?.(details.webContentsId, details.url, details.statusCode, details.resourceType, header?.[1]?.[0]);
+  });
   router.webRequest.onErrorOccurred({ urls: ['<all_urls>'] }, forget);
 }
 
@@ -184,7 +217,7 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
     if (d.action === 'allow') return;
     event.preventDefault();
     ctx.log(`navigation to ${url} ${d.action}: ${d.reason}`);
-    ctx.onBlockedNavigation?.(url, d);
+    ctx.onBlockedNavigation?.(url, d, wc.id);
   };
   // Electron 22 passes the URL as the 2nd argument (event.url is undefined there), 42 puts it on the
   // event; will-frame-navigate does not exist before 25 (webRequest subFrame checks cover that gap).
@@ -205,7 +238,7 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
       };
     }
     ctx.log(`popup ${url} ${d.action}: ${d.reason}`);
-    ctx.onBlockedNavigation?.(url, d);
+    ctx.onBlockedNavigation?.(url, d, wc.id);
     return { action: 'deny' };
   });
 

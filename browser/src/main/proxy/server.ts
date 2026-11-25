@@ -48,12 +48,18 @@ export interface ProxyDeps {
    * false to refuse the tunnel (403). Omitted = public tunnels follow only the webRequest policy.
    */
   allowPublicTunnel?: (host: string) => boolean;
+  /** The user's security switches, read per upstream connection (default: both allowed). */
+  tlsPolicy?: () => { allowLegacyTls: boolean; acceptOldCerts: boolean };
 }
 
 export interface RunningProxy {
   server: http.Server;
   port: number;
   close(): Promise<void>;
+  /** Drops every tunnel (a security switch changed: the new rules must apply to new connections). */
+  dropConnections(): void;
+  /** Pins (ip, port) to one certificate and drops live tunnels that use another. Returns the unpin. */
+  pin(ip: string, port: number, certSha256: string): () => void;
 }
 
 const noop = () => {};
@@ -85,11 +91,24 @@ export async function startProxy(state: ProxyState, deps: ProxyDeps): Promise<Ru
         server.close(() => resolve());
         for (const c of clientConns) c.destroy();
       }),
+    dropConnections: () => proxy.destroyAll(),
+    pin: (ip, port, sha) => proxy.pin(ip, port, sha),
   };
 }
 
 class Proxy {
   private readonly sockets = new Set<Duplex>();
+  /** live MITM upstreams and the certificate each one presented */
+  private readonly upstreams = new Map<Duplex, { key: string; sha?: string }>();
+
+  pin(ip: string, port: number, sha: string): () => void {
+    const key = `${ip}|${port}`;
+    this.state.certPins.set(key, sha);
+    for (const [socket, u] of this.upstreams) if (u.key === key && u.sha !== sha) socket.destroy();
+    return () => {
+      if (this.state.certPins.get(key) === sha) this.state.certPins.delete(key);
+    };
+  }
 
   constructor(
     private readonly state: ProxyState,
@@ -223,7 +242,15 @@ class Proxy {
   }
 
   private async tlsMitm(client: net.Socket, first: Buffer, host: string, port: number, ip: string) {
-    const ladderP = connectWithLadder({ ip, port, hostname: host }, this.deps.ladder);
+    const policy = this.deps.tlsPolicy?.();
+    const ladderP = connectWithLadder(
+      { ip, port, hostname: host },
+      {
+        ...this.deps.ladder,
+        ...(policy && !policy.allowLegacyTls ? { minVersion: 'TLSv1.2' as const } : {}),
+        ...(policy && !policy.acceptOldCerts ? { requireValidCert: true } : {}),
+      },
+    );
     ladderP.catch(noop); // handled below; avoid unhandled-rejection if the client side fails first
 
     let clientTls: tls.TLSSocket;
@@ -259,6 +286,17 @@ class Proxy {
     const upstream = up.value;
     this.track(upstream.socket);
     upstream.socket.on('error', noop);
+    const key = `${ip}|${port}`;
+    const pinned = this.state.certPins.get(key);
+    if (pinned && upstream.info.certSha256 !== pinned) {
+      this.deps.diagnostics.recordFailure(host, port, ip, 'certificate changed while signing in', upstream.info.attempts);
+      this.log(`upstream ${host}:${port} refused: certificate differs from the pinned one`);
+      upstream.socket.destroy();
+      clientTls.destroy();
+      return;
+    }
+    this.upstreams.set(upstream.socket, { key, sha: upstream.info.certSha256 });
+    upstream.socket.once('close', () => this.upstreams.delete(upstream.socket));
     this.deps.diagnostics.recordUpstream(host, port, ip, upstream.info);
     if (cl.status === 'rejected') {
       // Chromium refused our leaf (or hung up); nothing to pipe.

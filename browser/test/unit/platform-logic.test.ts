@@ -107,7 +107,7 @@ describe('applyTuning: Chromium switches', () => {
   });
   it('modern: WebGPU disabled through BOTH switches, each appended exactly once', () => {
     const r = run(input());
-    expect(r.switches['disable-features']).toBe('WebGPU');
+    expect(r.switches['disable-features']).toBe('WebGPUService,WebGPU');
     expect(r.switches['disable-blink-features']).toBe('WebGPU');
     expect(r.names.filter((n) => n === 'disable-features')).toHaveLength(1);
     expect(r.disableHardwareAcceleration).not.toHaveBeenCalled();

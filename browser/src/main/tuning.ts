@@ -114,7 +114,10 @@ export function decideTuning(input: TuningInput): Tuning {
     disableSiteIsolation: lowResource,
     disableSpellcheck: lowResource,
     jsFlags,
-    disableFeatures: policy.disableWebGpu ? ['WebGPU'] : [],
+    // Measured on Electron 42 / Chromium 148: `WebGPU` (as named in the plan) is NOT a Chromium feature and
+    // changes nothing (navigator.gpu still hands out an adapter); `WebGPUService` is the one that makes
+    // requestAdapter() resolve to null. Both are passed, so the plan's names stay in place.
+    disableFeatures: policy.disableWebGpu ? ['WebGPUService', 'WebGPU'] : [],
     disableBlinkFeatures: policy.disableWebGpu ? ['WebGPU'] : [],
   };
 }

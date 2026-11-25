@@ -72,7 +72,7 @@ export function navigationUrl(event: { url?: string }, urlArg?: string): string 
 
 export interface RouterPreloadPlan {
   mode: 'session-script' | 'web-preferences';
-  /** Merge into the router view's (and its popups') webPreferences. Empty when a session script is used. */
+  /** Merge into the router view's (and its popups') webPreferences. */
   webPreferences: WebPreferences;
 }
 
@@ -90,8 +90,8 @@ export interface Compat {
   onNavigationAttempt(wc: WebContents, handler: NavigationHandler): void;
   /**
    * Subframe preload strategy for the ROUTER session only. Electron 35+: a session-level frame
-   * preload (covers every frame, popups included). Older: `preload` + `nodeIntegrationInSubFrames`
-   * in webPreferences. Either way the preload imports nothing from `electron`, so router frames get
+   * preload (+ nodeIntegrationInSubFrames so it also runs in sub-frames). Older: `preload` +
+   * `nodeIntegrationInSubFrames` in webPreferences. Either way the preload imports nothing from `electron`, so router frames get
    * zero IPC; see src/preload/router-shims.ts.
    */
   installRouterPreload(session: Session, preloadPath: string): RouterPreloadPlan;
@@ -180,7 +180,10 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       const s = session as Session & { registerPreloadScript?: (r: { type: 'frame'; filePath: string }) => string };
       if (typeof s.registerPreloadScript === 'function') {
         s.registerPreloadScript({ type: 'frame', filePath: preloadPath });
-        return { mode: 'session-script', webPreferences: {} };
+        // Measured on Electron 42: a session-level frame preload still skips sub-frames unless the view also
+        // sets nodeIntegrationInSubFrames. With sandbox:true and nodeIntegration:false this only lets the
+        // (import-free) preload run there; no Node.js and no IPC reach the page.
+        return { mode: 'session-script', webPreferences: { nodeIntegrationInSubFrames: true } };
       }
       return { mode: 'web-preferences', webPreferences: { preload: preloadPath, nodeIntegrationInSubFrames: true } };
     },

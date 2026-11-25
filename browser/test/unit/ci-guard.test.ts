@@ -7,11 +7,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
+import { electronPath } from '../helpers/channel.ts';
 
 const run = promisify(execFile);
-const electronPath = createRequire(import.meta.url)('electron') as string;
 const probe = path.resolve(__dirname, '../ci-guard/tls-probe.cjs');
 
 let mock: MockRouter;
@@ -23,7 +22,7 @@ afterAll(async () => {
 });
 
 async function probeElectron(port: number, mode: 'legacy' | 'tls13') {
-  const { stdout } = await run(electronPath, [probe, String(port), mode], {
+  const { stdout } = await run(electronPath(), [probe, String(port), mode], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     timeout: 20000,
   });

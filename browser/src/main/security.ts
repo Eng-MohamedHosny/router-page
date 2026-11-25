@@ -8,6 +8,8 @@
  */
 import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
 import type { RuntimeConfig } from './config';
+import type { ChannelPolicy } from './channel';
+import type { Compat } from './compat';
 import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicResponse, type NavigationDecision } from './net-policy';
 import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './scope-policy';
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
@@ -26,6 +28,16 @@ export interface SecurityContext {
   allowPublicScriptHosts: Set<string>;
   /** The SAME pinned resolver the proxy uses, so webRequest and proxy never disagree on a host's scope. */
   resolver: Resolver;
+  /** Electron 22 <-> 42 differences (navigation events, router preload strategy). */
+  compat: Compat;
+  channel: ChannelPolicy;
+  /**
+   * Per-host opt-in for ANY public sub-resource. Only consulted in strict LAN-only mode (legacy),
+   * where it is empty by default => every public sub-resource is blocked.
+   */
+  allowPublicHosts: Set<string>;
+  /** Attaches the shim injector (DevTools protocol, main world) to a router popup's contents. */
+  injectShims: (wc: WebContents) => void;
 }
 
 export interface Sessions {
@@ -118,6 +130,8 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
           resourceType: details.resourceType,
           scope,
           allowPublicScriptHosts: ctx.allowPublicScriptHosts,
+          strictLanOnly: ctx.channel.strictLanOnly,
+          allowPublicHosts: ctx.allowPublicHosts,
         });
         if (!decision.allow) {
           ctx.log(`blocked ${details.method} ${details.resourceType} ${details.url}: ${decision.reason}`);
@@ -172,9 +186,9 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
     ctx.log(`navigation to ${url} ${d.action}: ${d.reason}`);
     ctx.onBlockedNavigation?.(url, d);
   };
-  wc.on('will-navigate', (e) => guard(e, e.url));
-  wc.on('will-redirect', (e) => guard(e, e.url));
-  wc.on('will-frame-navigate', (e) => guard(e, e.url));
+  // Electron 22 passes the URL as the 2nd argument (event.url is undefined there), 42 puts it on the
+  // event; will-frame-navigate does not exist before 25 (webRequest subFrame checks cover that gap).
+  ctx.compat.onNavigationAttempt(wc, (e, url) => guard(e, url));
 
   // Popups: identical policy; allowed ones open as in-app child windows on the same router session.
   wc.setWindowOpenHandler(({ url }) => {
@@ -194,6 +208,10 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
     ctx.onBlockedNavigation?.(url, d);
     return { action: 'deny' };
   });
+
+  // Router popups get the same shims as the router view (every popup is itself hardened by web-contents-created,
+  // so popups of popups are covered). runImmediately in the injector covers the attach-vs-first-load race.
+  wc.on('did-create-window', (win) => ctx.injectShims(win.webContents));
 
   // No WebRTC UDP outside the proxy (would leak LAN addresses and bypass the proxy).
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');

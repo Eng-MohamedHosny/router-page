@@ -183,8 +183,10 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
       if (!loggedIn) return html(res, 'forbidden', 403);
       return html(
         res,
-        `<!doctype html><body><div id="ssid">WLAN SSID: MockWiFi</div><div id="lang"></div>
-<script>document.getElementById('lang').textContent = /Language=en/.test(document.cookie) ? 'js-cookie-ok' : 'js-cookie-missing';</script></body>`,
+        `<!doctype html><body><div id="ssid">WLAN SSID: MockWiFi</div><div id="lang"></div><div id="shimprobe"></div>
+<script>document.getElementById('lang').textContent = /Language=en/.test(document.cookie) ? 'js-cookie-ok' : 'js-cookie-missing';
+// what the page's OWN inline script sees of the injected shim (main world, document start)
+document.getElementById('shimprobe').textContent = document.documentElement.getAttribute('data-rp-shim') + '/' + window.__rpShimProbe;</script></body>`,
       );
     case '/whoami':
       res.writeHead(200, { 'Content-Type': 'application/json' });

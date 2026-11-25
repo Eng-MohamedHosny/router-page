@@ -43,6 +43,11 @@ export interface ProxyDeps {
   privateDialTimeoutMs?: number;
   /** How long to wait for the first byte after `200` on CONNECT (default 20000 ms). */
   peekTimeoutMs?: number;
+  /**
+   * Strict LAN-only backstop (Legacy channel): called with the host of every public CONNECT; return
+   * false to refuse the tunnel (403). Omitted = public tunnels follow only the webRequest policy.
+   */
+  allowPublicTunnel?: (host: string) => boolean;
 }
 
 export interface RunningProxy {
@@ -58,6 +63,12 @@ export async function startProxy(state: ProxyState, deps: ProxyDeps): Promise<Ru
   const server = http.createServer((req, res) => void proxy.handleRequest(req, res));
   server.on('connect', (req, socket, head) => void proxy.handleConnect(req, socket as net.Socket, head));
   server.on('clientError', (_e, socket) => socket.destroy());
+  // Node 16 (Electron 22, Legacy channel) has no server.closeAllConnections(): track client sockets ourselves.
+  const clientConns = new Set<net.Socket>();
+  server.on('connection', (s) => {
+    clientConns.add(s);
+    s.once('close', () => clientConns.delete(s));
+  });
   server.requestTimeout = 0; // multi-MB uploads must not be cut off
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -72,7 +83,7 @@ export async function startProxy(state: ProxyState, deps: ProxyDeps): Promise<Ru
       new Promise<void>((resolve) => {
         proxy.destroyAll();
         server.close(() => resolve());
-        server.closeAllConnections();
+        for (const c of clientConns) c.destroy();
       }),
   };
 }
@@ -166,6 +177,10 @@ class Proxy {
     if (port !== 443) {
       this.deps.diagnostics.recordMode(host, port, ip, 'blocked', 'public-non-443');
       return rejectSocket(client, 403, 'public-port-not-allowed');
+    }
+    if (this.deps.allowPublicTunnel && !this.deps.allowPublicTunnel(normalizeHost(host))) {
+      this.deps.diagnostics.recordMode(host, port, ip, 'blocked', 'public-blocked-strict-lan');
+      return rejectSocket(client, 403, 'public-blocked-strict-lan');
     }
     let upstream: net.Socket;
     try {

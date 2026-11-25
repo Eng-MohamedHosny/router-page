@@ -28,6 +28,14 @@ export interface RequestInfo {
   scope: ScopeKind;
   /** Hosts for which the user opted in to public scripts (default: none). */
   allowPublicScriptHosts?: ReadonlySet<string>;
+  /**
+   * Strict LAN-only mode (Legacy channel, unpatched Chromium 108): EVERY public sub-resource is
+   * blocked unless its host is in `allowPublicHosts` (the per-host opt-in, default empty). An
+   * opted-in host is then still subject to the normal public rules below (GET css/font/image;
+   * script needs the separate script opt-in).
+   */
+  strictLanOnly?: boolean;
+  allowPublicHosts?: ReadonlySet<string>;
 }
 
 export type RequestDecision =
@@ -53,6 +61,9 @@ export function decideRequest(r: RequestInfo): RequestDecision {
   // ---- public target: only GET of stylesheet / font / image over https (script opt-in) ----
   if (r.resourceType === 'mainFrame' || r.resourceType === 'subFrame') {
     return { allow: false, reason: 'public-navigation-blocked' };
+  }
+  if (r.strictLanOnly && !r.allowPublicHosts?.has(u.hostname.toLowerCase())) {
+    return { allow: false, reason: 'public-subresource-blocked-strict-lan' };
   }
   if (u.protocol !== 'https:') return { allow: false, reason: 'public-plain-http-blocked' };
   if (r.method.toUpperCase() !== 'GET') return { allow: false, reason: 'public-non-get-blocked' };

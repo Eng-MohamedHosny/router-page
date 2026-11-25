@@ -53,7 +53,7 @@ export function makeArtCache(dark: () => boolean) {
 }
 
 export const footer = () => h('div', { class: 'footer' },
-  h('span', { class: 'lead' }, icon('shield', 13, 2.2), S.footerTls),
+  h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), S.footerTls),
   h('span', null, '·'), h('span', null, S.footerCerts), h('span', null, '·'), h('span', null, S.footerLocal));
 
 export function statusOf(st: PageState, id: string): RouterStatus['status'] {

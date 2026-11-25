@@ -5,7 +5,7 @@ import { rp, setHeroId } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
 import { S } from '../lib/strings';
-import type { Ctx } from './ctx';
+import { type Ctx, footer } from './ctx';
 
 // ------------------------------------------------------------------ loading
 export function loadingScreen(c: Ctx): Node[] {
@@ -247,5 +247,5 @@ export function onboardingScreen(c: Ctx): Node[] {
         h('button', { class: ['btn-secondary', !(step > 1 && step < 5) && 'hidden'], onClick: () => go(Math.max(1, step - 1)) }, S.back),
         ui.err ? h('span', { class: 'dlg-actions' }, h('span', { class: 'err', role: 'alert' }, ui.err))
           : h('div', { class: 'dots', 'aria-hidden': 'true' }, [1, 2, 3, 4].map((n) => h('span', { class: [n <= step && 'reached', n === Math.min(step, 4) && 'now'] }))),
-        h('button', { class: 'btn-primary', onClick: next }, S.obNext[step - 1], icon('arrow', 16, 2.2)))))];
+        h('button', { class: 'btn-primary', onClick: next }, S.obNext[step - 1], icon('arrow', 16, 2.2))))), footer()];
 }

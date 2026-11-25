@@ -183,7 +183,7 @@ export const S = {
   username: 'Username',
   usernamePh: 'Username, e.g. admin',
   password: 'Password',
-  passwordSavedPh: '•••••••• (saved)',
+  passwordSavedPh: '••••••••',
   remove: 'Remove',
   cancel: 'Cancel',
   saveChanges: 'Save changes',

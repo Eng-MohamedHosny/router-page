@@ -51,7 +51,8 @@ export async function startOverlay(): Promise<void> {
   const toast = (text: string, tone: 'ok' | 'bad' = 'ok') => bridge.overlay.toast({ tone, text });
 
   function focusFirst(): void {
-    const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('.menu button, .dialog input, .dialog button, .diag button, .findbar input');
+    // menus take focus on the panel (arrow keys then move into the items), so nothing looks pre-selected
+    const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('.menu, .dialog input, .dialog button, .diag, .findbar input');
     el?.focus();
   }
 
@@ -99,7 +100,7 @@ export async function startOverlay(): Promise<void> {
         (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), title: S.themeNames[t], onClick: () => set({ theme: t }) },
           h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
     const W = window.innerWidth;
-    return backdrop(h('div', { class: 'menu main pop', role: 'menu', 'aria-label': S.menu, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
       it(S.mm.newTab, 'plus', () => { bridge.tabs.newTab(); close(); }, 'Ctrl+T'),
       it(S.mm.myRouters, 'router', () => { bridge.nav.showPage('routers'); close(); }, 'Ctrl+Shift+O'),
       it(S.mm.addRouter, 'star', () => bridge.overlay.open({ kind: 'routerDialog', routerId: null }), 'Ctrl+D'),
@@ -131,7 +132,7 @@ export async function startOverlay(): Promise<void> {
     let y = a.width > 0 ? a.y + a.height + 4 : a.y;
     x = Math.max(8, Math.min(x, W - 262));
     y = Math.max(100, Math.min(y, H - 372));
-    return backdrop(h('div', { class: 'menu router pop', role: 'menu', 'aria-label': `${R.name} · ${R.ip}`, style: { left: x + 'px', top: y + 'px' } },
+    return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, style: { left: x + 'px', top: y + 'px' } },
       h('div', { class: 'menu-head' }, `${R.name} · ${R.ip}`),
       it(S.rm.open, 'arrow', () => { bridge.nav.openRouter(R.id, 'current'); close(); }, 'Enter'),
       it(S.rm.newTab, 'tab', () => { bridge.nav.openRouter(R.id, 'newTab'); close(); }, 'Ctrl+click'),
@@ -199,7 +200,7 @@ export async function startOverlay(): Promise<void> {
     const d = diag;
     const kv = (k: string, v: string | null | undefined, warn = false) => v ? h('div', { class: 'kv' }, h('span', null, k), h('b', { class: warn ? 'warn' : null }, v)) : null;
     const c = d?.connection;
-    return backdrop(h('div', { class: 'diag pop', role: 'dialog', 'aria-label': S.diagnostics, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+    return backdrop(h('div', { class: 'diag pop', role: 'dialog', tabindex: '-1', 'aria-label': S.diagnostics, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
       h('div', { class: 'diag-title' }, icon('pulse', 18, 2), S.diagTitle),
       !d ? h('div', { class: 'diag-note' }, icon('spinner', 14, 2.6, { class: 'spin' }))
         : c ? h('div', { class: 'diag-sec' },

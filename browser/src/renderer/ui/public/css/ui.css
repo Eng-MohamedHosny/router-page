@@ -76,6 +76,7 @@ input:focus-visible { outline: none; }
 .badge.tls { background: var(--rp-warnSoft); color: var(--rp-warn); }
 .addr input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0; font-size: 14px; font-weight: 600; color: var(--rp-fg); }
 .addr input::placeholder { color: var(--rp-muted); opacity: 1; font-weight: 400; }
+.addr input.internal { font-weight: 600; }
 .banner { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--rp-okBar); color: var(--rp-fg); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--rp-glassLine); }
 .banner svg { color: var(--rp-ok); flex: none; }
 .banner .grow { flex: 1; }
@@ -83,7 +84,7 @@ input:focus-visible { outline: none; }
 
 /* ------------------------------------------------------------------ page: footer bar (start, routers) */
 .footer { position: absolute; inset-inline: 0; bottom: 0; height: 42px; border-top: 1px solid var(--rp-glassLine); background: var(--rp-glassChrome); display: flex; align-items: center; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--rp-muted); z-index: 1; }
-.footer .lead { display: flex; align-items: center; gap: 6px; }
+.footer .f-lead { display: flex; align-items: center; gap: 6px; }
 .footer svg { color: var(--rp-accent); }
 
 /* ------------------------------------------------------------------ buttons, fields, chips, switch */
@@ -326,6 +327,8 @@ input:focus-visible { outline: none; }
 .mi svg { opacity: .8; flex: none; }
 .mi:hover, .mi:focus-visible { background: var(--rp-hover); outline: none; }
 .mi .l { flex: 1; }
+.mi .k { white-space: nowrap; }
+.menu:focus { outline: none; }
 .mi .k { font-size: 12px; color: var(--rp-muted); }
 .mi.danger { color: var(--rp-bad); }
 .sep { height: 1px; background: var(--rp-divider); margin: 5px 8px; }
@@ -455,3 +458,4 @@ input:focus-visible { outline: none; }
 html[data-mode="light"] { --rp-chipStrong: rgba(255,255,255,.85); }
 html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 .th-art { position: relative; width: 100%; height: 100%; }
+.diag:focus { outline: none; }

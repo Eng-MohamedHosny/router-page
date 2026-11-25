@@ -7,3 +7,6 @@ test-results/
 playwright-report/
 .tmp/
 release/
+
+# Original stock/3D source art (licensing unresolved; keep out of git)
+router images/

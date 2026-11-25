@@ -1,0 +1,271 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-25T12:00:00Z"
+  },
+  "title": "Router Browser — Final + 5 kept screens",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Final.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2680,
+      "h": 880,
+      "title": "00 · Final (Glass + Orbit)",
+      "is_interactive": true
+    },
+    "Main.dc.html": {
+      "x": 0,
+      "y": 5200,
+      "w": 2680,
+      "h": 880,
+      "title": "01 · Orbit",
+      "is_interactive": true
+    },
+    "Signal.dc.html": {
+      "x": 0,
+      "y": 6240,
+      "w": 2680,
+      "h": 880,
+      "title": "02 · Signal",
+      "is_interactive": true
+    },
+    "Glass.dc.html": {
+      "x": 0,
+      "y": 7280,
+      "w": 2680,
+      "h": 880,
+      "title": "04 · Glass",
+      "is_interactive": true
+    },
+    "Arabic.dc.html": {
+      "x": 0,
+      "y": 8320,
+      "w": 2680,
+      "h": 880,
+      "title": "09 · Arabic-first",
+      "is_interactive": true
+    },
+    "Hardware.dc.html": {
+      "x": 0,
+      "y": 9360,
+      "w": 2680,
+      "h": 880,
+      "title": "10 · Status Lights",
+      "is_interactive": true
+    },
+    "Art2D.dc.html": {
+      "x": 0,
+      "y": -3120,
+      "w": 2680,
+      "h": 880,
+      "title": "Router art · 2D, drawn",
+      "is_interactive": true
+    },
+    "Art3D.dc.html": {
+      "x": 0,
+      "y": -2080,
+      "w": 2680,
+      "h": 880,
+      "title": "Router art · imported 3D",
+      "is_interactive": true
+    },
+    "GalPhoto.dc.html": {
+      "x": 0,
+      "y": -5680,
+      "w": 2680,
+      "h": 1320,
+      "title": "Router art · 2D gallery",
+      "is_interactive": true
+    },
+    "GalIso.dc.html": {
+      "x": 0,
+      "y": -4200,
+      "w": 2680,
+      "h": 920,
+      "title": "Router art · isometric set",
+      "is_interactive": true
+    },
+    "Onboarding.dc.html": {
+      "x": 0,
+      "y": 1040,
+      "w": 2680,
+      "h": 880,
+      "title": "00b · Onboarding",
+      "is_interactive": true
+    },
+    "Routers.dc.html": {
+      "x": 0,
+      "y": 2080,
+      "w": 2680,
+      "h": 880,
+      "title": "00c · My routers",
+      "is_interactive": true
+    },
+    "Flow.dc.html": {
+      "x": 0,
+      "y": 3120,
+      "w": 2680,
+      "h": 880,
+      "title": "00d · Linked flow (menus, right-click, settings)",
+      "is_interactive": true
+    },
+    "Loading.dc.html": {
+      "x": 0,
+      "y": 4160,
+      "w": 2680,
+      "h": 880,
+      "title": "00e · Loading — two ideas",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Final.dc.html",
+    "Onboarding.dc.html",
+    "Routers.dc.html",
+    "Flow.dc.html",
+    "Loading.dc.html",
+    "Main.dc.html",
+    "Signal.dc.html",
+    "Glass.dc.html",
+    "Arabic.dc.html",
+    "Hardware.dc.html",
+    "GalPhoto.dc.html",
+    "GalIso.dc.html",
+    "Art2D.dc.html",
+    "Art3D.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -6040,
+      "text": "Router Page — Browser UI · Final screen on top, 5 kept screens below, each with a router picker",
+      "kind": "title1",
+      "maxW": 2680
+    },
+    "n1": {
+      "x": 2760,
+      "y": 5200,
+      "w": 400,
+      "fill": "blue",
+      "text": "01 · Orbit\nA calm, centred start screen with one big field: \"Enter the IP of your router\". The router comes from the picker. Inter + Space Grotesk."
+    },
+    "n2": {
+      "x": 2760,
+      "y": 6240,
+      "w": 400,
+      "fill": "teal",
+      "text": "02 · Signal\nA line-art router sends out Wi-Fi rings. Routers found on your network show up as cards you can click. Sora."
+    },
+    "n4": {
+      "x": 2760,
+      "y": 7280,
+      "w": 400,
+      "fill": "purple",
+      "text": "04 · Glass\nA frosted panel over deep color, with a floating isometric router. The most premium-looking concept. Plus Jakarta Sans."
+    },
+    "n9": {
+      "x": 2760,
+      "y": 8320,
+      "w": 400,
+      "fill": "green",
+      "text": "09 · Arabic-first (RTL)\nBuilt for Egyptian users: Arabic copy, right-to-left layout, IPs kept LTR. Colours are now blue instead of green. IBM Plex Sans Arabic."
+    },
+    "n10": {
+      "x": 2760,
+      "y": 9360,
+      "w": 400,
+      "fill": "pink",
+      "text": "10 · Status Lights\nPress Open: the router's lights come on step by step as it connects (works with the built 3D model and with every picture that has lights). Outfit."
+    },
+    "nA2": {
+      "x": 2760,
+      "y": -3120,
+      "w": 400,
+      "fill": "teal",
+      "text": "Router art · 2D, drawn\nMy own SVG drawings from before. The bounce is gone: they now float gently and tilt on hover."
+    },
+    "nA3": {
+      "x": 2760,
+      "y": -2080,
+      "w": 400,
+      "fill": "purple",
+      "text": "Router art · imported 3D\nThe 4 GLB files you added, in real 3D: drag to turn, hover to bounce, click to hop. Has a light/dark button. Credits are under each model (CC BY needs credit if we ship them)."
+    },
+    "nG1": {
+      "x": 2760,
+      "y": -5680,
+      "w": 400,
+      "fill": "blue",
+      "text": "2D gallery\nYour images, with backgrounds removed in Photoroom. Each one has its own animation: lights that come on in sequence, chase or flicker like traffic; Wi-Fi waves; a breathing light bar; moving data lines on the network diagrams. Hover to tilt and catch the light. Light/dark button at the top."
+    },
+    "nG2": {
+      "x": 2760,
+      "y": -4200,
+      "w": 400,
+      "fill": "teal",
+      "text": "Isometric set\nEvery router from the two isometric sheets, cut out on its own. The two routers under the iStock watermark were left out."
+    },
+    "nPick": {
+      "x": 0,
+      "y": -560,
+      "w": 1300,
+      "fill": "blue",
+      "text": "Router picker\nEvery screen has a Router picker in its top-left corner (above the screen). Use ‹ › to step through, or open it to pick any approved router: 3D, photo, isometric or drawn. The choice is remembered per screen. Excluded screens (03, 05, 06, 07, 08) and excluded routers are off the canvas."
+    },
+    "nIdea": {
+      "x": 1400,
+      "y": -560,
+      "w": 700,
+      "fill": "orange",
+      "text": "Idea kept from 05 · Omnibox\nThe suggestions list and the section under it. To reuse later."
+    },
+    "nF": {
+      "x": 2760,
+      "y": 0,
+      "w": 400,
+      "fill": "yellow",
+      "text": "00 · Final\nGlass colours, frosted card, heading and text, with Orbit's tabs, toolbar, light/dark button, address field and the soft glow behind the router. Signal's app icon. One row of IP chips: the last 2 IPs you opened (clock icon, saved) then common ones. The Router picker stays in the top-left."
+    },
+    "nOb": {
+      "x": 2760,
+      "y": 1040,
+      "w": 400,
+      "fill": "purple",
+      "text": "00b · Onboarding\nFirst run, 4 steps in the Final theme: Welcome → Why your browser says no → Find your router (scan list or type an IP) → Save it (name, icon, optional remembered sign-in). Back / Skip / progress dots. Finishing adds the router to My routers. Router picker top-left."
+    },
+    "nRt": {
+      "x": 2760,
+      "y": 2080,
+      "w": 400,
+      "fill": "teal",
+      "text": "00c · My routers\nSaved routers as tiles: icon, name, IP, online status, and whether sign-in is saved. Click a tile to open it (a toast shows what happens), ⋯ to edit or remove, Add router for a new one. Search by name or IP. Passwords are only typed in the mock, never stored."
+    },
+    "nFl": {
+      "x": 2760,
+      "y": 3120,
+      "w": 400,
+      "fill": "blue",
+      "text": "00d · Linked flow\nOne working browser. Ways into My routers: the My routers button in the toolbar, \"Your routers\" + See all on the start page, the ⋮ menu (Ctrl+Shift+O). Left window opens with the ⋮ menu; right window with a router's right-click menu. Click a router → loading → the router's own page. Offline router (Upstairs extender) → error page with fixes: Scan network finds it at a new IP. Edit… / Add router open the router window (name, IP, icon, saved sign-in). ⋮ → Settings."
+    },
+    "nLd": {
+      "x": 2760,
+      "y": 4160,
+      "w": 400,
+      "fill": "orange",
+      "text": "00e · Loading ideas (loops; Replay bottom-right)\n1 · The router wakes up: the picked router's lights come on one by one while a 4-step track fills (Find → Old security → Sign in → Open).\n2 · The handshake: packets fly from your PC to the router; it refuses TLS 1.3 and 1.2, agrees on 1.0, takes the saved sign-in, and sends the page back."
+    },
+    "nPal": {
+      "x": 0,
+      "y": -1000,
+      "w": 1300,
+      "fill": "blue",
+      "text": "Colours switch (top-right of boards 00–00e)\nSky · Graphite dark (default), Sky · Midnight dark, or the old Violet. Light mode is the same sky blue in both Sky options; only the dark mode changes. Switching one board switches the others."
+    }
+  },
+  "designSystems": []
+}

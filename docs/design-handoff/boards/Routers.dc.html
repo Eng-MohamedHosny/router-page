@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My routers — Router Page saved routers</title>
+<script src="./support.js"></script>
+<script src="/_blob/45954f73eaeb03e8ab5bf6b4eaef1076"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+input::placeholder{color:inherit;opacity:.6}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+.chipBtn{transition:transform .15s ease, background .15s ease}
+.chipBtn:hover{transform:translateY(-1px)}
+.tile{transition:transform .2s ease, box-shadow .2s ease}
+.tile:hover{transform:translateY(-4px)}
+.tile .thumb img{transition:transform .3s ease}
+.tile:hover .thumb img{transform:scale(1.06) rotate(-2deg)}
+</style>
+</helmet>
+<div style="width: 2680px; height: 880px; box-sizing: border-box; padding: 40px; position: relative; display: flex; gap: 40px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<div role="group" aria-label="Colour style" style="position: absolute; top: 6px; right: 40px; z-index: 100; display: flex; align-items: center; gap: 6px; font: 600 12px 'Plus Jakarta Sans', system-ui, sans-serif; color: #3A3F4B">Colours
+<sc-for list="{{palettes}}" as="p" hint-placeholder-count="3"><button onClick="{{p.pick}}" style="height: 26px; padding: 0 10px 0 6px; border-radius: 13px; border: 1px solid {{p.border}}; background: {{p.bg}}; display: flex; align-items: center; gap: 6px; font: inherit; font-weight: {{p.weight}}; color: #2A2E38; cursor: pointer"><span style="display: flex"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{p.c1}}; border: 1.5px solid #FFFFFF"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: {{p.c2}}; border: 1.5px solid #FFFFFF; margin-left: -5px"></span></span>{{p.label}}</button></sc-for>
+</div>
+<sc-for list="{{windows}}" as="w" hint-placeholder-count="2">
+<div data-win="{{w.i}}" style="width: 1280px; height: 800px; flex: none; border-radius: 14px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{w.t.bg}}; color: {{w.t.fg}}; box-shadow: 0 30px 80px rgba(15,18,30,.25), 0 0 0 1px {{w.t.edge}}">
+<div style="position: absolute; width: 620px; height: 620px; left: -160px; top: 220px; border-radius: 50%; background: {{w.t.blobA}}; filter: blur(90px)"></div>
+<div style="position: absolute; width: 560px; height: 560px; right: -120px; top: -140px; border-radius: 50%; background: {{w.t.blobB}}; filter: blur(100px)"></div>
+
+<!-- title bar / tabs -->
+<div style="position: relative; height: 42px; flex: none; display: flex; align-items: flex-end; padding-left: 12px; background: {{w.t.tabBar}}; backdrop-filter: blur(24px)">
+<div style="height: 42px; display: flex; align-items: center; padding-right: 12px">
+<div style="width: 26px; height: 26px; border-radius: 8px; background: {{w.t.iconBg}}; display: flex; align-items: center; justify-content: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{w.t.accent}}" stroke-width="2" stroke-linecap="round" aria-label="Router Page"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg>
+</div>
+</div>
+<div style="height: 34px; width: 230px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; border-radius: 10px 10px 0 0; background: {{w.t.toolbar}}; font-size: 13px; font-weight: 600">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{w.t.accent}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V7M17 13V7"/><path d="M7 16.5h.01M11 16.5h.01"/></svg>
+<span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tabTitle}}</span>
+<button aria-label="Close tab" style="width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<button aria-label="New tab" style="height: 34px; width: 34px; margin-left: 4px; border: 0; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div style="flex: 1"></div>
+<div style="display: flex; height: 42px; align-self: flex-start">
+<button aria-label="Minimize" style="width: 46px; height: 42px; border: 0; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+<button aria-label="Maximize" style="width: 46px; height: 42px; border: 0; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button>
+<button aria-label="Close window" style="width: 46px; height: 42px; border: 0; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+</div>
+
+<!-- toolbar -->
+<div style="position: relative; height: 52px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px; background: {{w.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{w.t.glassLine}}">
+<button aria-label="Back" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+<button aria-label="Forward" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+<button aria-label="Reload" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+<button aria-label="Home" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+<div style="flex: 1; height: 36px; margin: 0 8px; border-radius: 18px; background: {{w.t.glass}}; border: 1px solid {{w.t.glassLine}}; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 6px">
+<span style="height: 24px; padding: 0 10px; border-radius: 12px; background: {{w.t.soft}}; color: {{w.t.accent}}; font-size: 11px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 6px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>LOCAL</span>
+<span style="font-size: 14px; color: {{w.t.muted}}">Router IP or address</span>
+</div>
+<button aria-label="{{w.toggleLabel}}" onClick="{{w.toggle}}" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{w.isDark}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></sc-if>
+<sc-if value="{{w.isLight}}" hint-placeholder-val="{{ true }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z"/></svg></sc-if>
+</button>
+<button aria-label="Connection diagnostics" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></button>
+<button aria-label="Menu" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: transparent; color: {{w.t.fg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+</div>
+
+<!-- content -->
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; padding: 30px 56px 0; box-sizing: border-box">
+<div style="display: flex; align-items: flex-end; gap: 14px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1">My routers</h1>
+<p style="margin: 6px 0 0; font-size: 15px; color: {{w.t.muted}}">{{countText}}</p>
+</div>
+<div style="width: 280px; height: 42px; border-radius: 13px; background: {{w.t.glass}}; border: 1px solid {{w.t.glassLine}}; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: {{w.t.muted}}">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+<input aria-label="Search routers" value="{{q}}" onChange="{{onQ}}" placeholder="Search by name or IP" style="flex: 1; height: 100%; border: 0; background: transparent; color: {{w.t.fg}}; font: 500 14px 'Plus Jakarta Sans', sans-serif">
+</div>
+<button onClick="{{w.add}}" style="height: 42px; padding: 0 18px; border: 0; border-radius: 13px; background: {{w.t.accent}}; color: {{w.t.onAccent}}; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add router</button>
+</div>
+
+<div style="margin-top: 24px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{tiles}}" as="r" hint-placeholder-count="4">
+<div class="tile" style="position: relative; border-radius: 22px; background: {{w.t.glass}}; border: 1px solid {{w.t.glassLine}}; backdrop-filter: blur(30px); box-shadow: 0 20px 44px {{w.t.cardShadow}}; overflow: hidden">
+<button onClick="{{r.open}}" aria-label="Open {{r.name}} at {{r.ip}}" style="width: 100%; border: 0; background: transparent; color: {{w.t.fg}}; padding: 14px 16px 14px; text-align: left; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: {{r.statusColor}}"><span style="width: 7px; height: 7px; border-radius: 50%; background: currentColor"></span>{{r.statusText}}</span>
+<span class="thumb" style="height: 104px; margin: 4px 0 6px; display: flex; align-items: center; justify-content: center; background: radial-gradient(42% 10% at 50% 90%, {{w.t.floor}}, transparent)"><img src="{{r.src}}" alt="" style="max-width: 78%; max-height: 96px; object-fit: contain; opacity: {{r.op}}"></span>
+<span style="font-size: 16.5px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+<span style="margin-top: 2px; font-size: 13.5px; color: {{w.t.muted}}; font-variant-numeric: tabular-nums">{{r.ip}}</span>
+<span style="margin-top: 12px; padding-top: 10px; border-top: 1px solid {{w.t.divider}}; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: {{r.credColor}}">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.credIcon}}"/></svg>{{r.credText}}</span>
+</button>
+<button onClick="{{r.edit}}" aria-label="Edit {{r.name}}" style="position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+</div>
+</sc-for>
+<button onClick="{{w.add}}" style="min-height: 238px; border-radius: 22px; border: 2px dashed {{w.t.divider}}; background: transparent; color: {{w.t.muted}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+<span style="width: 46px; height: 46px; border-radius: 50%; background: {{w.t.soft}}; color: {{w.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+<span style="font-size: 15px; font-weight: 700; color: {{w.t.fg}}">Add a router</span>
+<span style="font-size: 12.5px">Name, IP, icon and sign-in</span>
+</button>
+</div>
+
+<sc-if value="{{w.hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: {{w.t.dialog}}; border: 1px solid {{w.t.glassLine}}; box-shadow: 0 16px 40px {{w.t.cardShadow}}; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; white-space: nowrap"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{w.toastColor}}"></span>{{w.toastText}}</div>
+</sc-if>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 42px; border-top: 1px solid {{w.t.glassLine}}; background: {{w.t.glassChrome}}; display: flex; align-items: center; justify-content: center; gap: 22px; font-size: 12.5px; color: {{w.t.muted}}">
+<span style="display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{w.t.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Legacy TLS 1.0 – 1.2</span>
+<span>·</span><span>Old and self-signed certificates</span><span>·</span><span>Local addresses only</span>
+</div>
+<sc-if value="{{w.showModal}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5; background: {{w.t.scrim}}; backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="{{modalTitle}}" style="width: 580px; padding: 26px 28px 24px; border-radius: 26px; background: {{w.t.dialog}}; border: 1px solid {{w.t.glassLine}}; box-shadow: 0 40px 90px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+<div style="display: flex; align-items: center"><h2 style="margin: 0; flex: 1; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">{{modalTitle}}</h2>
+<button onClick="{{close}}" aria-label="Close" style="width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: {{w.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div style="display: flex; gap: 12px">
+<label style="flex: 1.3; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{w.t.muted}}">Name</span><input value="{{f.name}}" onChange="{{onName}}" placeholder="e.g. Upstairs AP" style="height: 46px; border-radius: 13px; background: {{w.t.field}}; border: 1px solid {{w.t.glassLine}}; color: {{w.t.fg}}; padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{w.t.muted}}">IP address</span><input value="{{f.ip}}" onChange="{{onIpF}}" placeholder="192.168.1.1" style="height: 46px; border-radius: 13px; background: {{w.t.field}}; border: 1px solid {{w.t.glassLine}}; color: {{w.t.fg}}; padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box"></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{w.t.muted}}">Icon</span>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{icons}}" as="c" hint-placeholder-count="8">
+<button onClick="{{c.pick}}" aria-label="Icon {{c.id}}" aria-pressed="{{c.sel}}" style="position: relative; width: 54px; height: 54px; padding: 5px; border-radius: 13px; border: 1px solid {{w.t.glassLine}}; background: {{w.t.chip}}"><img src="{{c.src}}" alt="" style="width: 100%; height: 100%; object-fit: contain"><sc-if value="{{c.sel}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: -3px; border-radius: 15px; border: 2px solid {{w.t.accent}}"></span></sc-if></button>
+</sc-for>
+</div></div>
+<div style="padding: 12px 14px; border-radius: 16px; background: {{w.t.chip}}; border: 1px solid {{w.t.glassLine}}; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<button role="switch" aria-checked="{{f.creds}}" aria-label="Remember sign-in" onClick="{{toggleCredsF}}" style="width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; background: {{w.track}}; justify-content: {{w.knob}}; transition: background .2s"><span style="width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25)"></span></button>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">Remember sign-in</span><span style="font-size: 12.5px; color: {{w.t.muted}}">Encrypted on this PC with Windows. Router Page signs you in when you open it.</span></span>
+</div>
+<sc-if value="{{f.creds}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px">
+<input aria-label="Username" value="{{f.user}}" onChange="{{onUser}}" placeholder="Username, e.g. admin" autocomplete="off" style="flex: 1; height: 46px; border-radius: 13px; background: {{w.t.field}}; border: 1px solid {{w.t.glassLine}}; color: {{w.t.fg}}; padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box; height: 40px">
+<input aria-label="Password" type="password" value="{{f.pass}}" onChange="{{onPass}}" placeholder="Password" autocomplete="off" style="flex: 1; height: 46px; border-radius: 13px; background: {{w.t.field}}; border: 1px solid {{w.t.glassLine}}; color: {{w.t.fg}}; padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box; height: 40px">
+</div>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+<sc-if value="{{isEdit}}" hint-placeholder-val="{{ false }}"><button onClick="{{remove}}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: {{w.t.badSoft}}; color: {{w.t.bad}}; font-size: 14px; font-weight: 700">Remove</button></sc-if>
+<span style="flex: 1; font-size: 12.5px; color: {{w.t.bad}}">{{formError}}</span>
+<button onClick="{{close}}" style="height: 44px; padding: 0 18px; border-radius: 13px; border: 1px solid {{w.t.glassLine}}; background: transparent; color: {{w.t.fg}}; font-size: 14.5px; font-weight: 600">Cancel</button>
+<button onClick="{{save}}" style="height: 44px; padding: 0 22px; border: 0; border-radius: 13px; background: {{w.t.accent}}; color: {{w.t.onAccent}}; font-size: 14.5px; font-weight: 700">Save router</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2680,"height":880}}'>
+class Component extends DCLogic {
+  palId() {
+    let v = this.state.pal;
+    if (!v) { try { v = localStorage.getItem('rp-palette'); } catch (e) {} }
+    return v || 'sky';
+  }
+  pal(T) {
+    const SKY_L = { bg:'#EDF3F9', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', iconBg:'rgba(255,255,255,.8)', glow:'rgba(64,170,235,.18)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', hover:'rgba(10,124,194,.08)', cardShadow:'rgba(20,50,90,.10)', scrim:'rgba(15,30,50,.28)', divider:'rgba(15,27,42,.12)', track:'rgba(15,27,42,.16)', off:'#8C9AAB', floor:'rgba(15,30,50,.20)' };
+    const P = {
+      sky: { light: SKY_L, dark: { bg:'#0F1115', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', iconBg:'rgba(255,255,255,.07)', glow:'rgba(92,198,255,.13)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', hover:'rgba(92,198,255,.10)', dialog:'rgba(26,29,35,.98)', field:'rgba(0,0,0,.30)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', okBar:'#11231B', off:'#6B7480', scrim:'rgba(0,0,0,.6)', cardShadow:'rgba(0,0,0,.5)', divider:'rgba(255,255,255,.10)', track:'rgba(255,255,255,.14)' } },
+      midnight: { light: SKY_L, dark: { bg:'#081120', fg:'#E6EEF9', muted:'#93A3BD', accent:'#6CC4FF', onAccent:'#04152A', soft:'rgba(108,196,255,.13)', iconBg:'rgba(255,255,255,.07)', glow:'rgba(108,196,255,.18)', blobA:'rgba(37,99,235,.30)', blobB:'rgba(0,180,200,.20)', hover:'rgba(108,196,255,.10)', dialog:'rgba(14,24,44,.98)', field:'rgba(3,8,20,.55)', glass:'rgba(255,255,255,.06)', glassLine:'rgba(255,255,255,.11)', okBar:'#0D2420', off:'#66779A', scrim:'rgba(2,6,16,.6)', divider:'rgba(255,255,255,.11)', track:'rgba(255,255,255,.15)' } },
+      violet: { light: {}, dark: {} }
+    };
+    if (!this.__palL) {
+      this.__palL = true;
+      try { window.addEventListener('storage', (e) => { if (e.key === 'rp-palette' && e.newValue) this.setState({ pal: e.newValue }); }); } catch (e) {}
+    }
+    const o = P[this.palId()] || P.sky;
+    Object.assign(T.light, o.light); Object.assign(T.dark, o.dark);
+    this.__acc = T.light.accent;
+    return T;
+  }
+  palList() {
+    const id = this.palId();
+    return [
+      { id: 'sky', label: 'Sky · Graphite dark', c1: '#0A7CC2', c2: '#0F1115' },
+      { id: 'midnight', label: 'Sky · Midnight dark', c1: '#0A7CC2', c2: '#081120' },
+      { id: 'violet', label: 'Violet', c1: '#5B3DF5', c2: '#0B0A18' }
+    ].map((p) => ({ ...p, key: p.id, bg: p.id === id ? '#FFFFFF' : 'rgba(255,255,255,.45)', border: p.id === id ? '#2A2E38' : 'rgba(0,0,0,.12)', weight: p.id === id ? 800 : 600,
+      pick: () => { try { localStorage.setItem('rp-palette', p.id); } catch (e) {} this.setState({ pal: p.id }); } }));
+  }
+
+  componentWillUnmount() { clearTimeout(this.__tt); }
+  savedList() {
+    if (this.state.saved) return this.state.saved;
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem('rp-saved-routers') || 'null'); } catch (e) {}
+    return Array.isArray(r) ? r : [
+      { id: 1, name: 'Home router', ip: '192.168.1.250', icon: 'white2c', creds: true, user: 'admin', status: 'online' },
+      { id: 2, name: 'Living room AP', ip: '192.168.1.2', icon: 'setA3', creds: false, user: '', status: 'online' },
+      { id: 3, name: 'Upstairs extender', ip: '192.168.1.3', icon: 'black3c', creds: true, user: 'admin', status: 'offline' },
+      { id: 4, name: 'WE modem', ip: '192.168.1.1', icon: 'setA6', creds: false, user: '', status: 'online' }
+    ];
+  }
+  putSaved(list) {
+    try { localStorage.setItem('rp-saved-routers', JSON.stringify(list)); } catch (e) {}
+    this.setState({ saved: list });
+  }
+  renderVals() {
+    const T = {
+      light: { bg:'#EEEBF8', fg:'#15122B', muted:'#4E4A68', accent:'#5B3DF5', onAccent:'#FFFFFF', soft:'rgba(91,61,245,.10)', iconBg:'rgba(255,255,255,.75)', glow:'rgba(91,61,245,.16)', blobA:'rgba(91,61,245,.24)', blobB:'rgba(0,170,200,.20)', tabBar:'rgba(255,255,255,.28)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassChrome:'rgba(255,255,255,.35)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', chip:'rgba(255,255,255,.55)', chipStrong:'rgba(255,255,255,.85)', divider:'rgba(21,18,43,.15)', cardShadow:'rgba(40,30,110,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', bad:'#D33A4C', badSoft:'rgba(211,58,76,.10)', scrim:'rgba(30,24,70,.28)', dialog:'rgba(255,255,255,.94)', track:'rgba(21,18,43,.18)', floor:'rgba(20,18,40,.22)' },
+      dark: { bg:'#0B0A18', fg:'#EEEAFF', muted:'#A7A1C8', accent:'#9D8CFF', onAccent:'#120B33', soft:'rgba(157,140,255,.14)', iconBg:'rgba(255,255,255,.07)', glow:'rgba(157,140,255,.20)', blobA:'rgba(110,80,255,.38)', blobB:'rgba(0,170,200,.24)', tabBar:'rgba(255,255,255,.02)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.06)', glassChrome:'rgba(255,255,255,.03)', glassLine:'rgba(255,255,255,.12)', field:'rgba(5,4,15,.55)', chip:'rgba(255,255,255,.05)', chipStrong:'rgba(255,255,255,.10)', divider:'rgba(255,255,255,.16)', cardShadow:'rgba(0,0,0,.45)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', bad:'#FF6B7A', badSoft:'rgba(255,107,122,.12)', scrim:'rgba(3,2,10,.6)', dialog:'rgba(22,19,44,.96)', track:'rgba(255,255,255,.18)', floor:'rgba(0,0,0,.55)' }
+    };
+    this.pal(T);
+    const modes = this.state.modes || ['light', 'dark'];
+    const ICONS = {"white2c": "/_blob/ee7b2758208fa8b050de1258496f680d", "black3c": "/_blob/dbeb73e20a4243474cd5e34089eedb5b", "setA3": "/_blob/6082a89f6beb66269c0af4a46e4732ec", "setA6": "/_blob/57f78ab3e707b25677aac7d81ebcba8d", "setB1": "/_blob/e5121f3a160af90755634f9c40a42fae", "setA5": "/_blob/809f7d9a0d8f656d16743f06491b1f4d", "graphite3": "/_blob/f04340476c4ef1571096dc00a7e17483", "slate2": "/_blob/ca1ecd72e93a199287c287fc175fb64d"};
+    const list = this.savedList();
+    const f = this.state.form || null;
+    const setF = (p) => this.setState({ form: Object.assign({}, this.state.form, p), formError: '' });
+    const q = (this.state.q || '').trim().toLowerCase();
+    const shown = list.filter((r) => !q || r.name.toLowerCase().indexOf(q) >= 0 || r.ip.indexOf(q) >= 0);
+    const toast = this.state.toast;
+    const showToast = (i, text, bad) => { clearTimeout(this.__tt); this.setState({ toast: { i, text, bad } }); this.__tt = setTimeout(() => this.setState({ toast: null }), 2800); };
+    const openModal = (i, r) => this.setState({ modalIn: i, formError: '', form: r ? { id: r.id, name: r.name, ip: r.ip, icon: r.icon, creds: !!r.creds, user: r.user || '', pass: r.creds ? '••••••••' : '' } : { name: '', ip: '', icon: 'white2c', creds: false, user: '', pass: '' } });
+    const close = () => this.setState({ modalIn: null, form: null });
+    const save = () => {
+      const name = (f.name || '').trim(), ip = (f.ip || '').trim();
+      if (!name || !ip) { this.setState({ formError: 'Add a name and an IP.' }); return; }
+      const entry = { id: f.id || Date.now(), name, ip, icon: f.icon, creds: !!f.creds && !!(f.user || '').trim(), user: f.creds ? f.user : '', status: 'online' };
+      const old = list.find((r) => r.id === entry.id);
+      if (old) entry.status = old.status;
+      this.putSaved(old ? list.map((r) => (r.id === entry.id ? entry : r)) : list.concat([entry]));
+      close();
+    };
+    return {
+      palettes: this.palList(),
+      windows: modes.map((m, i) => ({
+        key: 'w' + i, i, t: T[m],  isDark: m === 'dark', isLight: m !== 'dark',
+        toggleLabel: m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+        toggle: () => { const n = modes.slice(); n[i] = m === 'dark' ? 'light' : 'dark'; this.setState({ modes: n }); },
+        add: () => openModal(i, null),
+        showModal: this.state.modalIn === i && !!f,
+        hasToast: !!toast && toast.i === i,
+        toastText: toast ? toast.text : '', toastColor: toast && toast.bad ? T[m].bad : T[m].ok,
+        track: f && f.creds ? T[m].accent : T[m].track, knob: f && f.creds ? 'flex-end' : 'flex-start'
+      })),
+      tabTitle: 'My routers',
+      countText: list.length + ' saved · click one to open it',
+      q: this.state.q || '', onQ: (e) => this.setState({ q: e.target.value }),
+      tiles: shown.map((r) => {
+        const off = r.status === 'offline';
+        return {
+          key: 'r' + r.id, name: r.name, ip: r.ip, src: ICONS[r.icon] || ICONS.white2c, op: off ? 0.55 : 1,
+          statusText: off ? 'Offline' : 'Online', statusColor: off ? '#8C9AAB' : '#1FB26B',
+          credText: r.creds ? 'Signs in as ' + (r.user || 'admin') : 'Asks for sign-in',
+          credColor: r.creds ? (this.__acc || '#7B61FF') : '#8C9AAB',
+          credIcon: r.creds ? 'M15 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12.5 11.5L4 20M7 17l2 2M5 19l2 2' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0',
+          open: (e) => { const i = modes.length > 1 && e && e.currentTarget && e.currentTarget.closest('[data-win]') ? +e.currentTarget.closest('[data-win]').dataset.win : 0; showToast(i, off ? "Can't reach " + r.name + ' at ' + r.ip + '. Is it powered on?' : 'Opening ' + r.name + ' · ' + r.ip + (r.creds ? ' and signing you in…' : '…'), off); },
+          edit: (e) => { const i = e && e.currentTarget && e.currentTarget.closest('[data-win]') ? +e.currentTarget.closest('[data-win]').dataset.win : 0; openModal(i, r); }
+        };
+      }),
+      modalTitle: f && f.id ? 'Edit router' : 'Add a router',
+      isEdit: !!(f && f.id),
+      f: f || { name: '', ip: '', creds: false, user: '', pass: '' },
+      onName: (e) => setF({ name: e.target.value }), onIpF: (e) => setF({ ip: e.target.value }),
+      onUser: (e) => setF({ user: e.target.value }), onPass: (e) => setF({ pass: e.target.value }),
+      toggleCredsF: () => setF({ creds: !(f && f.creds) }),
+      icons: Object.keys(ICONS).map((id) => ({ id, key: id, src: ICONS[id], sel: !!f && f.icon === id, pick: () => setF({ icon: id }) })),
+      formError: this.state.formError || '',
+      close, save,
+      remove: () => { this.putSaved(list.filter((r) => r.id !== f.id)); close(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

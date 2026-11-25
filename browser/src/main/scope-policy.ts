@@ -40,6 +40,33 @@ export type Resolver = (hostname: string) => Promise<{ address: string; family: 
 export const systemResolver: Resolver = async (hostname) =>
   dns.promises.lookup(hostname, { all: true, verbatim: true });
 
+/**
+ * DNS pinning: the FIRST successful answer for a host is reused for the rest of the launch.
+ *
+ * The webRequest policy and the proxy both classify hosts. If each resolved DNS on its own, a
+ * rebinding name could look private to webRequest (=> any resource type allowed) and public to the
+ * proxy (=> strict-TLS public tunnel), smuggling a public <script> past the policy, or the reverse.
+ * Sharing one pinned resolver makes both layers see the same addresses. Failures are not cached.
+ */
+export function createPinnedResolver(base: Resolver = systemResolver): Resolver {
+  const pinned = new Map<string, Promise<{ address: string; family: number }[]>>();
+  return (hostname) => {
+    const key = normalizeHost(hostname);
+    let p = pinned.get(key);
+    if (!p) {
+      p = base(hostname).then(
+        (answers) => answers.map((a) => ({ address: a.address, family: a.family })),
+        (err) => {
+          pinned.delete(key);
+          throw err;
+        },
+      );
+      pinned.set(key, p);
+    }
+    return p;
+  };
+}
+
 export function stripBrackets(host: string): string {
   return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
 }

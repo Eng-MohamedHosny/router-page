@@ -9,7 +9,7 @@
 import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
 import type { RuntimeConfig } from './config';
 import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicResponse, type NavigationDecision } from './net-policy';
-import { classifyHostSync, resolveScope, normalizeHost } from './scope-policy';
+import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './scope-policy';
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
 import { stripReferrerHeaders } from './proxy/headers';
 
@@ -24,6 +24,8 @@ export interface SecurityContext {
   onBlockedNavigation?: (url: string, decision: NavigationDecision) => void;
   /** Per-host opt-in for public scripts (default empty => scripts from public hosts are blocked). */
   allowPublicScriptHosts: Set<string>;
+  /** The SAME pinned resolver the proxy uses, so webRequest and proxy never disagree on a host's scope. */
+  resolver: Resolver;
 }
 
 export interface Sessions {
@@ -102,11 +104,12 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
         ctx.log(`webRequest ${details.method} ${details.resourceType} ${details.url}`);
         const isNet = ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol);
         const scope = isNet
-          ? (await resolveScope(url.hostname, { testMode: ctx.config.testMode })).kind
+          ? (await resolveScope(url.hostname, { testMode: ctx.config.testMode, resolver: ctx.resolver })).kind
           : ('private' as const);
         const initiator = details.referrer || (details as { initiator?: string }).initiator;
         if (initiator && /^https?:/.test(initiator)) {
-          const init = classifyHostSync(new URL(initiator).hostname, ctx.config.testMode);
+          // Resolve DNS-named initiators too (pinned, so this is a cache hit for anything already loaded).
+          const init = (await resolveScope(new URL(initiator).hostname, { testMode: ctx.config.testMode, resolver: ctx.resolver })).kind;
           if (isPublicToPrivate(init, scope)) return callback({ cancel: true });
         }
         const decision = decideRequest({

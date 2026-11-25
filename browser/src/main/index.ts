@@ -9,6 +9,7 @@ import { startProxy } from './proxy/server';
 import { DiagnosticsStore } from './diagnostics';
 import { createSessions, confirmOpenExternal } from './security';
 import { createShell } from './shell';
+import { createPinnedResolver } from './scope-policy';
 
 const config = readConfig();
 
@@ -43,7 +44,9 @@ async function main(): Promise<void> {
   const ca = await CertAuthority.create(); // ephemeral, in memory only
   const state = createProxyState(ca, config.testMode);
   const diagnostics = new DiagnosticsStore();
-  const proxy = await startProxy(state, { diagnostics, log });
+  // One pinned resolver shared by the proxy and the webRequest policy (no rebinding gap between them).
+  const resolver = createPinnedResolver();
+  const proxy = await startProxy(state, { diagnostics, log, resolver });
   log(`proxy listening on 127.0.0.1:${proxy.port} testMode=${config.testMode}`);
 
   let shellWindow: BrowserWindow | undefined;
@@ -53,6 +56,7 @@ async function main(): Promise<void> {
     state,
     log,
     allowPublicScriptHosts,
+    resolver,
     onBlockedNavigation: (url, decision) => {
       if (decision.action === 'external') void confirmOpenExternal(shellWindow, url);
     },

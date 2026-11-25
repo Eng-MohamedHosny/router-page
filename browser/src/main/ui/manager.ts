@@ -255,7 +255,8 @@ export class WindowManager implements WindowHost {
       'settings.get': () => s.settings.get(),
       'settings.set': (_w, [patch]) => s.settings.apply(patch),
       'routers.list': () => s.routers.list(),
-      'routers.save': (_w, [draft]) => {
+      'routers.save': async (_w, [draft]) => {
+        await s.network(); // a password is bound to the network it is saved on: read it fresh
         const result = s.routers.save(draft);
         if (result.ok) this.forgetSecretsInSession();
         return result;

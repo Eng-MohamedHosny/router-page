@@ -96,7 +96,8 @@ export type ViewKind = TabInfo['view'];
 const MAX_TABS = 30;
 const MAX_ENTRIES = 20;
 const LOAD_TIMEOUT_MS = 30_000;
-const SETTLE_TIMEOUT_MS = 20_000;
+/** a page that is still loading after this is shown anyway */
+const SETTLE_TIMEOUT_MS = 8_000;
 const STAGE_PROGRESS = { find: 0.1, tls: 0.35, signin: 0.6, page: 0.85 } as const;
 const PAGE_TITLES: Record<InternalPage, string> = {
   start: 'New router tab',
@@ -134,7 +135,9 @@ export class AppWindow {
     initial?: OpenRequest | { page: InternalPage; section?: SettingsSection },
   ) {
     const work = screen.getPrimaryDisplay().workAreaSize;
+    const previous = BrowserWindow.getFocusedWindow()?.getBounds();
     this.window = new BrowserWindow({
+      ...(previous ? { x: previous.x + 28, y: previous.y + 28 } : {}),
       width: Math.min(1280, work.width),
       height: Math.min(800, work.height),
       minWidth: Math.min(820, work.width),
@@ -425,7 +428,9 @@ export class AppWindow {
       progress = STAGE_PROGRESS[(running ?? done)?.id ?? 'find'];
     } else if (view === 'error') progress = 1;
     else if (view === 'router' && wc?.isLoading()) progress = 0.6;
-    const label = view === 'internal' ? null : this.securityLabel(address);
+    // a typed address defaults to http://: no "HTTP" badge before anything was actually opened
+    const label =
+      view === 'internal' || (view !== 'router' && /^http:/i.test(address)) ? null : this.securityLabel(address);
     return {
       id: t.id,
       title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : t.name,
@@ -668,6 +673,7 @@ export class AppWindow {
     tab.banner = null;
     tab.session = undefined;
 
+    this.routerContents(tab)?.stop(); // whatever the view was still loading is not part of this open
     if (!target) return void this.showInvalid(tab, seq, input);
 
     const router = { id: record?.id ?? null, name: tab.name, ip: record?.ip ?? target.host, icon: record?.icon ?? null };
@@ -861,12 +867,14 @@ export class AppWindow {
       let reason: string | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let done = false;
+      let committed = false; // a "finished" left over from the previous document must not count
       const finish = (r: LoadResult) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         tab.pending = undefined;
         if (!wc.isDestroyed()) {
+          wc.removeListener('did-navigate', onCommit);
           wc.removeListener('did-finish-load', onFinish);
           wc.removeListener('did-fail-load', onFail);
           wc.removeListener('render-process-gone', onGone);
@@ -879,7 +887,9 @@ export class AppWindow {
         if (d?.error && !this.s.settings.get().security.allowLegacyTls) detail = `Legacy TLS is turned off in Settings. ${detail}`;
         finish({ ok: false, url: failedUrl, error: detail, code: code ?? codeForNetError(error, !!d?.error) });
       };
+      const onCommit = () => (committed = true);
       const onFinish = () => {
+        if (!committed) return;
         // our proxy's own refusals arrive as small error responses, not as network errors
         if (reason) return fail(`Router Page proxy: ${reason}`, wc.getURL(), reason === 'upstream-error' ? 'unreachable' : 'blocked-public');
         finish({ ok: true, url: wc.getURL() });
@@ -898,6 +908,7 @@ export class AppWindow {
         pause: () => clearTimeout(timer),
         resume: arm,
       };
+      wc.on('did-navigate', onCommit);
       wc.on('did-finish-load', onFinish);
       wc.on('did-fail-load', onFail);
       wc.on('render-process-gone', onGone);

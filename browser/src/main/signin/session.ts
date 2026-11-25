@@ -249,7 +249,8 @@ export class SignInSession {
     let nav = await first;
     for (let hop = 0; nav && hop < 6; hop++) {
       if (nav.httpStatus >= 400 || !nav.url.startsWith(`${origin}/`)) return false;
-      const further = await page.nextNavigation(Math.min(this.deps.settleMs ?? 800, verifyMs));
+      // generous on purpose: a failure page that bounces back to the form late must not read as success
+      const further = await page.nextNavigation(Math.min(this.deps.settleMs ?? 1500, verifyMs));
       if (further) {
         nav = further;
         continue;

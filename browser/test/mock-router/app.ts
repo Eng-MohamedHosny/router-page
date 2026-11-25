@@ -90,16 +90,22 @@ function xhr(method, url, body, cb){
   x.onreadystatechange = function(){ if (x.readyState === 4) cb(x); };
   x.send(body || null);
 }
+// like the HG531: an XHR for the challenge, then a real form POST (a full navigation) to login.cgi
 function SubmitFormWithChallange(flag){
   var u = document.getElementById('txt_Username').value, pw = document.getElementById('txt_Password').value;
   xhr('GET', '/html/ajaxref/updatachallangeajax.asp', null, function(r){
     var challenge = r.responseText;
-    var hashed = sha256hex(btoa(sha256hex(pw)) + challenge);
-    xhr('POST', '/index/login.cgi', 'UserName=' + encodeURIComponent(u) + '&Password=' + hashed, function(r2){
-      document.getElementById('msg').textContent = r2.status === 200 ? 'login ok' : 'login failed ' + r2.status;
-      // success -> the frameset; failure -> the login page again, as the real router does
-      location.href = r2.status === 200 ? '/main.html' : '/?loginfailed=1';
-    });
+    var form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/index/login.cgi';
+    var fields = { Username: u, Password: sha256hex(btoa(sha256hex(pw)) + challenge), challange: challenge };
+    for (var name in fields) {
+      var input = document.createElement('input');
+      input.type = 'hidden'; input.name = name; input.value = fields[name];
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
   });
 }
 document.getElementById('btnLogin').onclick = function(){ SubmitFormWithChallange(1); };
@@ -191,18 +197,15 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
       const password = ctx.password ?? 'admin';
       const want = challenge ? sha256hex(Buffer.from(sha256hex(password)).toString('base64') + challenge) : '';
       const jsCookieOk = cookies.Language === 'en'; // the page must have set it from JS
-      if (body.get('UserName') === 'admin' && body.get('Password') === want && jsCookieOk) {
+      if (body.get('Username') === 'admin' && body.get('Password') === want && jsCookieOk) {
         const sid = randomBytes(12).toString('hex');
         sessions.add(sid);
         // two Set-Cookie headers on purpose: multi-value headers must survive the proxy
-        res.writeHead(200, {
-          'Content-Type': 'text/plain',
+        return html(res, '<!doctype html><title>ok</title><script>location.replace("/main.html")</script>', 200, {
           'Set-Cookie': [`SessionID=${sid}; Path=/; HttpOnly`, 'UserInfo=admin; Path=/'],
         });
-        return void res.end('ok');
       }
-      res.writeHead(403, { 'Content-Type': 'text/plain' });
-      return void res.end('denied');
+      return html(res, LOGIN_PAGE); // wrong password: the login page again, as the real router does
     }
     case '/main.html':
       if (!loggedIn) {

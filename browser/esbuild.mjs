@@ -4,7 +4,7 @@
 // dependencies (everything is bundled), so "production deps only" is "none".
 //   node esbuild.mjs <modern|legacy>      (default: modern)
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { channelOf } from './scripts/lib/channels.cjs';
 
 const channelId = process.argv[2] ?? 'modern';
@@ -33,6 +33,22 @@ await build({ ...common, entryPoints: ['src/renderer/toolbar.ts'], outfile: `${o
 mkdirSync(`${out}/renderer`, { recursive: true });
 cpSync('src/renderer/toolbar.html', `${out}/renderer/toolbar.html`);
 cpSync('src/renderer/toolbar.css', `${out}/renderer/toolbar.css`);
+
+// ---- new UI (docs/ui-build). Owned by the UI implementer; no edits needed here to add screens:
+//   every src/renderer/ui/entries/<name>.ts  -> dist/<channel>/ui/<name>.js   (IIFE, chrome target)
+//   everything in src/renderer/ui/public/**  -> dist/<channel>/ui/**          (html, css, fonts, images, glb)
+// Each preload in src/preload/ui-*.ts (owned by the core implementer) -> dist/<channel>/preload/<name>.js
+if (existsSync('src/renderer/ui/entries')) {
+  const entries = readdirSync('src/renderer/ui/entries').filter((f) => f.endsWith('.ts')).map((f) => `src/renderer/ui/entries/${f}`);
+  if (entries.length) {
+    await build({ ...common, entryPoints: entries, outdir: `${out}/ui`, platform: 'browser', format: 'iife',
+      target: ch.chromeTarget, loader: { '.woff2': 'file', '.webp': 'file', '.png': 'file', '.svg': 'text', '.glb': 'file' } });
+  }
+}
+if (existsSync('src/renderer/ui/public')) cpSync('src/renderer/ui/public', `${out}/ui`, { recursive: true });
+for (const f of existsSync('src/preload') ? readdirSync('src/preload') : []) {
+  if (/^ui-.*\.ts$/.test(f)) await build({ ...node, entryPoints: [`src/preload/${f}`], outfile: `${out}/preload/${f.replace(/\.ts$/, '.js')}` });
+}
 writeFileSync(
   `${out}/package.json`,
   JSON.stringify(

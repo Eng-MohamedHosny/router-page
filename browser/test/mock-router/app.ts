@@ -227,6 +227,15 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
       res.socket!.end(Buffer.concat([Buffer.from(head, 'latin1'), body]));
       return;
     }
+    case '/quirks/lenient': {
+      // Only what a lenient HTTP parser can swallow: a control char in a value, close-delimited body.
+      const head =
+        'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=iso-8859-1\r\nX-Weird: a\x01b\r\nSet-Cookie: q=1\r\n\r\n';
+      res.socket!.end(
+        Buffer.concat([Buffer.from(head, 'latin1'), Buffer.from('<body>'), Buffer.from([0xc4, 0xe3, 0xba, 0xc3])]),
+      );
+      return;
+    }
     case '/quirks/binary': {
       const all = Buffer.alloc(256);
       for (let i = 0; i < 256; i++) all[i] = i;

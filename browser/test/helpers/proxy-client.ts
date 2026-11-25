@@ -57,11 +57,16 @@ export function proxyForward(
   opts: { method?: string; headers?: string[]; proxyAuth?: string; body?: Buffer } = {},
 ): Promise<ForwardResult> {
   return new Promise((resolve, reject) => {
-    const u = new URL(absoluteUrl);
+    let host = 'localhost';
+    try {
+      host = new URL(absoluteUrl).host;
+    } catch {
+      /* relative target: sent as-is to test non-absolute-form handling */
+    }
     const socket = net.connect(port, '127.0.0.1');
     const chunks: Buffer[] = [];
     socket.on('error', reject);
-    socket.on('data', (c) => chunks.push(c));
+    socket.on('data', (c: Buffer) => chunks.push(c));
     socket.on('close', () => {
       const all = Buffer.concat(chunks);
       const end = all.indexOf('\r\n\r\n');
@@ -72,12 +77,12 @@ export function proxyForward(
         const i = l.indexOf(':');
         if (i > 0) rawHeaders.push(l.slice(0, i), l.slice(i + 1).trim());
       }
-      let body = all.subarray(end + 4);
+      let body: Buffer = all.subarray(end + 4);
       if (rawHeaders.some((h, i) => i % 2 === 0 && h.toLowerCase() === 'transfer-encoding')) body = dechunk(body);
       resolve({ status, rawHeaders, body });
     });
     const extra = opts.headers ?? [];
-    let head = `${opts.method ?? 'GET'} ${absoluteUrl} HTTP/1.1\r\nHost: ${u.host}\r\nConnection: close\r\n`;
+    let head = `${opts.method ?? 'GET'} ${absoluteUrl} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n`;
     if (opts.proxyAuth) head += `Proxy-Authorization: ${opts.proxyAuth}\r\n`;
     for (let i = 0; i < extra.length; i += 2) head += `${extra[i]}: ${extra[i + 1]}\r\n`;
     if (opts.body) head += `Content-Length: ${opts.body.length}\r\n`;
@@ -86,7 +91,7 @@ export function proxyForward(
   });
 }
 
-function dechunk(buf: Buffer): Buffer {
+export function dechunk(buf: Buffer): Buffer {
   const out: Buffer[] = [];
   let p = 0;
   while (p < buf.length) {

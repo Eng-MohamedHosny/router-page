@@ -25,6 +25,8 @@ export interface MockRouter {
   tlsPort: number;
   /** Count of connections the front blackholed because they offered TLS 1.3. */
   blackholed(): number;
+  /** HTTP requests the mock actually served (plain + TLS). */
+  served(): number;
   close(): Promise<void>;
 }
 
@@ -38,11 +40,15 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
     s.once('close', () => sockets.delete(s));
   };
   let blackholeCount = 0;
+  let servedCount = 0;
 
   const plainCtx: AppContext = { scheme: 'http', httpsOrigin: () => `https://${host}:${httpsPort}` };
   const tlsCtx: AppContext = { scheme: 'https', httpsOrigin: () => `https://${host}:${httpsPort}` };
 
-  const httpServer = http.createServer((req, res) => void handleRequest(plainCtx, req, res).catch(() => res.destroy()));
+  const httpServer = http.createServer((req, res) => {
+    servedCount++;
+    void handleRequest(plainCtx, req, res).catch(() => res.destroy());
+  });
   const tlsServer = https.createServer(
     {
       key: cert.keyPem,
@@ -52,7 +58,10 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
       ciphers: 'AES256-SHA:@SECLEVEL=0',
       honorCipherOrder: true,
     },
-    (req, res) => void handleRequest(tlsCtx, req, res).catch(() => res.destroy()),
+    (req, res) => {
+      servedCount++;
+      void handleRequest(tlsCtx, req, res).catch(() => res.destroy());
+    },
   );
   for (const s of [httpServer, tlsServer]) {
     s.on('connection', track);
@@ -114,6 +123,7 @@ export async function startMockRouter(opts: { host?: string } = {}): Promise<Moc
     httpsPort,
     tlsPort,
     blackholed: () => blackholeCount,
+    served: () => servedCount,
     close: () =>
       new Promise<void>((resolve) => {
         for (const s of sockets) s.destroy();

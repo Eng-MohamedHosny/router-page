@@ -15,7 +15,7 @@ Electron + TypeScript. Design: [`../docs/browser-plan.md`](../docs/browser-plan.
   `channels/legacy/package.json`, so both can be installed side by side. Everything else (the app code, `@peculiar/x509`, ...) is
   bundled by esbuild into `dist/<channel>/` and ships **no** runtime `node_modules`.
 * All Electron 22 <-> 42 differences live in `src/main/compat.ts` (BrowserView vs WebContentsView, navigation history,
-  `will-navigate` URL argument, no `will-frame-navigate`, subframe preload strategy). The code is built with
+  `will-navigate` URL argument, no `will-frame-navigate`). The code is built with
   `node24`/`chrome140` (Modern) or `node16`/`chrome108` (Legacy).
 
 ```
@@ -44,7 +44,7 @@ which is why Modern is pinned to 42.) The app never uses `--no-sandbox`.
 
 Chromium 108 is unpatched, so on the Legacy channel: **every public sub-resource is blocked** unless the user opted that host in
 (strict LAN-only, in the webRequest policy *and* as a proxy backstop); `sandbox: true` everywhere; router frames get **zero IPC**
-(their preload imports nothing from `electron`; every IPC handler validates `event.senderFrame`); and the app refuses to start if the
+(the router view has **no preload at all**: the IE shims are injected over the DevTools protocol into the page's main world, see `src/main/shim-injector.ts`; every IPC handler validates `event.senderFrame`); and the app refuses to start if the
 toolbar and the router page ever share a renderer process.
 
 ### Low-resource mode
@@ -78,7 +78,8 @@ masked to `192.168.1.x`.
 | `src/main/net-policy.ts` | request / navigation decisions (pure) |
 | `src/main/security.ts` | sessions, proxy config, login, cert verify proc, webRequest, navigation policy |
 | `src/main/shell.ts` | window + minimal toolbar + diagnostics readout |
-| `src/preload/` | toolbar bridge, and the import-free router preload (home of the IE shims) |
+| `src/preload/` | toolbar bridge only (the router view has no preload) |
+| `src/shims/`, `src/main/shim-injector.ts` | IE shims (plain script, main world) and the DevTools-protocol injector (`Page.addScriptToEvaluateOnNewDocument`) |
 | `test/mock-router/` | legacy-router fixtures (system Node/OpenSSL, TLS 1.0 needs `@SECLEVEL=0`) |
 | `test/unit`, `test/channel-smoke`, `test/e2e`, `test/hg531` | tests |
 

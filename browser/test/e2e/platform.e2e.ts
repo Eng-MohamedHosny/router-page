@@ -81,22 +81,54 @@ test.describe('default launch', () => {
     expect(['null', 'rejected', 'no-gpu-api']).toContain(await rp.app.evaluate((_e, p) => (globalThis as any).__rp.toolbar.executeJavaScript(p), probe));
   });
 
-  test('router preload reaches the main frame AND every frameset sub-frame, and exposes zero IPC', async () => {
+  test('shims are injected over the DevTools protocol: main frame AND every frameset sub-frame, visible to the page own scripts, no preload, zero IPC', async () => {
+    // by construction: the router view has no preload and no sub-frame node integration
+    const prefs = await rp.app.evaluate(() => JSON.parse(JSON.stringify((globalThis as any).__rp.router.getLastWebPreferences())));
+    expect(prefs.preload).toBeUndefined();
+    expect(prefs.nodeIntegrationInSubFrames).toBeFalsy();
+    expect(prefs).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false });
+
     await rp.go(`${https()}/`);
     expect(await rp.evalPage(frameAttr)).toBe('1');
+    expect(await rp.evalPage('window.__rpShimProbe')).toBe(true); // main world, not an isolated one
     await loginToFrameset(rp);
     for (const f of ['topFrame', 'menuFrame', 'contentFrame']) {
       const diag = await rp.evalFrame<string>(f, `[${frameAttr}, document.readyState, location.pathname, performance.now() | 0].join('|')`);
       expect(diag.split('|')[0], `${f}: ${diag}`).toBe('1');
+      expect(await rp.evalFrame(f, 'window.__rpShimProbe'), f).toBe(true);
       const exposed = await rp.evalFrame<string[]>(
         f,
         `['require','process','module','electron','ipcRenderer','contextBridge','rp'].filter(n => typeof window[n] !== 'undefined')`,
       );
       expect(exposed, `${f} must not see any Electron/Node/IPC global`).toEqual([]);
     }
+    // the mock's inline <script> in content.html reads the shim while the document is still parsing
+    expect(await rp.evalFrame('contentFrame', 'document.getElementById("shimprobe").textContent')).toBe('1/true');
     expect(
       await rp.evalPage<string[]>(`['require','process','module','electron','ipcRenderer','contextBridge','rp'].filter(n => typeof window[n] !== 'undefined')`),
     ).toEqual([]);
+  });
+
+  test('popups get the shims too, and DevTools (F12) still opens next to the injector and the shims survive a reload', async () => {
+    await rp.go(`${https()}/plain.html`);
+    await rp.evalPage(`window.open('/plain.html', 'popup1'), 0`);
+    const popup = await until(
+      () =>
+        rp.app.evaluate(async ({ webContents }) => {
+          const wc = webContents.getAllWebContents().find((w: any) => w !== (globalThis as any).__rp.router && w.getURL().endsWith('/plain.html') && w.session === (globalThis as any).__rp.router.session);
+          return wc ? ((await wc.executeJavaScript(`document.documentElement.getAttribute('data-rp-shim') + '/' + window.__rpShimProbe`)) as string) : 'none';
+        }),
+      (v) => v !== 'none',
+      15000,
+    );
+    expect(popup).toBe('1/true');
+
+    await rp.app.evaluate(() => (globalThis as any).__rp.router.openDevTools({ mode: 'detach' }));
+    await until(() => rp.app.evaluate(() => (globalThis as any).__rp.router.isDevToolsOpened() as boolean), Boolean, 15000);
+    await new Promise((r) => setTimeout(r, 800)); // let the injector re-attach if DevTools took the session
+    await rp.go(`${https()}/plain.html`);
+    expect(await until(() => rp.evalPage<string>(`document.documentElement.getAttribute('data-rp-shim') + '/' + window.__rpShimProbe`), (v) => v === '1/true', 8000)).toBe('1/true');
+    await rp.app.evaluate(() => (globalThis as any).__rp.router.closeDevTools());
   });
 
   test('sub-frame navigation: a public iframe never loads, a private one does (webRequest subFrame covers Electron 22 which has no will-frame-navigate)', async () => {

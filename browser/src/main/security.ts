@@ -6,10 +6,10 @@
  *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
  *             exclusively through the in-app proxy, locked down below.
  */
-import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow, type WebPreferences } from 'electron';
+import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
 import type { RuntimeConfig } from './config';
 import type { ChannelPolicy } from './channel';
-import type { Compat, RouterPreloadPlan } from './compat';
+import type { Compat } from './compat';
 import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicResponse, type NavigationDecision } from './net-policy';
 import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './scope-policy';
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
@@ -36,15 +36,13 @@ export interface SecurityContext {
    * where it is empty by default => every public sub-resource is blocked.
    */
   allowPublicHosts: Set<string>;
-  /** Absolute path of the router preload (src/preload/router-shims.ts, bundled). */
-  routerPreloadPath: string;
+  /** Attaches the shim injector (DevTools protocol, main world) to a router popup's contents. */
+  injectShims: (wc: WebContents) => void;
 }
 
 export interface Sessions {
   ui: Session;
   router: Session;
-  /** How router frames get their preload; merge `.webPreferences` into the router view and popups. */
-  routerPreload: RouterPreloadPlan;
 }
 
 function denyAllPermissions(s: Session): void {
@@ -78,11 +76,10 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
     callback(decideCertVerify({ hostname: request.hostname, certPem: request.certificate.data }, ctx.state));
   });
 
-  const routerPreload = ctx.compat.installRouterPreload(router, ctx.routerPreloadPath);
   installWebRequestPolicy(router, ctx);
   installLoginHandler(ctx);
-  installWebContentsPolicy(router, ctx, routerPreload.webPreferences);
-  return { ui, router, routerPreload };
+  installWebContentsPolicy(router, ctx);
+  return { ui, router };
 }
 
 /** Supplies the proxy secret ONLY to our own proxy; answers router 401s via the test credentials, else cancels. */
@@ -172,14 +169,14 @@ function installWebRequestPolicy(router: Session, ctx: SecurityContext): void {
 }
 
 /** Applies navigation/popup policy to EVERY webContents on the router session (popups included). */
-function installWebContentsPolicy(router: Session, ctx: SecurityContext, popupPrefs: WebPreferences): void {
+function installWebContentsPolicy(router: Session, ctx: SecurityContext): void {
   app.on('web-contents-created', (_e, wc) => {
     if (wc.session !== router) return;
-    hardenRouterContents(wc, ctx, popupPrefs);
+    hardenRouterContents(wc, ctx);
   });
 }
 
-export function hardenRouterContents(wc: WebContents, ctx: SecurityContext, popupPrefs: WebPreferences = {}): void {
+export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): void {
   const check = (url: string): NavigationDecision => decideNavigation(url, ctx.config.testMode);
 
   const guard = (event: { preventDefault(): void }, url: string) => {
@@ -203,7 +200,7 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext, popu
           width: 980,
           height: 720,
           autoHideMenuBar: true,
-          webPreferences: { ...popupPrefs, contextIsolation: true, sandbox: true, nodeIntegration: false },
+          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
         },
       };
     }
@@ -211,6 +208,10 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext, popu
     ctx.onBlockedNavigation?.(url, d);
     return { action: 'deny' };
   });
+
+  // Router popups get the same shims as the router view (every popup is itself hardened by web-contents-created,
+  // so popups of popups are covered). runImmediately in the injector covers the attach-vs-first-load race.
+  wc.on('did-create-window', (win) => ctx.injectShims(win.webContents));
 
   // No WebRTC UDP outside the proxy (would leak LAN addresses and bypass the proxy).
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');

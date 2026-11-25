@@ -24,7 +24,9 @@ const node = { ...common, platform: 'node', format: 'cjs', external: ['electron'
 
 await build({ ...node, entryPoints: ['src/main/index.ts'], outfile: `${out}/main/index.js` });
 await build({ ...node, entryPoints: ['src/preload/toolbar.ts'], outfile: `${out}/preload/toolbar.js` });
-await build({ ...node, entryPoints: ['src/preload/router-shims.ts'], outfile: `${out}/preload/router-shims.js` });
+// router shims: plain script delivered over the DevTools protocol (no preload on router frames)
+await build({ ...common, entryPoints: ['src/shims/router-shims.ts'], outfile: `${out}/shims/router-shims.js`,
+  platform: 'browser', format: 'iife', target: ch.chromeTarget, sourcemap: false });
 await build({ ...common, entryPoints: ['src/renderer/toolbar.ts'], outfile: `${out}/renderer/toolbar.js`,
   platform: 'browser', format: 'iife', target: ch.chromeTarget });
 

@@ -157,19 +157,3 @@ describe('compat: navigation events', () => {
   });
 });
 
-describe('compat: router preload strategy (subframes, router only)', () => {
-  it('modern: a session-level frame preload; sub-frames need nodeIntegrationInSubFrames too (measured on Electron 42)', () => {
-    const c = createCompat(modernElectron(), { electron: '42.11.18' });
-    const registerPreloadScript = vi.fn();
-    const plan = c.installRouterPreload({ registerPreloadScript } as never, 'C:/app/preload/router-shims.js');
-    expect(registerPreloadScript).toHaveBeenCalledWith({ type: 'frame', filePath: 'C:/app/preload/router-shims.js' });
-    expect(plan).toEqual({ mode: 'session-script', webPreferences: { nodeIntegrationInSubFrames: true } });
-  });
-  it('legacy: preload + nodeIntegrationInSubFrames in webPreferences (no node integration itself)', () => {
-    const c = createCompat(legacyElectron(), { electron: '22.3.27' });
-    const plan = c.installRouterPreload({} as never, 'C:/app/preload/router-shims.js');
-    expect(plan.mode).toBe('web-preferences');
-    expect(plan.webPreferences).toEqual({ preload: 'C:/app/preload/router-shims.js', nodeIntegrationInSubFrames: true });
-    expect(plan.webPreferences).not.toHaveProperty('nodeIntegration');
-  });
-});

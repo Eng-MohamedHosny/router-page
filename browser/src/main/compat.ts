@@ -9,7 +9,7 @@
  * The module has no runtime `electron` import: callers pass the electron namespace in, so the whole
  * adapter is unit-testable with plain fakes.
  */
-import type { BrowserWindow, Rectangle, Session, WebContents, WebPreferences } from 'electron';
+import type { BrowserWindow, Rectangle, WebContents, WebPreferences } from 'electron';
 import { electronMajor } from './channel';
 
 interface NativeView {
@@ -70,12 +70,6 @@ export function navigationUrl(event: { url?: string }, urlArg?: string): string 
   return urlArg ?? event.url ?? '';
 }
 
-export interface RouterPreloadPlan {
-  mode: 'session-script' | 'web-preferences';
-  /** Merge into the router view's (and its popups') webPreferences. */
-  webPreferences: WebPreferences;
-}
-
 export interface Compat {
   readonly caps: Capabilities;
   /** Short human readable description of the code paths in use (self-test log). */
@@ -88,13 +82,6 @@ export interface Compat {
   history(wc: WebContents): NavigationHistory;
   /** will-navigate + will-redirect (+ will-frame-navigate where it exists) with a uniform (event, url, kind) callback. */
   onNavigationAttempt(wc: WebContents, handler: NavigationHandler): void;
-  /**
-   * Subframe preload strategy for the ROUTER session only. Electron 35+: a session-level frame
-   * preload (+ nodeIntegrationInSubFrames so it also runs in sub-frames). Older: `preload` +
-   * `nodeIntegrationInSubFrames` in webPreferences. Either way the preload imports nothing from `electron`, so router frames get
-   * zero IPC; see src/preload/router-shims.ts.
-   */
-  installRouterPreload(session: Session, preloadPath: string): RouterPreloadPlan;
 }
 
 export function createCompat(electron: ElectronLike, versions: { electron?: string } = process.versions): Compat {
@@ -174,18 +161,6 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       on('will-navigate', (e, url) => handler(e, navigationUrl(e, url), 'navigate'));
       on('will-redirect', (e, url) => handler(e, navigationUrl(e, url), 'redirect'));
       if (caps.willFrameNavigate) on('will-frame-navigate', (e, url) => handler(e, navigationUrl(e, url), 'frame-navigate'));
-    },
-
-    installRouterPreload(session, preloadPath) {
-      const s = session as Session & { registerPreloadScript?: (r: { type: 'frame'; filePath: string }) => string };
-      if (typeof s.registerPreloadScript === 'function') {
-        s.registerPreloadScript({ type: 'frame', filePath: preloadPath });
-        // Measured on Electron 42: a session-level frame preload still skips sub-frames unless the view also
-        // sets nodeIntegrationInSubFrames. With sandbox:true and nodeIntegration:false this only lets the
-        // (import-free) preload run there; no Node.js and no IPC reach the page.
-        return { mode: 'session-script', webPreferences: { nodeIntegrationInSubFrames: true } };
-      }
-      return { mode: 'web-preferences', webPreferences: { preload: preloadPath, nodeIntegrationInSubFrames: true } };
     },
   };
 }

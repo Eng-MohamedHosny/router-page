@@ -16,6 +16,7 @@ import { channelPolicy, currentChannel, runtimeMatchesChannel } from './channel'
 import { createCompat } from './compat';
 import { applyTuning, decideTuning } from './tuning';
 import { enforceProcessSeparation } from './process-separation';
+import { attachShimInjector, buildShimSource } from './shim-injector';
 import { SelfTestLog, maskHost, resolveSelfTestLogPath, summarizeMetrics } from './selftest';
 
 const config = readConfig();
@@ -118,6 +119,9 @@ async function main(): Promise<void> {
   });
   log(`proxy listening on 127.0.0.1:${proxy.port} testMode=${config.testMode} channel=${channel}`);
 
+  const shimSource = buildShimSource(fs.readFileSync(path.join(__dirname, '..', 'shims', 'router-shims.js'), 'utf8'), {
+    probe: config.testHooks,
+  });
   let shellWindow: electron.BrowserWindow | undefined;
   const allowPublicScriptHosts = new Set<string>();
   const sessions = await createSessions({
@@ -129,12 +133,12 @@ async function main(): Promise<void> {
     resolver,
     compat,
     channel: policy,
-    routerPreloadPath: path.join(__dirname, '..', 'preload', 'router-shims.js'),
+    injectShims: (wc) => void attachShimInjector(wc, shimSource, { log }),
     onBlockedNavigation: (url, decision) => {
       if (decision.action === 'external') void confirmOpenExternal(shellWindow, url);
     },
   });
-  selftest.add('router-preload', sessions.routerPreload.mode);
+  selftest.add('router-shims', 'injected over the DevTools protocol (main world, document start); router frames have no preload');
   if (tuning.disableSpellcheck) {
     for (const s of [sessions.ui, sessions.router]) {
       try {
@@ -152,7 +156,7 @@ async function main(): Promise<void> {
     rendererDir: path.join(__dirname, '..', 'renderer'),
     preloadPath: path.join(__dirname, '..', 'preload', 'toolbar.js'),
     testMode: config.testMode,
-    testHooks: config.testHooks,
+    injectShims: (wc) => attachShimInjector(wc, shimSource, { log }).ready,
     onSandboxReport: (r) => selftest.add('sandbox', `toolbar renderer process.sandboxed=${r.sandboxed} contextIsolated=${r.contextIsolated}`),
   });
   shellWindow = shell.window;

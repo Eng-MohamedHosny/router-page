@@ -55,8 +55,8 @@ export function createShell(opts: {
   rendererDir: string;
   preloadPath: string;
   testMode: boolean;
-  /** Adds the shim probe argument to the router view (tests only). */
-  testHooks: boolean;
+  /** Attaches the shim injector to the router view (before its first navigation). Resolves when registered. */
+  injectShims: (wc: WebContents) => Promise<void>;
   onSandboxReport?: (r: { sandboxed: boolean; contextIsolated: boolean }) => void;
 }): Shell {
   const { sessions, diagnostics, compat } = opts;
@@ -85,9 +85,6 @@ export function createShell(opts: {
     nodeIntegration: false,
     webSecurity: true,
     spellcheck: false,
-    // Router-only subframe preload strategy (compat.installRouterPreload). Never given to the toolbar.
-    ...sessions.routerPreload.webPreferences,
-    ...(opts.testHooks ? { additionalArguments: ['--rp-shim-probe'] } : {}),
   });
   compat.attachView(window, routerView);
   compat.attachView(window, toolbarView);
@@ -115,8 +112,12 @@ export function createShell(opts: {
   void toolbar.loadURL(toolbarUrl).catch(() => {
     /* did-fail-load rejects `ready` */
   });
+  // The router view has NO preload: its shims are injected over the DevTools protocol. A contents with no
+  // renderer yet answers protocol commands only once its first navigation starts, so the injector and the
+  // about:blank load run together; `ready` (which gates every later navigation) waits for both.
+  const shimsReady = opts.injectShims(router);
   const routerBlank = router.loadURL('about:blank');
-  const ready = Promise.all([toolbarLoaded, routerBlank]).then(() => undefined);
+  const ready = Promise.all([toolbarLoaded, routerBlank, shimsReady]).then(() => undefined);
 
   // The toolbar must only ever show our own file; no navigation, no popups.
   toolbar.on('will-navigate', (e) => e.preventDefault());

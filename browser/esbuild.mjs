@@ -5,7 +5,7 @@
 //   node esbuild.mjs <modern|legacy>      (default: modern)
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { channelOf } from './scripts/lib/channels.mjs';
+import { channelOf } from './scripts/lib/channels.cjs';
 
 const channelId = process.argv[2] ?? 'modern';
 const ch = channelOf(channelId);

@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appDir, channelOf, electronBinary, electronPackageDir, installedElectronVersion } from './lib/channels.mjs';
+import { appDir, channelOf, electronBinary, electronPackageDir, installedElectronVersion } from './lib/channels.cjs';
 
 const [command, channelId, ...rest] = process.argv.slice(2);
 const extra = rest[0] === '--' ? rest.slice(1) : rest;

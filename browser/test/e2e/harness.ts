@@ -2,10 +2,17 @@ import { _electron, type ElectronApplication } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runSandboxProbe } from '../../scripts/lib/sandbox-probe.cjs';
+import { appBundleDir, channelId, electronPath } from '../helpers/channel.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const electronPath = require('electron') as unknown as string;
-export const appDir = path.resolve(__dirname, '../..');
+/**
+ * Which build the tests drive: by default the bundled app of the selected channel
+ * (ROUTERPAGE_CHANNEL, dist/<channel>) on that channel's Electron. ROUTERPAGE_PACKAGED_EXE points at
+ * a packaged build instead (e.g. release/<channel>/win-unpacked/Router Page.exe).
+ */
+export const packagedExe = process.env.ROUTERPAGE_PACKAGED_EXE || undefined;
+export const appDir = appBundleDir();
+export { channelId };
 
 export interface Launched {
   app: ElectronApplication;
@@ -31,30 +38,22 @@ let sandboxMode: 'unknown' | 'sandbox' | 'no-sandbox' = process.env.ROUTERPAGE_E
 
 async function detectSandbox(): Promise<void> {
   if (sandboxMode !== 'unknown') return;
-  const probe = await _electron.launch({ executablePath: electronPath, args: [path.join(appDir, 'test/ci-guard/sandbox-probe')] });
-  const ok = await probe
-    .evaluate(async ({ BrowserWindow }) => {
-      const w = new BrowserWindow({ show: false });
-      try {
-        await w.loadURL('data:text/html,probe');
-        return true;
-      } catch {
-        return false;
-      }
-    })
-    .catch(() => false);
-  await probe.close().catch(() => {});
-  sandboxMode = ok ? 'sandbox' : 'no-sandbox';
-  if (!ok) console.warn('[e2e] Chromium sandbox unavailable here; running the TESTS with --no-sandbox');
+  const r = runSandboxProbe(channelId, packagedExe ?? electronPath());
+  sandboxMode = r.ok ? 'sandbox' : 'no-sandbox';
+  console.log(`[e2e] channel=${channelId} sandbox probe: ${JSON.stringify(r)}`);
+  if (!r.ok) console.warn('[e2e] Chromium sandbox unavailable here; running the TESTS with --no-sandbox');
 }
+
+/** True when the tests had to fall back to --no-sandbox (reported in the final summary). */
+export const usedNoSandbox = () => sandboxMode === 'no-sandbox';
 
 export async function launchApp(env: Record<string, string> = {}): Promise<Launched> {
   await detectSandbox();
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'routerpage-e2e-'));
   const logFile = path.join(userData, 'app.log');
   const app = await _electron.launch({
-    executablePath: electronPath,
-    args: [...(sandboxMode === 'no-sandbox' ? ['--no-sandbox'] : []), appDir],
+    executablePath: packagedExe ?? electronPath(),
+    args: [...(sandboxMode === 'no-sandbox' ? ['--no-sandbox'] : []), ...(packagedExe ? [] : [appDir])],
     env: {
       ...(process.env as Record<string, string>),
       ROUTERPAGE_USER_DATA: userData,

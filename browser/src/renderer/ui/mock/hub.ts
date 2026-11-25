@@ -123,7 +123,7 @@ export class Hub {
   tab(): Tab { return this.tabs.find((t) => t.id === this.active) ?? this.tabs[0]; }
   private snap(t: Tab): Snap { return { view: t.view, page: t.page, section: t.section, router: t.router }; }
   private titleOf(t: Tab): string {
-    if (t.view === 'internal') return t.page === 'start' ? 'New router tab' : t.page === 'routers' ? 'My routers' : t.page === 'settings' ? 'Settings' : 'Welcome';
+    if (t.view === 'internal') return t.page === 'start' ? 'New router tab' : t.page === 'routers' ? 'My routers' : t.page === 'settings' ? 'Settings' : 'Welcome to Router Page';
     return t.router?.name ?? 'Router';
   }
   tabInfos(): TabInfo[] {

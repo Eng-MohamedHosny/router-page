@@ -79,6 +79,7 @@ async function shot(file, scenario, query, actions = []) {
     loadedFor = group;
   }
   errors.length = 0;
+  if (process.env.SHOTS_VERBOSE) console.log('shot', file);
   await page.evaluate(({ scenario, theme, mode }) => { const h = window.__rpHub; h.api['settings.set']({ theme, mode }); h.scenario(scenario); }, { scenario, theme: qs.get('theme'), mode: qs.get('mode') });
   await page.waitForTimeout(450);
   for (const a of actions) await a(page);

@@ -255,5 +255,7 @@ export async function startOverlay(): Promise<void> {
     else if (r.kind === 'toast') n = h('div', { class: ['toast', r.toast.tone === 'bad' && 'bad'], role: 'status' }, h('span', { class: 'dot' }), h('span', { class: 't' }, r.toast.text));
     morph(root, n);
   }
+  // main sizes this view per request kind, possibly after the request arrives: lay out again on resize
+  window.addEventListener('resize', () => render());
   render();
 }

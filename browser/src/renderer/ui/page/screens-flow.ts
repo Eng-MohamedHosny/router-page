@@ -192,7 +192,7 @@ export function onboardingScreen(c: Ctx): Node[] {
     ui.savedName = res.router.name;
     void bridge.settings.set({ onboardingDone: true });
     go(5);
-    window.setTimeout(() => { if (c.st.route.page === 'onboarding' && ui.step === 5) bridge.nav.openRouter(res.router.id); }, 1600);
+    window.setTimeout(() => { if (c.st.ui === ui && c.st.route.page === 'onboarding' && ui.step === 5) bridge.nav.openRouter(res.router.id); }, 2600);
   };
   const next = () => {
     if (step < 4) go(step + 1);
@@ -214,7 +214,7 @@ export function onboardingScreen(c: Ctx): Node[] {
           h('div', { class: 'why-body' }, h('span', { class: 'why-ic' }, icon('check', 17, 2.6)), h('span', { class: 'why-t' }, h('b', null, S.ob2Ok), h('span', null, S.ob2OkSub)))))];
   } else if (step === 3) {
     body = [h('h1', null, S.ob3Title), h('p', { class: 'lead' }, S.ob3Lead),
-      h('div', { class: 'found', role: 'radiogroup', 'aria-label': S.ob3Title },
+      h('div', { class: 'found-list', role: 'radiogroup', 'aria-label': S.ob3Title },
         c.st.scan == null ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
         : found.length ? found.map((f, i) => h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
             h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null))

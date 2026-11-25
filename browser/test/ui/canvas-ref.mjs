@@ -13,7 +13,7 @@ const ROOT = join(HERE, '../../..');
 const BOARDS = join(ROOT, 'docs/design-handoff/boards');
 const ASSETS = join(ROOT, 'docs/design-handoff/assets/routers');
 const FONTS = join(HERE, '../../src/renderer/ui/public/fonts');
-const OUT = join(ROOT, 'docs/ui-build/canvas');
+const OUT = join(ROOT, 'docs/ui-build/screens/canvas');
 mkdirSync(OUT, { recursive: true });
 
 // canvas asset ids -> catalog ids (the canvas served images as /_blob/<id>)

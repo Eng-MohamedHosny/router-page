@@ -9,7 +9,7 @@ import { launchChromium } from './chromium.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const DOCS = join(HERE, '../../../docs/ui-build');
-const OUT = join(DOCS, 'compare');
+const OUT = join(DOCS, 'screens/compare');
 mkdirSync(OUT, { recursive: true });
 const PAIRS = { start: 'start', routers: 'routers', 'routers-menu': 'routers-menu', menu: 'menu', 'dialog-add': 'dialog-add', 'dialog-edit': 'dialog-edit', loading: 'loading', error: 'error', 'error-details': 'error-details', 'error-found': 'error-found', 'router-page': 'router-page', 'settings-security': 'settings-security', 'onboarding-1': 'onboarding-1', 'onboarding-2': 'onboarding-2', 'onboarding-3': 'onboarding-3', 'onboarding-4': 'onboarding-4', 'onboarding-4-signin': 'onboarding-4-signin', 'onboarding-5': 'onboarding-5' };
 // art areas (x, y, w, h in window px) excluded from the score: they are empty on the canvas reference
@@ -19,7 +19,7 @@ const browser = await launchChromium();
 const page = await browser.newPage({ viewport: { width: 2600, height: 1700 } });
 await page.setContent('<body style="margin:0;background:#888"></body>');
 const result = {};
-const files = readdirSync(join(DOCS, 'canvas'));
+const files = readdirSync(join(DOCS, 'screens/canvas'));
 for (const f of files) {
   const m = /^(.*)-(sky|midnight|violet)-(light|dark)\.png$/.exec(f);
   if (!m || !PAIRS[m[1]]) continue;

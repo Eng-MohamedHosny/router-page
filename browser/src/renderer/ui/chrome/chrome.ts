@@ -64,7 +64,7 @@ export async function startChrome(): Promise<void> {
     const isRouter = active && active.view !== 'internal';
     const badge = active?.badge;
     // canvas: internal pages other than the start page show their own address (routerpage://routers)
-    const internalAddr = active?.view === 'internal' && active.page && active.page !== 'start' ? `routerpage://${active.page}` : '';
+    const internalAddr = active?.view === 'internal' && (active.page === 'routers' || active.page === 'settings') ? `routerpage://${active.page}` : '';
     const addrValue = st.typing ?? (active?.address || internalAddr);
     const input = h('input', {
       type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': S.addressLabel, placeholder: S.addressPlaceholder, value: addrValue, 'data-k': 'addr',

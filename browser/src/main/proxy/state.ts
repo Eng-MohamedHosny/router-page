@@ -13,13 +13,18 @@ export interface ProxyState {
   readonly testMode: boolean;
   /** Hosts the proxy opened plain (non-MITM) tunnels for; Chromium verifies those itself. */
   readonly publicTunnelHosts: Set<string>;
+  /**
+   * "ip|port" -> certificate SHA-256. While a saved password is being used, an upstream connection
+   * presenting any other certificate is refused, so the password cannot reach another device.
+   */
+  readonly certPins: Map<string, string>;
   port: number;
 }
 
 export const PROXY_USERNAME = 'routerpage';
 
 export function createProxyState(ca: CertAuthority, testMode: boolean): ProxyState {
-  return { ca, secret: randomBytes(24).toString('base64url'), testMode, publicTunnelHosts: new Set(), port: 0 };
+  return { ca, secret: randomBytes(24).toString('base64url'), testMode, publicTunnelHosts: new Set(), certPins: new Map(), port: 0 };
 }
 
 /** Constant-time check of a `Proxy-Authorization` header value. */

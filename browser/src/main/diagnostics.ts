@@ -18,6 +18,10 @@ export interface HostDiagnostics {
   authorizationError?: string;
   peerSubject?: string;
   peerValidTo?: string;
+  /** SHA-256 (hex) of the upstream certificate of the latest connection */
+  certSha256?: string;
+  /** duration of the successful handshake */
+  handshakeMs?: number;
   attempts: RungAttempt[];
   error?: string;
   /** How the most recent connection was carried. */
@@ -63,6 +67,8 @@ export class DiagnosticsStore extends EventEmitter {
       authorizationError: info.authorizationError,
       peerSubject: info.peer?.subject,
       peerValidTo: info.peer?.validTo,
+      certSha256: info.certSha256,
+      handshakeMs: [...info.attempts].reverse().find((a) => a.ok)?.ms,
       attempts: info.attempts,
       mode: 'tls-mitm',
       updatedAt: Date.now(),

@@ -77,6 +77,12 @@ export interface Compat {
   createView(webPreferences: WebPreferences): CompatView;
   /** Adds the view on top of the ones already attached. */
   attachView(win: BrowserWindow, view: CompatView): void;
+  /** Removes the view from the window without closing its webContents (it can be attached again). */
+  detachView(win: BrowserWindow, view: CompatView): void;
+  /** Moves an attached view to the top of the z-order. */
+  raiseView(win: BrowserWindow, view: CompatView): void;
+  /** Background of the view itself; '#00000000' makes it see-through (the overlay). */
+  setViewBackground(view: CompatView, color: string): void;
   /** Detaches the view and closes its webContents (neither class does that when the window closes). */
   destroyView(win: BrowserWindow, view: CompatView): void;
   history(wc: WebContents): NavigationHistory;
@@ -114,6 +120,28 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       } else {
         (win as unknown as { addBrowserView(v: unknown): void }).addBrowserView(view.native);
       }
+    },
+
+    detachView(win, view) {
+      if (win.isDestroyed()) return;
+      if (view.kind === 'WebContentsView') {
+        (win as unknown as { contentView: { removeChildView(v: unknown): void } }).contentView.removeChildView(view.native);
+      } else {
+        (win as unknown as { removeBrowserView(v: unknown): void }).removeBrowserView(view.native);
+      }
+    },
+
+    raiseView(win, view) {
+      if (view.kind === 'WebContentsView') {
+        // re-adding an attached child moves it to the top
+        (win as unknown as { contentView: { addChildView(v: unknown): void } }).contentView.addChildView(view.native);
+      } else {
+        (win as unknown as { setTopBrowserView(v: unknown): void }).setTopBrowserView(view.native);
+      }
+    },
+
+    setViewBackground(view, color) {
+      (view.native as unknown as { setBackgroundColor(c: string): void }).setBackgroundColor(color);
     },
 
     destroyView(win, view) {

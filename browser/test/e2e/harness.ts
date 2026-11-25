@@ -38,7 +38,7 @@ let sandboxMode: 'unknown' | 'sandbox' | 'no-sandbox' = process.env.ROUTERPAGE_E
 
 async function detectSandbox(): Promise<void> {
   if (sandboxMode !== 'unknown') return;
-  const r = runSandboxProbe(channelId, packagedExe ?? electronPath());
+  const r = runSandboxProbe(channelId, electronPath());
   sandboxMode = r.ok ? 'sandbox' : 'no-sandbox';
   console.log(`[e2e] channel=${channelId} sandbox probe: ${JSON.stringify(r)}`);
   if (!r.ok) console.warn('[e2e] Chromium sandbox unavailable here; running the TESTS with --no-sandbox');

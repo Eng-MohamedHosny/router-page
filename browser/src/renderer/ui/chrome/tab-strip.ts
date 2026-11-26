@@ -90,7 +90,6 @@ export function createTabDrag(actions: DragActions) {
     window.removeEventListener('pointerup', onUp, true);
     window.removeEventListener('pointercancel', onCancel, true);
     window.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('blur', onCancel);
     // a plain click: its click event is still to come, so the DOM must not be replaced yet
     if (!p.moved) return void setTimeout(actions.done, 0);
     if (commit && p.out) actions.detach(p.id);
@@ -101,6 +100,9 @@ export function createTabDrag(actions: DragActions) {
   const onMove = (e: PointerEvent) => {
     const p = press;
     if (!p || e.pointerId !== p.pointerId) return;
+    // released somewhere that never told us. NOT the window's blur: activating the dragged tab moves the
+    // keyboard to its page while the button is still down.
+    if (!(e.buttons & 1)) return end(false);
     if (!p.moved) {
       if (Math.abs(e.clientX - p.x) < START && Math.abs(e.clientY - p.y) < START) return;
       start(p);
@@ -129,7 +131,6 @@ export function createTabDrag(actions: DragActions) {
       window.addEventListener('pointerup', onUp, true);
       window.addEventListener('pointercancel', onCancel, true);
       window.addEventListener('keydown', onKey, true);
-      window.addEventListener('blur', onCancel);
     },
   };
 }

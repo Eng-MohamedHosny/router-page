@@ -35,7 +35,8 @@ export async function startChrome(): Promise<void> {
   // re-rendering takes the focused address input out of the document, which fires its blur: that blur must
   // not throw away what the user is typing
   let rendering = false;
-  // a render replaces the tabs, which would pull a pressed or dragged one from under the pointer
+  // while a tab is pressed or dragged the strip stays as it is (replacing it would pull the tab from under
+  // the pointer); the toolbar and banner below it keep following
   let held = false;
   let activeId = '';
 
@@ -53,12 +54,12 @@ export async function startChrome(): Promise<void> {
 
   function render(): void {
     const pressed = drag.pressed();
-    if (pressed) {
+    // closed under the pointer: cancelling renders again, without a press
+    if (pressed && !st.tabs.some((t) => t.id === pressed)) {
       held = true;
-      if (!st.tabs.some((t) => t.id === pressed)) drag.cancel(); // closed under the pointer
-      return;
+      return drag.cancel();
     }
-    held = false;
+    held = !!pressed;
     const active = st.tabs.find((t) => t.active) ?? st.tabs[0];
     // what was being typed belongs to the tab it was typed in
     if (active && active.id !== activeId) { if (activeId) st.typing = null; activeId = active.id; }
@@ -131,7 +132,10 @@ export async function startChrome(): Promise<void> {
       h('span', { class: 'right' }, S.bannerRight)) : null;
 
     rendering = true;
-    morph(root, [tabs, toolbar, banner]);
+    if (pressed) {
+      while (root.children.length > 1) root.lastElementChild!.remove();
+      root.append(toolbar, ...(banner ? [banner] : []));
+    } else morph(root, [tabs, toolbar, banner]);
     rendering = false;
   }
   ready = true;

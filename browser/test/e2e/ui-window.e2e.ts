@@ -223,7 +223,8 @@ test('the logo is a button that goes to the start page in the same tab', async (
 const titles = async () => (await ui.tabs()).map((t) => t.id as string);
 const tabEl = (page: Page, id: string) => page.locator(`.tab[data-tab="${id}"]`);
 async function centre(page: Page, id: string): Promise<{ x: number; y: number }> {
-  const b = (await tabEl(page, id).boundingBox())!;
+  // a push can replace the strip between finding the tab and measuring it: ask again
+  const b = (await until(() => tabEl(page, id).boundingBox(), Boolean))!;
   return { x: b.x + Math.min(60, b.width / 2), y: b.y + b.height / 2 };
 }
 async function drag(page: Page, id: string, to: { x: number; y: number }, during?: () => Promise<void>): Promise<void> {
@@ -303,7 +304,10 @@ interface Win {
 }
 const windows = () =>
   ui.app.evaluate(() =>
-    (globalThis as any).__rp.manager.all().map((w: any) => ({ id: w.id, tabs: w.tabInfos(), bounds: w.window.getContentBounds(), views: w.attachedViews() })),
+    (globalThis as any).__rp.manager
+      .all()
+      .filter((w: any) => !w.window.isDestroyed()) // one that is closing right now is gone
+      .map((w: any) => ({ id: w.id, tabs: w.tabInfos(), bounds: w.window.getContentBounds(), views: w.attachedViews() })),
   ) as Promise<Win[]>;
 const setCursor = (p: { x: number; y: number }) => ui.app.evaluate((_e, c) => (globalThis as any).__rp.setCursor(c), p);
 
@@ -377,8 +381,13 @@ test('tear-off: the tab gets its own window with the SAME live router view; zoom
   const drop = { x: first.bounds.x + 400, y: first.bounds.y + 300 };
   await setCursor(drop);
   const start = await centre(ui.chrome, routerTab);
+  await ui.chrome.evaluate((id) => window.rp.tabs.activate(id), otherTab);
+  await until(ui.activeTab, (t: any) => t.id === otherTab);
   await drag(ui.chrome, routerTab, { x: start.x + 60, y: 260 }, async () => {
     expect(await tabEl(ui.chrome, routerTab).getAttribute('class')).toContain('detaching');
+    // dragging activates the tab: the toolbar below the frozen strip follows
+    await until(() => ui.chrome.locator('input[data-k="addr"]').inputValue(), (v) => v.includes('plain.html'));
+    await ui.chrome.locator('.banner').waitFor();
   });
   const two = await until(windows, (w) => w.length === 2 && w[1]!.tabs.length === 1 && w[1]!.views.includes('router'));
   const [source, torn] = two as [Win, Win];
@@ -492,6 +501,41 @@ test('a tab torn off while it is still opening finishes in its new window', asyn
   expect(two[1]!.tabs[0]!.address).toContain('target.html');
   expect(two[0]!.tabs.map((t) => t.id)).not.toContain(id);
   expect(mock.stats.logins).toBe(logins);
+  await ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[1].window.close());
+  await until(windows, (w) => w.length === 1);
+});
+
+test('dragging with real window messages: the strip keeps the pointer over the router view', async () => {
+  await onlyTab();
+  await ui.chrome.evaluate(() => window.rp.nav.home());
+  await openRouter();
+  await ui.chrome.evaluate(() => window.rp.nav.showPage('routers', 'newTab'));
+  await until(ui.tabs, (t) => t.length === 2);
+  const [routerTab, otherTab] = (await titles()) as [string, string];
+  await until(() => ui.chrome.locator('.tab').count(), (n) => n === 2);
+  const win = await ui.app.evaluate(({ screen }) => {
+    const w = (globalThis as any).__rp.manager.all()[0].window;
+    w.focus();
+    return { hwnd: w.getNativeWindowHandle().readUInt32LE(0) as number, bounds: w.getContentBounds(), scale: screen.getPrimaryDisplay().scaleFactor };
+  });
+  const post = (from: { x: number; y: number }, to: { x: number; y: number }) =>
+    execFileSync('powershell', [
+      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.resolve('test', 'helpers', 'post-drag.ps1'), '-Hwnd', String(win.hwnd),
+      '-X', String(Math.round(from.x * win.scale)), '-Y', String(Math.round(from.y * win.scale)),
+      '-ToX', String(Math.round(to.x * win.scale)), '-ToY', String(Math.round(to.y * win.scale)),
+    ]);
+
+  // reorder: the router tab (which takes the keyboard to its page once activated) to the second place
+  await post(await centre(ui.chrome, routerTab), { x: 400, y: 20 });
+  await until(titles, (t) => t.join() === [otherTab, routerTab].join());
+
+  // and out, over the page area: a new window with the router view
+  await until(() => ui.chrome.locator('.tab').count(), (n) => n === 2);
+  await setCursor({ x: win.bounds.x + 600, y: win.bounds.y + 330 });
+  await post(await centre(ui.chrome, routerTab), { x: 600, y: 330 });
+  const two = await until(windows, (w) => w.length === 2 && w[1]!.views.includes('router'));
+  expect(two[1]!.tabs.map((t) => t.id)).toEqual([routerTab]);
+  expect(two[0]!.tabs.map((t) => t.id)).toEqual([otherTab]);
   await ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[1].window.close());
   await until(windows, (w) => w.length === 1);
 });

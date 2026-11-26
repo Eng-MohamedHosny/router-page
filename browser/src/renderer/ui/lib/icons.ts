@@ -52,5 +52,6 @@ export const ICONS: Record<string, { d: string; fill?: boolean }> = {
   // onboarding feature tiles
   featOld: { d: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>' },
   featLocal: { d: '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>' },
-  featRemember: { d: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>' },
+  // a router with a bookmark: it is saved, with its name, icon and sign-in
+  featRemember: { d: '<rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 14V7M7 17.5h.01M11 17.5h.01"/><path d="M13 2h8v10l-4-3.5-4 3.5z"/>' },
 };

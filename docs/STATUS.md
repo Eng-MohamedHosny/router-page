@@ -126,3 +126,17 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - Dev-only `ROUTERPAGE_SIGNIN_FORCE_GENERIC=1`.
 - Gate: Modern and Legacy each 397 unit / 120 e2e. hg531 3/3.
 - Known limit: a wrong-password page as big as the login page could read as success. Test manually.
+
+## Round 4 (2026-11-26), merged
+- Sign-in (Opus): no question on first use, since saving the password is the consent.
+  - The HTTP MAC is learned on the first sign-in.
+  - It asks only when the MAC/cert changes, the form changes, or the last attempt failed or was uncertain.
+- WS6 `t3/d2ffd0f8`:
+  - tab drop snaps or glides into its slot; "+" stays put;
+  - onboarding has no per-row Add (a saved device is opened directly);
+  - one router per IP: refused on save, existing duplicates merged at load with a `routers.json.before-merge` backup;
+  - the dialog no longer replays its entry animation;
+  - new feature icon; WebGL context-loss restore in hero3d.
+- e2e harness: a failed sandbox probe now FAILS the run. `--no-sandbox` only with `ROUTERPAGE_E2E_NO_SANDBOX=1`.
+- Gate: Modern 402 unit / 119 e2e (one drag test fixed afterwards: a glide race in the test). Legacy 402 / 126. hg531 3/3.
+- Pending: the owner's ZyXEL sign-in log (`ROUTERPAGE_LOG`); whether the hero should sway instead of spinning fully.

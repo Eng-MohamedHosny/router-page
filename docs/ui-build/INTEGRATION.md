@@ -39,7 +39,7 @@ From `browser/`:
 | 8 | About listed one 3D model on Modern and none on Legacy | `main/ui/credits.ts` was out of step with `LICENSES.md`; the 2D renders ship on both channels | Credit all three models on both |
 | 9 | Diagnostics showed `2026-07-09T00:00:00.000Z` | Main passed the raw timestamp | Date only |
 | 10 | Find bar: late results could rewrite the input, and reopening showed the old query | Results arrive asynchronously in the app | The input keeps what was typed; closing resets the result |
-| 11 | My routers / Settings scrolled back to the top every few seconds | The status poll re-rendered the page | Re-render only when a status changes; keep scroll across renders |
+| 11 | Settings jumped back to the top on every change (such as picking a router far down the Appearance list), and My routers would have too once it could scroll (15) | Each push rebuilds the screen; in the app the 10 s status poll is one such push | Keep scroll across renders; a status poll re-renders only when a status changes |
 | 12 | A PC without WebGL would get an empty hero (checked by blocking context creation) | `WebGLRenderer` throws after the 2D twin was removed | Keep the 2D twin; release the context on dispose |
 | 13 | Enter / F2 / Del did nothing in the router menu | No handler (HANDOFF §5) | Added in the overlay |
 | 14 | A double click on "Save and open" (onboarding) could save two routers | Saving is asynchronous in the app | One save at a time; open by id |

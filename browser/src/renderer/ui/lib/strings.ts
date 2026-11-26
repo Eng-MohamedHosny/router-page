@@ -131,6 +131,8 @@ export const S = {
   aboutTitle: 'Router Page',
   aboutVersion: (v: string, ch: string) => `Version ${v} · ${ch} build`,
   aboutLead: "A browser for your router's settings page, old or new.",
+  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · ${ch} channel`,
+  createdBy: 'Created by Eng. Mohamed Hosny',
   creditsTitle: 'Credits',
   // onboarding
   stepOf: (n: number) => `Step ${n} of 4`,

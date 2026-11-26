@@ -273,7 +273,10 @@ input:focus-visible { outline: none; }
 .hero-item .b3d { position: absolute; top: 6px; inset-inline-start: 6px; font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: var(--rp-soft); color: var(--rp-accent); }
 .zoom-row { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
 .about-head { display: flex; align-items: center; gap: 14px; }
-.about-icon { width: 52px; height: 52px; border-radius: 15px; background: var(--rp-soft); color: var(--rp-accent); display: flex; align-items: center; justify-content: center; }
+.about-icon { width: 52px; height: 52px; flex: none; border-radius: 15px; background: var(--rp-soft); color: var(--rp-accent); display: flex; align-items: center; justify-content: center; }
+.about-versions { margin-top: 10px; font-size: 12px; color: var(--rp-muted); user-select: text; }
+.card.author { display: flex; align-items: center; gap: 14px; padding-block: 12px; font-size: 14px; font-weight: 700; }
+.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--rp-soft), 0 0 0 4px var(--rp-divider); }
 .credit { padding: 10px 0; border-top: 1px solid var(--rp-divider); margin-top: 10px; font-size: 13.5px; }
 .credit b { font-weight: 700; }
 .credit span { color: var(--rp-muted); }

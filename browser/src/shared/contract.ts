@@ -1,8 +1,11 @@
 /**
- * UI <-> main-process contract (v2.4; v2 was frozen after debate round 6). THE single source of truth shared by:
+ * UI <-> main-process contract (v2.5; v2 was frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
+ *
+ * v2.5 (about):
+ *   - AppInfo.electron / AppInfo.chromium, shown on Settings > About
  *
  * v2.4 (generic sign-in):
  *   - confirmSignIn: reasons 'generic-first-use' and 'generic-form-changed', and `path` for them
@@ -52,6 +55,9 @@ export type ColorMode = 'light' | 'dark' | 'system';
 export interface AppInfo {
   version: string;
   channel: ChannelId;
+  /** the runtime this build is on (About page) */
+  electron: string;
+  chromium: string;
   /** false on Legacy (Electron 22 / Win7): the UI shows the 2D hero instead of the 3D model */
   webgl3d: boolean;
   /** true when low-resource mode is on: the UI should drop backdrop blur and continuous animation */

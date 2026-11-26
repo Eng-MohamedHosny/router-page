@@ -90,6 +90,8 @@ export function startUi(o: StartOptions): UiApp {
   const appInfo = (): AppInfo => ({
     version: app.getVersion(),
     channel: o.channel,
+    electron: process.versions.electron ?? '',
+    chromium: process.versions.chrome ?? '',
     webgl3d: o.channel === 'modern' && !o.tuning.lowResource,
     lowResource: o.tuning.lowResource,
     credits: credits(o.channel),

@@ -569,8 +569,18 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
   await menuItem(/Security for old routers/);
   await ui.page.getByRole('switch', { name: 'Ask before using a saved sign-in' }).waitFor();
   await expect(address()).toHaveValue('routerpage://settings/security');
+  // saved sign-ins have their own section: the security page does not repeat it
+  await expect(ui.page.locator('.set-body .card')).toHaveCount(1);
+  const tour = ui.page.getByRole('button', { name: 'Show the welcome tour' });
+  await ui.page.getByRole('button', { name: 'General', exact: true }).click();
+  await expect(ui.page.locator('.card', { has: ui.page.locator('.about-icon') }).filter({ has: tour })).toHaveCount(1);
   await ui.page.getByRole('button', { name: 'About', exact: true }).click();
   await expect(address()).toHaveValue('routerpage://settings/about');
+  await expect(tour).toHaveCount(0);
+  const runtime = await ui.app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
+  await expect(ui.page.locator('.author')).toHaveText('Created by Eng. Mohamed Hosny');
+  await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);
   for (const author of ['ReZuSZverus', 'AmrTi70', 'assetfactory']) await expect(ui.page.locator('.credit', { hasText: author })).toHaveCount(1);
   // Chromium 108 must stretch the tile button's rows like Chromium 148 does
   await goRouters();

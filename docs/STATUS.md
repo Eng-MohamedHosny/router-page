@@ -1,0 +1,85 @@
+# Router Page: project status & working memory (2026-11-26)
+
+Single source of truth for picking work back up. Keep it updated after each milestone.
+
+## Product
+- A free, open-source, **dedicated** browser that opens old ISP router admin pages modern browsers refuse (Egypt: TE Data/WE, Etisalat, Orange; Huawei HG531/HG532…).
+- Router-first branding; technically it allows private-network devices only.
+- Windows now (Modern + Legacy builds); Android later (`mobile-app/`, untouched).
+- Portable `.zip` is the main download.
+
+## Fleet / process (owner's rules)
+- **Opus (me):** orchestrator, planner and reviewer.
+- **Implementer:** Claude Sonnet 5.5 at **high** effort via `delegate_task` (provider `claudeAgent_2`), always in a worktree.
+- **Debater:** Gemini 4 Neon at thought_level high (provider `antigravity`). Keep **ONE thread** for all debate rounds:
+  - `thread:delegated-task:command%3Amcp%3A3dc42cdb-9b4a-4418-a9b0-3481fd0c0b98%3Adelegate-task%3Ab0ee3eca-ae37-49fa-bbf6-0fd9f083bb53`
+  - Send follow-ups with `t3_thread_send`.
+- **UI designer:** the owner's Claude Design chat (Opus), working on branch `ui/design` (worktree `H:\Side Projects\RouterPage-ui`).
+- **Flow:** plan → debate with Neon until AGREED → implement → I review + run the full gate myself → merge.
+- **Merge order** for parallel work: UI first, then core.
+- **Owner priorities:** functionality first. Size is deprioritized until the design is final. UI must match the canvas exactly. The owner speaks Egyptian Arabic.
+
+## Root cause (HG531 V1 @ 192.168.1.250, the only test device; the dev PC reaches it)
+- `http` 307 → https.
+- TLS max **1.1**, cipher AES256-SHA, no RFC5746 renegotiation_info.
+- Expired self-signed cert (`mediarouter.home`).
+- **Hangs silently if the ClientHello offers TLS 1.3.**
+- Fix: an in-app CONNECT MITM proxy that dials upstream with Electron's Node `tls`: a TLS ladder (1.0–1.2 → 1.0 → compact → 1.2–1.3) with 3 s rungs, an ephemeral in-memory CA, pinned DNS, and private-only scope.
+
+## Architecture (browser/)
+- **Two channels:**
+  - **Modern:** Electron **42.11.18** x64. 43–45 crash the renderer sandbox on the owner's Win11 Insider 26300; never `--no-sandbox`.
+  - **Legacy:** Electron **22.3.27** ia32, for Win7/8 and all 32-bit Windows. Strict LAN-only: blocks all public sub-resources.
+- Compat layer: `src/main/compat.ts`.
+- Router IE shims are injected via CDP `Page.addScriptToEvaluateOnNewDocument` (main world). The router view has no preload and no IPC.
+- **New UI (merged):** a frameless window with three ui views + router views.
+  - `chrome` (94px; 130 with the banner)
+  - ONE shared `page` view per window
+  - `overlay`: full-window for menus/dialogs; tight 360×56 toast / 380×56 find; detached when idle
+- **Contract:** `browser/src/shared/contract.ts` **v2.1**. `ROLE_API` is the per-view allowlist, enforced by `ipc-guard` + the mock.
+- Saved passwords: `safeStorage` only, never sent to renderers.
+- **Auto sign-in v1** (HG531 form + HTTP 401): TOFU cert binding, a one-shot main-frame `Runtime.evaluate`, 1 attempt per open, confirmSignIn on a cert change / `askBeforeSavedSignIn`. `signedInAutomatically` is shown only after verification. Model registry: `src/main/signin/models/`.
+- Docs:
+  - `docs/browser-plan.md` (§11 binding)
+  - `docs/platform-plan.md`
+  - `docs/design-handoff/HANDOFF.md`
+  - `docs/ui-build/{UI-IMPLEMENTER,FIDELITY,INTEGRATION}.md`
+  - `docs/win7-test.md`
+  - `docs/backlog.md`
+
+## Commands (from browser/)
+- `npm run test:modern` / `test:legacy`: typecheck + unit + smoke + sandbox gate + e2e
+- `npm run hg531:modern|legacy`: read-only real-router smoke
+- `npm run start:modern|legacy`: run the app
+- `npm run dist:modern|legacy`: packages. Set `ROUTERPAGE_RELEASE_DIR` outside the workspace, because the asar gets locked.
+- `npm run ui:preview` (http://localhost:5178) and `ui:shots`: the designer's preview and screenshots
+- `npm run measure`: RAM/startup
+
+## Current state (main @ f03f377 + merges)
+- **Gate:** Modern 333 unit / 66 e2e / hg531 2/2 all pass. Legacy the same.
+  - One flaky unit test in `test/unit/ui-store.test.ts` (failed once in 6 runs) is unresolved.
+- **Merged so far:** M0/M1 core, the two channels, the UI design (`ui/design`), the core UI backend (`t3/e1304cc1`), and the integration plus contract v2.1 (`t3/514ce6d4`).
+
+## Open issues / TODO (next work)
+1. **The owner is testing the app now** and will report many fixes. Collect them, plan, debate if architectural, then delegate.
+2. **RAM is far above target:**
+   - start page: Modern 563 MB WS (3D hero), Legacy 372 MB WS in low-resource
+   - targets: Modern < 320, Legacy < 200
+   - Needs a dedicated optimization pass with no visual change.
+3. **Electron 42 occasional cold-start hang** (seen in e2e; the harness retries once). It may be the Insider-build machine; investigate.
+4. **Real HG531 auto sign-in is untested:** the owner tests it once with the right password, then ONCE with a wrong one (the router locks after ~3 bad tries).
+5. **Real Windows 7 test is pending:** see `docs/win7-test.md`. The packaged legacy zip goes to the owner's 2 GB Pentium box.
+6. **Pending owner decisions:**
+   - Ctrl+click: foreground tab (now) or background tab + toast (canvas)?
+   - TLS badge on the error page when nothing was negotiated: hidden now (recommended)
+   - find bar 8px higher than the preview: recommend leaving it
+7. **Licences before any public release:**
+   - stock 2D router images (iStock/pngtree/isometric watermarked) must be bought or replaced
+   - the CC BY 3D models are credited in About
+   - See `src/renderer/ui/public/assets/LICENSES.md`. Don't publish the repo until resolved.
+8. **Backlog** (`docs/backlog.md`):
+   - auto-update (signed, portable-zip aware, per channel). Needs a design + debate.
+   - Arabic UI strings (`strings.ts` is ready for it)
+   - more router models for auto sign-in
+   - Android app
+9. Old worktrees `t3/46945428`, `t3/7f173497`, `t3/e1304cc1`, `t3/514ce6d4` are merged and can be pruned. `RouterPage-ui` is the designer's worktree.

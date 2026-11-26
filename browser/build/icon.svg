@@ -1,0 +1,12 @@
+<!-- The app icon: the icon tile of the About card (lavender rounded square, the "app" glyph of
+     src/renderer/ui/lib/icons.ts in the violet accent). Tile 240 of 256, radius 15/52 of the tile, glyph box
+     28/52 of the tile and centred, as on the card. Used for 48px and up; 16/24/32 have their own drawings.
+     Regenerate icon.ico and icon.png with: npm run icon -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="69" fill="#E8E4FD"/>
+  <g transform="translate(63.4 63.4) scale(5.385)" fill="none" stroke="#5B3DF5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 9a10 10 0 0 1 14 0"/>
+    <path d="M8 12a6 6 0 0 1 8 0"/>
+    <rect x="4" y="15" width="16" height="6" rx="2"/>
+  </g>
+</svg>

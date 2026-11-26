@@ -76,7 +76,7 @@ export async function startChrome(): Promise<void> {
       h('div', { class: 'app-icon-wrap' },
         h('button', { class: 'app-btn', 'aria-label': SC.home, title: SC.home, 'data-k': 'home', onClick: () => bridge.nav.home() }, logoGlyph())),
       st.tabs.map((t) => {
-        const ic = t.view === 'internal' && t.page === 'settings' ? 'gear' : 'router';
+        const ic = t.view === 'pdf' ? 'print' : t.view === 'internal' && t.page === 'settings' ? 'gear' : 'router';
         return h('div', { class: ['tab', t.active && 'active'], 'data-tab': t.id, title: t.title, onPointerdown: (e: PointerEvent) => drag.down(e, t.id) },
           h('button', { class: 'tab-main', role: 'tab', 'aria-selected': String(t.active), 'data-k': 'tab-' + t.id, onClick: () => bridge.tabs.activate(t.id),
             onAuxclick: (e: MouseEvent) => { if (e.button === 1) bridge.tabs.close(t.id); } },
@@ -94,7 +94,8 @@ export async function startChrome(): Promise<void> {
     const isRouter = active && active.view !== 'internal';
     const badge = active?.badge;
     // canvas: internal pages other than the start page show their own address (routerpage://routers)
-    const internalAddr = active?.view !== 'internal' ? ''
+    const internalAddr = active?.view === 'pdf' ? 'routerpage://print-preview'
+      : active?.view !== 'internal' ? ''
       : active.page === 'routers' ? 'routerpage://routers'
       : active.page === 'settings' ? `routerpage://settings/${active.section ?? 'general'}` : '';
     const addrValue = st.typing ?? (active?.address || internalAddr);

@@ -109,8 +109,11 @@ export function settingsScreen(c: Ctx): Node[] {
         h('button', { class: 'forget', onClick: () => { void bridge.routers.forgetSignIn(r.id).then(() => bridge.overlay.toast({ tone: 'ok', text: S.tForgot(r.name) })); } }, S.forget)))
         : h('div', { class: 'card-empty' }, S.signinsEmpty));
   };
+  // the head of a card that has an icon tile: General's tour card and About's product card
+  const iconHead = (title: string, sub: string) => h('div', { class: 'about-head' }, h('span', { class: 'about-icon' }, icon('app', 28, 2)),
+    h('span', null, h('div', { class: 'card-title' }, title), h('div', { class: 'card-sub' }, sub)));
   const tourCard = () => h('div', { class: 'card glass' },
-    h('div', { class: 'card-title' }, S.generalTitle), h('div', { class: 'card-sub' }, S.generalSub),
+    iconHead(S.generalTitle, S.generalSub),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('onboarding') }, S.showTour)));
   const zoomCard = () => h('div', { class: 'card glass' },
     h('div', { class: 'card-title' }, S.zoomTitle), h('div', { class: 'card-sub' }, S.zoomSub),
@@ -142,19 +145,22 @@ export function settingsScreen(c: Ctx): Node[] {
   const routersCard = () => h('div', { class: 'card glass' },
     h('div', { class: 'card-title' }, S.routersCardTitle), h('div', { class: 'card-sub' }, S.routersCardSub(st.routers.length)),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('routers') }, S.openMyRouters)));
+  const channelName = st.info.channel === 'modern' ? 'Modern' : 'Legacy';
   const about = () => [
     h('div', { class: 'card glass' },
-      h('div', { class: 'about-head' }, h('span', { class: 'about-icon' }, icon('app', 28, 2)),
-        h('span', null, h('div', { class: 'card-title' }, S.aboutTitle), h('div', { class: 'card-sub' }, S.aboutVersion(st.info.version, st.info.channel === 'modern' ? 'Modern' : 'Legacy')))),
+      iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName)),
       h('div', { class: 'card-sub', style: { 'margin-top': '12px' } }, S.aboutLead),
-      h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('onboarding') }, S.showTour))),
+      h('div', { class: 'about-versions' }, S.aboutRuntime(st.info.electron, st.info.chromium, channelName))),
+    h('div', { class: 'card glass author' },
+      h('img', { class: 'avatar', src: 'assets/author.png', alt: '', width: '40', height: '40' }),
+      h('span', null, S.createdBy)),
     h('div', { class: 'card glass' }, h('div', { class: 'card-title' }, S.creditsTitle),
       st.info.credits.map((cr) => h('div', { class: 'credit' }, h('b', null, cr.title), ' ', h('span', null, `· ${cr.author} · ${cr.license}`)))),
   ];
   const body: Record<SettingsSection, () => Node[]> = {
     general: () => [tourCard(), zoomCard()],
     appearance,
-    security: () => [securityCard(), signinsCard()],
+    security: () => [securityCard()],
     signins: () => [signinsCard()],
     routers: () => [routersCard()],
     about,

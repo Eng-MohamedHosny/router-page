@@ -56,6 +56,8 @@ if (channelId === 'modern' && existsSync('src/renderer/ui/entries-modern')) {
   }
 }
 if (existsSync('src/renderer/ui/public')) cpSync('src/renderer/ui/public', `${out}/ui`, { recursive: true });
+// the window (taskbar) icon, next to main/ (scripts/gen-icon.cjs makes it)
+cpSync('build/icon.ico', `${out}/icon.ico`);
 for (const f of existsSync('src/preload') ? readdirSync('src/preload') : []) {
   if (/^ui-.*\.ts$/.test(f)) await build({ ...node, entryPoints: [`src/preload/${f}`], outfile: `${out}/preload/${f.replace(/\.ts$/, '.js')}` });
 }

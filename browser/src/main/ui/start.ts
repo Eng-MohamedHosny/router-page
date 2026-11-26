@@ -22,6 +22,7 @@ import { readMac } from '../net/neighbor';
 import { DEFAULT_PORTS, parseTestPorts } from '../net/reach';
 import { loadIconCatalog } from '../validate';
 import { credits } from './credits';
+import { sweepPreviews } from './print-preview';
 import { WindowManager } from './manager';
 import type { Services, TestOptions } from './services';
 
@@ -90,6 +91,8 @@ export function startUi(o: StartOptions): UiApp {
   const appInfo = (): AppInfo => ({
     version: app.getVersion(),
     channel: o.channel,
+    electron: process.versions.electron ?? '',
+    chromium: process.versions.chrome ?? '',
     webgl3d: o.channel === 'modern' && !o.tuning.lowResource,
     lowResource: o.tuning.lowResource,
     credits: credits(o.channel),
@@ -136,6 +139,7 @@ export function startUi(o: StartOptions): UiApp {
     log: o.log,
   };
 
+  sweepPreviews(app.getPath('temp')); // print previews a crashed run left behind
   const manager = new WindowManager(services);
   let shownLogged = false;
   manager.onWindowShown = () => {

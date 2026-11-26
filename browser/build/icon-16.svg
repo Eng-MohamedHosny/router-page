@@ -1,0 +1,9 @@
+<!-- 16px: two arcs over a solid router bar (an outlined box would smear at this size). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <rect width="16" height="16" rx="4" fill="#E8E4FD"/>
+  <g fill="none" stroke="#5B3DF5" stroke-width="1.6" stroke-linecap="round">
+    <path d="M3.25 5.4c2.5-2.7 7-2.7 9.5 0"/>
+    <path d="M5.6 7.9c1.2-1.2 3.6-1.2 4.8 0"/>
+  </g>
+  <rect x="3" y="10" width="10" height="3" rx="1" fill="#5B3DF5"/>
+</svg>

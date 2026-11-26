@@ -34,8 +34,12 @@ module.exports = {
   extraFiles: [{ from: 'packaging', to: '.', filter: ['*.bat'] }],
   artifactName: `RouterPage-\${version}-${id}-\${arch}.\${ext}`,
   win: {
-    // unsigned for now (docs/browser-plan.md section 8); also avoids the winCodeSign download
-    signAndEditExecutable: false,
+    // the exe icon (and, through productName, its version info: Windows names the print dialog after it)
+    icon: path.join(__dirname, 'build', 'icon.ico'),
+    // unsigned for now (docs/browser-plan.md section 8). Only signing is off: `signAndEditExecutable: false`
+    // would also leave electron.exe's own icon and "Electron" name in the packaged app. Editing the exe's
+    // resources is plain JavaScript in electron-builder, nothing is downloaded.
+    signExecutable: false,
     forceCodeSigning: false,
   },
   nsis: { oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false, differentialPackage: false },

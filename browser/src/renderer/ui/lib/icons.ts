@@ -29,7 +29,8 @@ export const ICONS: Record<string, { d: string; fill?: boolean }> = {
   lock: { d: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0"/>' },
   check: { d: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' },
   spinner: { d: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>' },
-  gear: { d: '<path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>' },
+  // a cog: eight teeth around a hub (not rays, which read as the brightness button)
+  gear: { d: '<path d="M10.3 2.8h3.4l.5 2.7 1.5.6 2.3-1.5 2.4 2.4-1.5 2.3.6 1.5 2.7.5v3.4l-2.7.5-.6 1.5 1.5 2.3-2.4 2.4-2.3-1.5-1.5.6-.5 2.7h-3.4l-.5-2.7-1.5-.6-2.3 1.5-2.4-2.4 1.5-2.3-.6-1.5-2.7-.5v-3.4l2.7-.5.6-1.5L3.6 7 6 4.6l2.3 1.5 1.5-.6z"/><circle cx="12" cy="12" r="3.2"/>' },
   help: { d: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>' },
   info: { d: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v6M12 7.5h.01"/>' },
   exit: { d: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>' },

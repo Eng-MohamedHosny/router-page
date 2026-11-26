@@ -3,7 +3,7 @@
  * that shows an internal screen, a router view per router tab, and the overlay view on top. Tabs,
  * screen state, overlay, find and diagnostics are all scoped to this window.
  */
-import { BrowserWindow, clipboard, screen, webContents as allWebContents, type Event, type Input, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, screen, webContents as allWebContents, type Event, type Input, type WebContents } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -44,6 +44,7 @@ import { watchSideButtons, type SideButton, type SideButtonSource } from './mous
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
 import { styleRouterScrollbars } from './scrollbars';
+import { paperFor, removePreview, renderPdf, writePreview, type PreviewFile } from './print-preview';
 import { backgroundFor } from './theme';
 import type { Services } from './services';
 
@@ -65,7 +66,7 @@ export interface WindowHost {
   exit(): void;
 }
 
-type Entry = { kind: 'internal'; page: InternalPage; section?: SettingsSection } | { kind: 'router' };
+type Entry = { kind: 'internal'; page: InternalPage; section?: SettingsSection } | { kind: 'router' } | { kind: 'pdf' };
 
 interface PendingLoad {
   fail(code: OpenErrorCode, error: string): void;
@@ -88,6 +89,8 @@ export interface Tab {
   state: 'loading' | 'router' | 'error';
   view?: CompatView;
   viewReady?: Promise<boolean>;
+  /** a print preview tab: `view` then shows this file in the PDF viewer, and is never a router view */
+  pdf?: PreviewFile;
   routerId: string | null;
   name: string;
   url: string;
@@ -112,6 +115,9 @@ const SCRIM_BLUR_CSS = '#root, .bgfx { filter: blur(6px) }';
 export const MAX_TABS = 30;
 const WHEEL_REPEAT_MS = 40;
 const TOO_MANY_TABS = 'Too many tabs are open';
+const PREVIEW_TITLE = 'Print preview';
+/** pressed inside the preview, these are the viewer's own */
+const VIEWER_SHORTCUTS: readonly Shortcut[] = ['print', 'zoomIn', 'zoomOut', 'zoomReset'];
 const MAX_ENTRIES = 20;
 const LOAD_TIMEOUT_MS = 30_000;
 /** a page that is still loading after this is shown anyway */
@@ -141,6 +147,8 @@ export class AppWindow {
   private focusBefore: WebContents | null = null;
   private findText = '';
   private findResult: FindResult = NO_FIND;
+  /** a PDF is being rendered: another Ctrl+P waits for it */
+  private rendering = false;
   private diagnosticsTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   readonly overlay: OverlayController;
@@ -167,6 +175,7 @@ export class AppWindow {
       frame: false,
       show: false,
       title: 'Router Page',
+      icon: path.join(__dirname, '..', 'icon.ico'), // dist/<channel>/icon.ico: the taskbar and Alt+Tab
       autoHideMenuBar: true,
       backgroundColor: backgroundFor(s.settings.get()),
     });
@@ -286,7 +295,8 @@ export class AppWindow {
    */
   private blurBehind(wanted: boolean): void {
     const tab = this.active();
-    const on = wanted && !this.s.tuning.lowResource && !(tab && this.kindOf(tab) === 'router');
+    const kind = tab && this.kindOf(tab);
+    const on = wanted && !this.s.tuning.lowResource && kind !== 'router' && kind !== 'pdf';
     if (on === this.blurred.length > 0) return;
     if (on) {
       for (const view of [this.chrome, this.pageView]) {
@@ -325,8 +335,15 @@ export class AppWindow {
   /** test hook: the views attached right now, bottom to top */
   attachedViews(): string[] {
     return this.attached.map((v) =>
-      v === this.chrome ? 'chrome' : v === this.pageView ? 'page' : v === this.overlayView ? 'overlay' : 'router',
+      v === this.chrome ? 'chrome' : v === this.pageView ? 'page' : v === this.overlayView ? 'overlay'
+        : this.tabs.some((t) => t.pdf && t.view === v) ? 'pdf' : 'router',
     );
+  }
+
+  /** test hook: the preview view of the active tab */
+  get pdfContents(): WebContents | undefined {
+    const tab = this.active();
+    return tab?.pdf && !tab.view?.webContents.isDestroyed() ? tab.view?.webContents : undefined;
   }
 
   /** test hook: bounds each attached view was given */
@@ -347,12 +364,13 @@ export class AppWindow {
     const tab = this.active();
     const kind = tab ? this.kindOf(tab) : 'internal';
     const routerShown = kind === 'router' && !!tab?.view;
+    const pdfShown = kind === 'pdf' && !!tab?.view;
     const bounds = viewBounds(size, chromeHeight(routerShown));
 
     const desired: CompatView[] = [];
     // while loading, the router view sits (rendering at its real size) under the loading screen
     if (kind === 'loading' && tab?.view) desired.push(tab.view);
-    desired.push(routerShown ? tab!.view! : this.pageView);
+    desired.push(routerShown || pdfShown ? tab!.view! : this.pageView);
     desired.push(this.chrome);
     if (this.overlayShown) desired.push(this.overlayView);
 
@@ -372,7 +390,8 @@ export class AppWindow {
     this.place('chrome', this.chrome, bounds.chrome);
     if (desired.includes(this.pageView)) this.place('page', this.pageView, bounds.content);
     if (tab?.view && desired.includes(tab.view)) {
-      this.place('router', tab.view, routerShown ? bounds.content : viewBounds(size, chromeHeight(true)).content);
+      if (pdfShown) this.place('pdf', tab.view, bounds.content);
+      else this.place('router', tab.view, routerShown ? bounds.content : viewBounds(size, chromeHeight(true)).content);
     }
     if (this.overlayShown) this.place('overlay', this.overlayView, overlayBounds(this.overlayShown, size, bounds.chrome.height));
   }
@@ -382,7 +401,8 @@ export class AppWindow {
     if (this.disposed || this.window.isDestroyed()) return;
     const onScreen = this.attached.find((v) => v.webContents === preferred);
     const tab = this.active();
-    const target = onScreen ?? (tab && this.kindOf(tab) === 'router' ? tab.view : this.pageView);
+    const kind = tab && this.kindOf(tab);
+    const target = onScreen ?? (kind === 'router' || kind === 'pdf' ? tab!.view : this.pageView);
     if (target && !target.webContents.isDestroyed()) target.webContents.focus();
   }
 
@@ -416,6 +436,7 @@ export class AppWindow {
     if (!tab) return null;
     const entry = tab.entries[tab.index]!;
     if (entry.kind === 'internal') return entry.section ? { page: entry.page, section: entry.section } : { page: entry.page };
+    if (entry.kind === 'pdf') return null;
     return tab.state === 'router' ? null : { page: tab.state };
   }
 
@@ -463,7 +484,8 @@ export class AppWindow {
     const view = this.kindOf(t);
     const wc = this.routerContents(t);
     const history = view === 'router' && wc ? this.s.compat.history(wc) : undefined;
-    const address = view === 'internal' ? '' : view === 'router' && wc ? wc.getURL() || t.url : t.url;
+    const own = view === 'internal' || view === 'pdf'; // one of the app's own tabs: no address, no router
+    const address = own ? '' : view === 'router' && wc ? wc.getURL() || t.url : t.url;
     let progress: number | null = null;
     if (view === 'loading') {
       const running = t.progress?.stages.find((x) => x.state === 'running');
@@ -474,20 +496,20 @@ export class AppWindow {
     // a typed address defaults to http://: no "HTTP" badge before anything was actually opened, but once the
     // loading stages negotiated TLS with the router, say so
     const label =
-      view === 'internal'
+      own
         ? null
         : view === 'router'
           ? this.securityLabel(address)
           : (t.tls ?? (/^http:/i.test(address) ? null : this.securityLabel(address)));
     return {
       id: t.id,
-      title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : t.name,
+      title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : entry.kind === 'pdf' ? PREVIEW_TITLE : t.name,
       active: t.id === this.activeId,
       view,
       ...(entry.kind === 'internal' ? { page: entry.page } : {}),
       ...(entry.kind === 'internal' && entry.page === 'settings' ? { section: entry.section ?? 'general' } : {}),
       address,
-      badge: view === 'internal' ? { kind: 'local' } : label ? { kind: 'tls', label } : null,
+      badge: own ? { kind: 'local' } : label ? { kind: 'tls', label } : null,
       progress,
       failed: view === 'error',
       canGoBack: t.index > 0 || !!history?.canGoBack(),
@@ -504,7 +526,8 @@ export class AppWindow {
   }
 
   private kindOf(t: Tab): ViewKind {
-    return t.entries[t.index]!.kind === 'internal' ? 'internal' : t.state;
+    const { kind } = t.entries[t.index]!;
+    return kind === 'router' ? t.state : kind;
   }
 
   private active(): Tab | undefined {
@@ -512,7 +535,7 @@ export class AppWindow {
   }
 
   private routerContents(t: Tab | undefined): WebContents | undefined {
-    const wc = t?.view?.webContents;
+    const wc = t?.pdf ? undefined : t?.view?.webContents;
     return wc && !wc.isDestroyed() ? wc : undefined;
   }
 
@@ -536,7 +559,7 @@ export class AppWindow {
 
   // ---------------------------------------------------------------- tabs
 
-  private addTab(entry: Entry): Tab {
+  private addTab(entry: Entry, preset: Pick<Tab, 'view' | 'pdf'> = {}): Tab {
     const tab: Tab = {
       id: `t${nextTab++}`,
       owner: this,
@@ -551,6 +574,7 @@ export class AppWindow {
       error: null,
       banner: null,
       tls: null,
+      ...preset,
     };
     this.tabs.push(tab);
     this.activate(tab.id);
@@ -588,10 +612,20 @@ export class AppWindow {
 
   private destroyTab(tab: Tab): void {
     this.cancelOpen(tab);
+    this.dropView(tab);
+  }
+
+  /** Destroys the tab's view; of a print preview, the temporary file goes with it. */
+  private dropView(tab: Tab): void {
     if (tab.view) {
       this.attached = this.attached.filter((v) => v !== tab.view);
       this.s.compat.destroyView(this.window, tab.view);
       tab.view = undefined;
+      tab.viewReady = undefined;
+    }
+    if (tab.pdf) {
+      removePreview(tab.pdf.dir);
+      tab.pdf = undefined;
     }
   }
 
@@ -775,6 +809,9 @@ export class AppWindow {
       const same = this.s.routers.byIp(target.host);
       if (same.length === 1) record = same[0];
     }
+
+    // a preview tab that is used for a router drops its PDF: that view must never load a router
+    if (tab.pdf) this.dropView(tab);
 
     // the new open replaces an earlier router entry of this tab (one router view per tab)
     const before = tab.entries.slice(0, tab.index + 1).filter((e) => e.kind === 'internal');
@@ -1251,7 +1288,7 @@ export class AppWindow {
   async diagnosticsInfo(): Promise<DiagnosticsInfo> {
     const tab = this.active();
     const info = tab ? this.tabInfo(tab) : undefined;
-    const address = info && info.view !== 'internal' ? info.address : null;
+    const address = info && info.view !== 'internal' && info.view !== 'pdf' ? info.address : null;
     const d: HostDiagnostics | undefined = address ? this.s.diagnostics.getForUrl(address) : undefined;
     const app = this.s.appInfo();
     return {
@@ -1320,19 +1357,86 @@ export class AppWindow {
     this.window.setFullScreen(!this.window.isFullScreen());
   }
 
+  /** "Print…" / Ctrl+P: a preview of the router page as a PDF, in its own tab (Legacy: the system dialog). */
+  print(): void {
+    const tab = this.active();
+    const kind = tab && this.kindOf(tab);
+    this.overlay.dismiss(); // first: a toast waits behind an open menu
+    if (kind === 'pdf') return this.toast({ tone: 'ok', text: 'Use the print button at the top of the preview' });
+    const wc = kind === 'router' ? this.routerContents(tab) : undefined;
+    if (!tab || !wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
+    if (!this.s.compat.caps.pdfPreview) return this.printWithDialog(wc);
+    if (this.tabs.length >= MAX_TABS) return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+    if (this.rendering) return;
+    void this.preview(tab, wc);
+  }
+
+  /** Renders the page and opens the preview tab. When that cannot be done, the system dialog still can. */
+  private async preview(tab: Tab, wc: WebContents): Promise<void> {
+    this.rendering = true;
+    const seq = tab.seq;
+    const gone = () => tab.owner.disposed || seq !== tab.seq || wc.isDestroyed() || !tab.owner.tabs.includes(tab);
+    try {
+      this.toast({ tone: 'ok', text: 'Preparing the print preview…' });
+      const data = await renderPdf(wc, paperFor(app.getLocaleCountryCode()));
+      if (gone()) return;
+      await tab.owner.openPreview(writePreview(app.getPath('temp'), tab.name, data));
+    } catch (e) {
+      this.s.log(`print preview failed: ${(e as Error).message}`);
+      if (!gone()) tab.owner.printWithDialog(wc);
+    } finally {
+      this.rendering = false;
+    }
+  }
+
+  /**
+   * A tab showing the PDF in Chromium's viewer. The view has no preload, no IPC and no router session: it can
+   * load that one file and nothing else.
+   */
+  private async openPreview(pdf: PreviewFile): Promise<void> {
+    if (this.tabs.length >= MAX_TABS) {
+      removePreview(pdf.dir);
+      return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+    }
+    const s = this.s;
+    let view: CompatView;
+    try {
+      view = s.compat.createView({
+        session: s.sessions.preview,
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        spellcheck: false,
+        plugins: true, // the built-in PDF viewer
+      });
+    } catch (e) {
+      removePreview(pdf.dir);
+      throw e;
+    }
+    const wc = view.webContents;
+    const url = pathToFileURL(pdf.file).href;
+    wc.on('will-navigate', (e: Event) => e.preventDefault());
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    s.compat.setViewBackground(view, backgroundFor(s.settings.get()));
+
+    const tab = this.addTab({ kind: 'pdf' }, { view, pdf });
+    wc.on('before-input-event', (e: Event, input: Input) => {
+      const shortcut = matchShortcut(input);
+      if (!shortcut || !VIEWER_SHORTCUTS.includes(shortcut)) tab.owner.onKey(e, input, wc);
+    });
+    await wc.loadURL(url).catch((e: Error) => s.log(`print preview did not load: ${e.message}`));
+  }
+
   /**
    * The system print dialog of the router page. It lives outside the window (Windows 11 hosts it in
    * another process; Electron 22 opens it without an owner), so it can end up behind the app: say that it
    * was asked for, and report what happened.
    */
-  print(): void {
-    const tab = this.active();
-    const wc = tab && this.kindOf(tab) === 'router' ? this.routerContents(tab) : undefined;
-    this.overlay.dismiss(); // first: a toast waits behind an open menu
-    if (!tab || !wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
+  private printWithDialog(wc: WebContents): void {
     const failed = (why: string) => {
       this.s.log(`print failed: ${why}`);
-      if (!tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: 'Printing failed — check the printer' });
+      if (!this.disposed) this.toast({ tone: 'bad', text: 'Printing failed — check the printer' });
     };
     this.window.focus(); // the dialog takes the foreground from the focused window
     wc.focus();
@@ -1495,10 +1599,7 @@ export class AppWindow {
     this.disposed = true;
     clearTimeout(this.diagnosticsTimer);
     this.overlay.dispose();
-    for (const t of this.tabs) {
-      this.cancelOpen(t);
-      if (t.view) this.s.compat.destroyView(this.window, t.view);
-    }
+    for (const t of this.tabs) this.destroyTab(t);
     this.tabs = [];
     for (const u of this.ui) {
       this.s.registry.unregister(u.view.webContents);

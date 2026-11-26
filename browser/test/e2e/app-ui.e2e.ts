@@ -344,6 +344,24 @@ test('start page: "Find my router" scans and a result opens the device', async (
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('Home router 2');
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('TLS 1.0');
   await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
+  // the colour clouds inside the chip drift under the pointer only, and are static in low-resource mode; the
+  // chip keeps the same glass edge as the other chips
+  const chip = page.getByRole('button', { name: 'Scan again' });
+  const clouds = () => chip.evaluate((el) => {
+    const s = getComputedStyle(el, '::before');
+    return { blobs: s.backgroundImage.split('radial-gradient').length - 1, animation: s.animationName, state: s.animationPlayState };
+  });
+  const border = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopColor);
+  await page.mouse.move(2, 2);
+  expect(await border('.chip.find-btn')).toBe(await border('.chip:not(.find-btn)'));
+  const lowres = await page.locator('html').evaluate((el) => el.classList.contains('rp-lowres'));
+  expect(await clouds()).toMatchObject({ blobs: 3, animation: lowres ? 'none' : 'rp-drift' });
+  if (!lowres) expect((await clouds()).state).toBe('paused');
+  await chip.hover();
+  if (!lowres) expect((await clouds()).state).toBe('running');
+  await page.locator('html').evaluate((el) => el.classList.add('rp-lowres'));
+  expect(await clouds()).toMatchObject({ blobs: 3, animation: 'none' });
+  await page.locator('html').evaluate((el, was) => el.classList.toggle('rp-lowres', was), lowres);
   await page.locator('.scan-panel .found-row').first().click();
   await ui.waitView('router');
 });
@@ -452,15 +470,18 @@ test('keyboard shortcuts work from every view, exactly once', async () => {
   await ui.waitView('router');
   const routerTab = (await ui.activeTab()).id as string;
   const routerId = (await routers()).find((r) => r.name === 'Home router 2')!.id;
-  // a print dialog would block the test
-  const stubPrint = () =>
-    ui.app.evaluate(() => {
+  // Ctrl+P on a router page: Modern opens one print preview tab; Legacy opens the system dialog, which would
+  // block the test, so the call is only counted
+  if (!modern) {
+    await ui.app.evaluate(() => {
       const g = globalThis as any;
-      g.__printed ??= 0;
+      g.__printed = 0;
       g.__rp.manager.all()[0].activeRouterContents().print = () => g.__printed++;
     });
-  const printed = () => ui.app.evaluate(() => (globalThis as any).__printed as number);
-  await stubPrint();
+  }
+  const printed = modern
+    ? async () => (await ui.tabs()).filter((t) => t.view === 'pdf').length
+    : () => ui.app.evaluate(() => (globalThis as any).__printed as number);
   await ui.overlay.evaluate(() => {
     const w = window as unknown as { __toasts: string[] };
     w.__toasts = [];
@@ -569,8 +590,18 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
   await menuItem(/Security for old routers/);
   await ui.page.getByRole('switch', { name: 'Ask before using a saved sign-in' }).waitFor();
   await expect(address()).toHaveValue('routerpage://settings/security');
+  // saved sign-ins have their own section: the security page does not repeat it
+  await expect(ui.page.locator('.set-body .card')).toHaveCount(1);
+  const tour = ui.page.getByRole('button', { name: 'Show the welcome tour' });
+  await ui.page.getByRole('button', { name: 'General', exact: true }).click();
+  await expect(ui.page.locator('.card', { has: ui.page.locator('.about-icon') }).filter({ has: tour })).toHaveCount(1);
   await ui.page.getByRole('button', { name: 'About', exact: true }).click();
   await expect(address()).toHaveValue('routerpage://settings/about');
+  await expect(tour).toHaveCount(0);
+  const runtime = await ui.app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
+  await expect(ui.page.locator('.author')).toHaveText('Created by Eng. Mohamed Hosny');
+  await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);
   for (const author of ['ReZuSZverus', 'AmrTi70', 'assetfactory']) await expect(ui.page.locator('.credit', { hasText: author })).toHaveCount(1);
   // Chromium 108 must stretch the tile button's rows like Chromium 148 does
   await goRouters();

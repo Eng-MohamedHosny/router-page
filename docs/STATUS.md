@@ -137,3 +137,12 @@ Single source of truth for picking work back up. Keep it updated after each mile
 - e2e harness: a failed sandbox probe now FAILS the run. `--no-sandbox` only with `ROUTERPAGE_E2E_NO_SANDBOX=1`.
 - Gate: Modern 402 unit / 119 e2e (one drag test fixed afterwards: a glide race in the test). Legacy 402 / 126. hg531 3/3.
 - Pending: the owner's ZyXEL sign-in log (`ROUTERPAGE_LOG`); whether the hero should sway instead of spinning fully.
+
+## Round 5 (2026-11-26): owner's quick UI fixes, on the task branch, not merged yet
+- Done:
+  - Settings: no second sign-ins card under Security; cog icon; tour card in General; About has versions and the author row (contract v2.5).
+  - Scan chips: soft colour clouds inside the glass, drifting on hover (static in low-resource).
+  - Print (Modern): "Print…" / Ctrl+P opens a "Print preview" tab (printToPDF + Chromium's viewer; own session, no preload; temp file deleted with the tab). Legacy keeps the system dialog: Electron 22's viewer stays blank with `disable-site-isolation-trials`, which low-resource mode always sets there.
+  - App icon (`browser/build/`, `npm run icon`). electron-builder now edits the exe (`signExecutable: false`), so the package is named "Router Page", not "Electron".
+- Owner to check by hand: the viewer's print button and the print dialog's title (packaged build).
+- Seen once more: Playwright often cannot launch a *packaged* exe here ("Process failed to launch"), with and without the exe edit. Normal launches were fine 8/8.

@@ -512,8 +512,6 @@ html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 /* the window background is drawn in window pixels by every view: undo the zoom so the seam stays invisible */
 .view-page .bgfx { zoom: var(--rp-unzoom, 1); }
 .start, .error, .onb, .loading { overflow-x: hidden; }
-/* zoomed screens scroll: the scrollbars follow the dark theme */
-html[data-mode="dark"] .view-page { color-scheme: dark; }
 .why-t { min-width: 0; overflow-wrap: anywhere; }
 .onb-card { height: auto; min-height: 520px; }
 
@@ -593,3 +591,22 @@ html[data-mode="dark"] .view-page { color-scheme: dark; }
   .hero-card { padding-inline: 14px; }
   .minis, .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ------------------------------------------------------------------ scrollbars: every scroll box of every view
+   webkit pseudo-elements only (never scrollbar-color / scrollbar-width: from Chromium 121 they would override
+   these, and Legacy's 108 lacks them). A pill in a 12px lane, 6px wide and 8px under the pointer; the colours
+   are --rp-muted of each theme at low alpha. Chromium does not animate these, in any mode. */
+html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"] { --rp-scroll: rgba(75,91,110,.34); --rp-scrollHover: rgba(75,91,110,.56); --rp-scrollActive: rgba(75,91,110,.72); }
+html[data-theme="sky"][data-mode="dark"] { --rp-scroll: rgba(154,163,175,.38); --rp-scrollHover: rgba(154,163,175,.6); --rp-scrollActive: rgba(154,163,175,.78); }
+html[data-theme="midnight"][data-mode="dark"] { --rp-scroll: rgba(147,163,189,.38); --rp-scrollHover: rgba(147,163,189,.6); --rp-scrollActive: rgba(147,163,189,.78); }
+html[data-theme="violet"][data-mode="light"] { --rp-scroll: rgba(78,74,104,.34); --rp-scrollHover: rgba(78,74,104,.56); --rp-scrollActive: rgba(78,74,104,.72); }
+html[data-theme="violet"][data-mode="dark"] { --rp-scroll: rgba(167,161,200,.38); --rp-scrollHover: rgba(167,161,200,.6); --rp-scrollActive: rgba(167,161,200,.78); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background-color: var(--rp-scroll); background-clip: padding-box; border: 3px solid transparent; border-radius: 6px; min-height: 40px; min-width: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--rp-scrollHover); border-width: 2px; }
+::-webkit-scrollbar-thumb:active { background-color: var(--rp-scrollActive); border-width: 2px; }
+/* rounded boxes: keep the lane clear of the corners */
+.dialog::-webkit-scrollbar-track { margin-block: 18px; }
+.menu::-webkit-scrollbar-track, .set-body::-webkit-scrollbar-track { margin-block: 8px; }

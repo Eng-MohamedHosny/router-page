@@ -1,5 +1,6 @@
 /**
- * Zoom on the app's own screens, the floating preview of a torn-out tab, and "Add router" on scan results,
+ * Zoom on the app's own screens, the floating preview of a torn-out tab, "Add router" on scan results and
+ * the themed scrollbars,
  * in the real app on whichever channel is selected. Mock routers on loopback only; the drag is real pointer
  * input in the chrome view and the cursor main sees is the test's (the real mouse is never touched).
  */
@@ -292,5 +293,46 @@ test('scan results: only unsaved devices get "Add router", which opens the dialo
   await expect(ui.page.getByRole('button', { name: 'Add router 127.0.0.2' })).toHaveCount(0);
   await expect(ui.page.locator('.found-list .found-row').nth(1).locator('.nm')).toHaveText(label);
   expect(await ui.page.evaluate(() => window.rp.routers.list().then((l) => l.map((r) => r.ip)))).toEqual(['127.0.0.1', '127.0.0.2']);
+  expect(ui.problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- scrollbars
+
+test('scrollbars: a 12px themed lane on the app screens and on router pages, frames included, touching nothing else', async () => {
+  for (const t of (await ui.tabs()).slice(1)) await ui.chrome.evaluate((id) => window.rp.tabs.close(id), t.id);
+  await ui.chrome.evaluate(() => window.rp.nav.showPage('settings', 'current', 'appearance'));
+  await ui.page.locator('.set-body .hero-grid').first().waitFor();
+  expect(await ui.page.evaluate(() => { const e = document.querySelector<HTMLElement>('.set-body')!; return e.offsetWidth - e.clientWidth; })).toBe(12);
+
+  await ui.chrome.evaluate((u) => window.rp.nav.open(u), `http://127.0.0.1:${saved.httpPort}/plain.html`);
+  await until(ui.activeTab, (t: any) => t.view === 'router' && t.progress === null);
+  const styles = await ui.router<number>('document.querySelectorAll("style, link").length');
+  await ui.router(`(() => {
+    const tall = '<div style="height:3000px">x</div>';
+    document.body.insertAdjacentHTML('beforeend', '<div id="box" style="overflow:auto;height:60px;width:200px">' + tall + '</div>' + tall);
+    const frame = document.createElement('iframe');
+    frame.id = 'framed';
+    frame.style.cssText = 'width:300px;height:120px';
+    // a frame like a router's own: a same-origin document
+    frame.src = 'target.html';
+    document.body.prepend(frame);
+    return new Promise((done) => frame.addEventListener('load', () => { frame.contentDocument.body.insertAdjacentHTML('beforeend', tall); done(1); }, { once: true }));
+  })()`);
+  const lanes = () =>
+    ui.router<{ page: number; box: number; frame: number }>(`(() => {
+      const box = document.getElementById('box');
+      const frame = document.getElementById('framed');
+      const doc = frame.contentDocument.documentElement;
+      return { page: innerWidth - document.documentElement.clientWidth, box: box.offsetWidth - box.clientWidth, frame: frame.contentWindow.innerWidth - doc.clientWidth };
+    })()`);
+  await until(lanes, (l) => l.page === 12 && l.box === 12 && l.frame === 12);
+  // no element was added for it, the shims are still there, and the page still has no bridge
+  expect(await ui.router('[document.querySelectorAll("style, link").length, document.documentElement.getAttribute("data-rp-shim"), typeof window.rp]')).toEqual([styles, '1', 'undefined']);
+  // a new document gets it again
+  await ui.chrome.evaluate(() => window.rp.nav.reload());
+  await until(
+    () => ui.router<number>(`(document.body.insertAdjacentHTML('beforeend', '<div style="height:3000px"></div>'), innerWidth - document.documentElement.clientWidth)`).catch(() => 0),
+    (lane) => lane === 12,
+  );
   expect(ui.problems).toEqual([]);
 });

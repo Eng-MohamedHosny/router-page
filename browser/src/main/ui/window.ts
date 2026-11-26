@@ -43,6 +43,7 @@ import { chromeHeight, overlayBounds, viewBounds, type Rect, type Size } from '.
 import { watchSideButtons, type SideButton, type SideButtonSource } from './mouse-nav';
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
+import { styleRouterScrollbars } from './scrollbars';
 import { backgroundFor } from './theme';
 import type { Services } from './services';
 
@@ -984,6 +985,7 @@ export class AppWindow {
     });
     wc.on('dom-ready', () => this.applyZoom(wc));
     this.zoomOnWheel(wc, () => tab.owner);
+    styleRouterScrollbars(wc, this.s.log);
     wc.on('did-navigate-in-page', (_e: Event, url: string, isMainFrame: boolean) => {
       if (isMainFrame) navigated(url);
     });

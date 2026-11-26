@@ -130,12 +130,20 @@ export function mountHero(el: HTMLElement, id: string, dark: boolean): ArtHandle
   let disposed = false;
   const show3D = (api: Hero3DApi) => {
     if (disposed) return;
-    current?.dispose();
     const canvas = document.createElement('canvas');
     canvas.className = 'rs-canvas';
     canvas.setAttribute('aria-hidden', 'true');
     el.appendChild(canvas);
-    const v = api.mount(canvas, { model: item.model, theme: dark ? 'dark' : 'light', view: item.opts });
+    let v: ReturnType<Hero3DApi['mount']>;
+    try {
+      v = api.mount(canvas, { model: item.model, theme: dark ? 'dark' : 'light', view: item.opts });
+    } catch {
+      // no WebGL on this PC (blocklisted GPU, driver): the 2D render stays
+      canvas.remove();
+      current ??= mountRouterArt(el, id, dark);
+      return;
+    }
+    current?.dispose();
     current = { item, setLit() { /* 3D hero has no step lights */ }, dispose() { v.dispose(); canvas.remove(); } };
   };
   if (window.RPHero3D) show3D(window.RPHero3D);

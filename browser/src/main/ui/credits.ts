@@ -4,16 +4,17 @@
  */
 import type { AppInfo, ChannelId } from '../../shared/contract';
 
+const CC_BY = { license: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
+
 export function credits(channel: ChannelId): AppInfo['credits'] {
+  // both channels ship the three models: Modern as 3D, and both as their 2D renders (assets/hero/*.webp)
   const list: AppInfo['credits'] = [
+    { title: 'ROUTER (3D model)', author: 'ReZuSZverus', ...CC_BY },
+    { title: 'Router We (3D model)', author: 'AmrTi70', ...CC_BY },
+    { title: 'Router with antennas (3D model)', author: 'assetfactory', license: 'Sketchfab Standard' },
     { title: 'Plus Jakarta Sans', author: 'Tokotype', license: 'SIL OFL 1.1', url: 'https://github.com/tokotype/PlusJakartaSans' },
   ];
-  // the 3D hero ships on Modern only
-  if (channel === 'modern') {
-    list.push(
-      { title: 'ROUTER (3D model)', author: 'ReZuSZverus', license: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
-      { title: 'three.js', author: 'three.js authors', license: 'MIT', url: 'https://threejs.org/' },
-    );
-  }
+  // the 3D viewer ships on Modern only
+  if (channel === 'modern') list.push({ title: 'three.js', author: 'three.js authors', license: 'MIT', url: 'https://threejs.org/' });
   return list;
 }

@@ -18,6 +18,8 @@ export async function startOverlay(): Promise<void> {
   let routers: SavedRouter[] = [];
   let diag: DiagnosticsInfo | null = null;
   let find: FindResult = { query: '', activeMatch: 0, matches: 0 };
+  // what the user typed in the find bar: results arrive later and must not rewrite the input
+  let findTyped = '';
   let form: Form | null = null;
   let reqKey = '';
 
@@ -33,6 +35,7 @@ export async function startOverlay(): Promise<void> {
     reqKey = key;
     if (fresh) {
       form = null;
+      if (r?.kind === 'find') findTyped = '';
       if (r?.kind === 'routerDialog') {
         const ex = r.routerId ? routers.find((x) => x.id === r.routerId) : undefined;
         const p = r.prefill ?? {};
@@ -51,6 +54,9 @@ export async function startOverlay(): Promise<void> {
   const toast = (text: string, tone: 'ok' | 'bad' = 'ok') => bridge.overlay.toast({ tone, text });
 
   function focusFirst(): void {
+    // this runs a frame late (later still on a slow PC): never take the focus from a field the user is
+    // already in, or what they type lands in the first one
+    if (root.contains(document.activeElement)) return;
     // menus take focus on the panel (arrow keys then move into the items), so nothing looks pre-selected
     const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('.menu, .dialog input, .dialog button, .diag, .findbar input');
     el?.focus();
@@ -61,6 +67,15 @@ export async function startOverlay(): Promise<void> {
     if (!req) return;
     if (e.key === 'Escape') { e.preventDefault(); if (req.kind === 'find') bridge.find.close(); else if (req.kind === 'confirmSignIn') bridge.overlay.respondSignIn(req.requestId, 'deny'); else close(); return; }
     const menu = root.querySelector<HTMLElement>('.menu');
+    // the router menu's own shortcuts (HANDOFF section 5): Enter = Open (on a focused item Enter presses that
+    // item), F2 = Edit, Del = Remove
+    if (menu && req.kind === 'routerMenu' && !e.ctrlKey && !e.altKey) {
+      const R = routers.find((x) => x.id === (req as Extract<OverlayRequest, { kind: 'routerMenu' }>).routerId);
+      const onItem = document.activeElement instanceof HTMLButtonElement;
+      if (R && e.key === 'Enter' && !onItem) { e.preventDefault(); openSaved(R); return; }
+      if (R && e.key === 'F2') { e.preventDefault(); editSaved(R); return; }
+      if (R && e.key === 'Delete') { e.preventDefault(); removeSaved(R); return; }
+    }
     if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
       e.preventDefault();
       const items = [...menu.querySelectorAll<HTMLElement>('button:not([disabled])')];
@@ -120,6 +135,11 @@ export async function startOverlay(): Promise<void> {
   }
 
   // ------------------------------------------------------------------ router menu
+  // The menu closes first: the app shows a toast only once the overlay is free.
+  const openSaved = (R: SavedRouter, target: 'current' | 'newTab' | 'newWindow' = 'current') => { bridge.nav.openRouter(R.id, target); close(); };
+  const editSaved = (R: SavedRouter) => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id });
+  const removeSaved = (R: SavedRouter) => { close(); void bridge.routers.remove(R.id).then(() => toast(S.tRemoved(R.name), 'bad')); };
+
   function routerMenu(r: Extract<OverlayRequest, { kind: 'routerMenu' }>): Node {
     const R = routers.find((x) => x.id === r.routerId);
     if (!R) { queueMicrotask(close); return h('div'); }
@@ -134,18 +154,18 @@ export async function startOverlay(): Promise<void> {
     y = Math.max(100, Math.min(y, H - 372));
     return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, style: { left: x + 'px', top: y + 'px' } },
       h('div', { class: 'menu-head' }, `${R.name} · ${R.ip}`),
-      it(S.rm.open, 'arrow', () => { bridge.nav.openRouter(R.id, 'current'); close(); }, 'Enter'),
-      it(S.rm.newTab, 'tab', () => { bridge.nav.openRouter(R.id, 'newTab'); close(); }, 'Ctrl+click'),
-      it(S.rm.newWindow, 'window', () => { bridge.nav.openRouter(R.id, 'newWindow'); close(); }, 'Shift+click'),
+      it(S.rm.open, 'arrow', () => openSaved(R), 'Enter'),
+      it(S.rm.newTab, 'tab', () => openSaved(R, 'newTab'), 'Ctrl+click'),
+      it(S.rm.newWindow, 'window', () => openSaved(R, 'newWindow'), 'Shift+click'),
       sep(),
-      it(S.rm.copy, 'copy', () => { void bridge.routers.copyIp(R.id).then(() => toast(S.tCopied(R.ip))); }),
-      it(S.rm.check, 'pulse', () => { void bridge.routers.check([R.id]).then(([s]) => s?.status === 'online' ? toast(S.tAnswered(R.name, s.ms ?? 3)) : toast(S.tNotAnswering(R.name), 'bad')); }),
+      it(S.rm.copy, 'copy', () => { close(); void bridge.routers.copyIp(R.id).then(() => toast(S.tCopied(R.ip))); }),
+      it(S.rm.check, 'pulse', () => { close(); void bridge.routers.check([R.id]).then(([s]) => s?.status === 'online' ? toast(S.tAnswered(R.name, s.ms ?? 3)) : toast(S.tNotAnswering(R.name), 'bad')); }),
       R.creds
-        ? it(S.rm.forgetSignIn, 'key', () => { void bridge.routers.forgetSignIn(R.id).then(() => toast(S.tForgot(R.name))); })
+        ? it(S.rm.forgetSignIn, 'key', () => { close(); void bridge.routers.forgetSignIn(R.id).then(() => toast(S.tForgot(R.name))); })
         : it(S.rm.saveSignIn, 'key', () => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id, prefill: { rememberSignIn: true } })),
-      it(S.rm.edit, 'edit', () => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id }), 'F2'),
+      it(S.rm.edit, 'edit', () => editSaved(R), 'F2'),
       sep(),
-      it(S.rm.remove, 'trash', () => { void bridge.routers.remove(R.id).then(() => toast(S.tRemoved(R.name), 'bad')); }, 'Del', true)));
+      it(S.rm.remove, 'trash', () => removeSaved(R), 'Del', true)));
   }
 
   // ------------------------------------------------------------------ add / edit dialog
@@ -211,7 +231,7 @@ export async function startOverlay(): Promise<void> {
       d ? h('div', { class: 'diag-sec' }, h('h4', null, S.diagNetwork),
         kv(S.diagWifi, d.network.wifiName ?? 'Ethernet'), kv(S.diagPc, d.network.pcIp), kv(S.diagGateway, d.network.gateway),
         kv(S.diagApp, S.diagAppLine(d.app.version, d.app.channel === 'modern' ? 'Modern' : 'Legacy', d.app.lowResource, d.app.hardwareAcceleration))) : null,
-      h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => toast(S.tReportCopied)); } }, icon('copy', 15, 2), S.copyReport))));
+      h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => { close(); toast(S.tReportCopied); }); } }, icon('copy', 15, 2), S.copyReport))));
   }
 
   // ------------------------------------------------------------------ confirm sign-in (not on the canvas; same style as the dialog)
@@ -233,10 +253,10 @@ export async function startOverlay(): Promise<void> {
   function findBar(): Node {
     return h('div', { class: 'findbar', role: 'search' },
       icon('search', 16, 2),
-      h('input', { type: 'text', 'aria-label': S.findPh, placeholder: S.findPh, value: find.query, 'data-k': 'find', 'data-autofocus': '',
-        onInput: (e: Event) => bridge.find.query((e.target as HTMLInputElement).value),
+      h('input', { type: 'text', 'aria-label': S.findPh, placeholder: S.findPh, value: findTyped, 'data-k': 'find', 'data-autofocus': '',
+        onInput: (e: Event) => { findTyped = (e.target as HTMLInputElement).value; bridge.find.query(findTyped); },
         onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { if (e.shiftKey) bridge.find.prev(); else bridge.find.next(); } } }),
-      h('span', { class: 'count', 'aria-live': 'polite' }, S.findCount(find.activeMatch, find.matches)),
+      h('span', { class: 'count', 'aria-live': 'polite', 'data-testid': 'find-count' }, S.findCount(find.activeMatch, find.matches)),
       h('button', { class: 'tb-btn', 'aria-label': S.findPrev, onClick: () => bridge.find.prev() }, icon('chevronUp', 16, 2)),
       h('button', { class: 'tb-btn', 'aria-label': S.findNext, onClick: () => bridge.find.next() }, icon('chevronDown', 16, 2)),
       h('button', { class: 'tb-btn', 'aria-label': S.findClose, onClick: () => bridge.find.close() }, icon('close', 14, 2.2)));

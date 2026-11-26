@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { RouterStore, type SecretBox } from '../../src/main/store/router-store.ts';
 import { SettingsStore } from '../../src/main/store/settings-store.ts';
-import { iconId, loadIconCatalog, routerDraft, routerIp, settingsPatch, overlayRequest, toast } from '../../src/main/validate.ts';
+import { HERO_IDS, iconId, loadIconCatalog, routerDraft, routerIp, settingsPatch, overlayRequest, toast } from '../../src/main/validate.ts';
+import { CATALOG, DEFAULT_HERO } from '../../src/renderer/ui/lib/catalog.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -194,6 +195,16 @@ describe('argument validation', () => {
     });
   });
 
+  it('settings.hero: only an id of the shipped art catalog (3D models and 2D routers)', () => {
+    expect([...HERO_IDS].sort()).toEqual(CATALOG.map((c) => c.id).sort());
+    for (const kind of ['glb', 'img', 'svg']) expect(CATALOG.some((c) => c.kind === kind), kind).toBe(true);
+    expect(HERO_IDS.has(DEFAULT_HERO)).toBe(true);
+    for (const id of ['glb:rezus', 'glb:we', 'glb:antennas', 'white2c', 'setA3']) expect(settingsPatch({ hero: id })).toEqual({ hero: id });
+    for (const bad of ['glb:wi-fi', 'nope', '../x', '', 7, null, { id: 'white2c' }, 'x'.repeat(5000)]) {
+      expect(settingsPatch({ hero: bad })).toEqual({});
+    }
+  });
+
   it('overlay requests: only renderer kinds, finite anchors, and a prefill can never carry a password', () => {
     const anchor = { x: 1, y: 2, width: 3, height: 4 };
     expect(overlayRequest({ kind: 'mainMenu', anchor })).toEqual({ kind: 'mainMenu', anchor });
@@ -224,7 +235,17 @@ describe('SettingsStore', () => {
       security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false, strictPublic: true },
       recentIps: [],
       onboardingDone: false,
+      hero: 'glb:rezus',
     });
+  });
+
+  it('hero is stored; an unknown id is ignored, in a patch and in the file', () => {
+    const store = new SettingsStore(file());
+    expect(store.apply({ hero: 'setA3' }).hero).toBe('setA3');
+    expect(store.apply({ hero: 'not-a-router' }).hero).toBe('setA3');
+    expect(new SettingsStore(file()).get().hero).toBe('setA3');
+    fs.writeFileSync(file(), JSON.stringify({ theme: 'violet', hero: '<img>' }));
+    expect(new SettingsStore(file()).get()).toMatchObject({ theme: 'violet', hero: 'glb:rezus' });
   });
 
   it('persists patches; recentIps are main-owned, newest first, three at most', () => {

@@ -3,9 +3,7 @@
  * routers, reachability polling, the network scan, and routing the router session's events (401,
  * responses, blocked navigations) to the window that owns the view.
  */
-import { app, clipboard, ipcMain, nativeTheme, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import fs from 'node:fs';
-import path from 'node:path';
+import { app, clipboard, ipcMain, nativeTheme, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import type { FoundRouter, InternalPage, RouterStatus, SettingsSection, UiRole } from '../../shared/contract';
 import { allMethods, INVOKE, isEvent } from '../../preload/api';
 import { isMethodAllowed } from '../ipc-guard';
@@ -17,26 +15,13 @@ import { scanCandidates, scanNetwork } from '../net/scan';
 import type { AuthChallenge } from '../signin/session';
 import * as v from '../validate';
 import { AppWindow, type OpenRequest, type WindowHost } from './window';
+import { replay } from './replay';
 import type { Services } from './services';
 
 const POLL_MS = 10_000;
 const CHECK_TIMEOUT_MS = 2500;
 const MAX_WINDOWS = 8;
 
-const HELP_TEXT = `Router Page
-===========
-
-Router Page opens the admin page of your router, including old ones that current browsers refuse
-(TLS 1.0 / 1.1, expired and self-signed certificates). The relaxed security applies only to
-addresses on your local network.
-
-- Type your router's IP address (for example 192.168.1.1) and press Enter, or pick a saved router.
-- My routers keeps names, icons and an optional saved sign-in (encrypted by Windows).
-- Shortcuts: Ctrl+T new tab, Ctrl+W close tab, Ctrl+Shift+O My routers, Ctrl+D add a router,
-  Ctrl+F find, Ctrl+P print, Ctrl+Shift+Del clear browsing data, F5 reload, F11 full screen.
-- Problems: open the diagnostics button in the toolbar, choose "Copy report" and send it with
-  your description. The report contains no passwords or cookies.
-`;
 
 type Handler = (w: AppWindow, args: unknown[]) => unknown;
 
@@ -218,15 +203,6 @@ export class WindowManager implements WindowHost {
     await this.s.routerSession.clearAuthCache();
   }
 
-  help(): void {
-    const file = path.join(this.s.userDataDir, 'help.txt');
-    try {
-      fs.writeFileSync(file, HELP_TEXT.replace(/\n/g, '\r\n'));
-      if (!this.s.testMode) void shell.openPath(file);
-    } catch (e) {
-      this.s.log(`help: ${(e as Error).message}`);
-    }
-  }
 
   exit(): void {
     app.quit();
@@ -338,7 +314,7 @@ export class WindowManager implements WindowHost {
       'browser.fullscreen': (w) => w.fullscreen(),
       'browser.print': (w) => w.print(),
       'browser.clearBrowsingData': (w) => w.clearBrowsingData(),
-      'browser.help': () => this.help(),
+      'browser.help': (w) => w.help(),
       'browser.exit': () => this.exit(),
       'window.minimize': (w) => w.window.minimize(),
       'window.toggleMaximize': (w) => (w.window.isMaximized() ? w.window.unmaximize() : w.window.maximize()),
@@ -386,13 +362,15 @@ export class WindowManager implements WindowHost {
       if (typeof name !== 'string' || !isEvent(name)) return;
       const ok = this.authorize(event, name, []);
       if (!ok) return;
-      const send = (value: unknown) => {
-        if (!event.sender.isDestroyed()) event.sender.send(`rp:event:${name}`, value);
+      const state = {
+        ...ok.w.replayState(),
+        settings: () => this.s.settings.get(),
+        routers: () => this.s.routers.list(),
+        statuses: () => this.statusList(),
       };
-      if (name === 'settings.onChange') send(this.s.settings.get());
-      else if (name === 'routers.onChange') send(this.s.routers.list());
-      else if (name === 'routers.onStatus') send(this.statusList());
-      else ok.w.replay(name, event.sender);
+      replay(name, state, (value) => {
+        if (!event.sender.isDestroyed()) event.sender.send(`rp:event:${name}`, value);
+      });
     });
 
     ipcMain.on('rp:sandbox-report', (event, r: unknown) => {

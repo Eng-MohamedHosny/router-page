@@ -1,7 +1,7 @@
 // The page view: renders the internal screen for the active tab (start, routers, settings, onboarding,
 // loading, error) from screen.onRoute / getCurrent and the pushes. Switching screens resets per-screen state.
-import type { RouterStatus } from '../../../shared/contract';
-import { boot, heroId, onHeroChange, resolvedMode, rp } from '../lib/app';
+import type { RouterStatus, Settings } from '../../../shared/contract';
+import { boot, resolvedMode, rp } from '../lib/app';
 import { morph } from '../lib/dom';
 import { type Ctx, makeArtCache, type PageState } from './ctx';
 import { routersScreen, startScreen } from './screens-main';
@@ -17,7 +17,9 @@ export async function startPage(): Promise<void> {
   const arts = makeArtCache(dark);
   const used = new Set<string>();
 
-  const { info, settings } = await boot((s) => { st.settings = s; render(); });
+  // the replayed settings can arrive before the state below exists (the app answers asynchronously)
+  let latest: Settings | undefined;
+  const { info, settings } = await boot((s) => { latest = s; if (st) { st.settings = s; render(); } });
   if (info.webgl3d) {
     // Modern only: the 3D hero bundle. Legacy never loads it (and dist/legacy has no hero3d.js).
     const s = document.createElement('script');
@@ -26,7 +28,7 @@ export async function startPage(): Promise<void> {
   }
   const [cur, routers] = await Promise.all([bridge.screen.getCurrent(), bridge.routers.list()]);
   st = {
-    info, settings, routers, status: new Map(), progress: cur.progress, error: cur.error, hero: heroId(), ui: {}, scan: null,
+    info, settings: latest ?? settings, routers, status: new Map(), progress: cur.progress, error: cur.error, ui: {}, scan: null,
     route: cur.error ? { page: 'error' } : cur.progress ? { page: 'loading' } : { page: settings.onboardingDone ? 'start' : 'onboarding' },
   };
 
@@ -47,9 +49,18 @@ export async function startPage(): Promise<void> {
   bridge.screen.onProgress((p) => { st.progress = p; if (st.route.page === 'loading') render(); });
   bridge.screen.onError((e) => { st.error = e; if (st.route.page === 'error') render(); });
   bridge.routers.onChange((l) => { st.routers = l; render(); });
-  bridge.routers.onStatus((list: RouterStatus[]) => { list.forEach((s) => st.status.set(s.id, s)); render(); });
-  onHeroChange((id) => { st.hero = id; render(); });
-  void bridge.routers.check().then((list) => { list.forEach((s) => st.status.set(s.id, s)); render(); });
+  // the app re-checks every few seconds: re-render only when a dot actually changes, so a poll never
+  // restarts animations or interrupts the user
+  const applyStatus = (list: RouterStatus[]) => {
+    let changed = false;
+    for (const s of list) {
+      if (st.status.get(s.id)?.status !== s.status) changed = true;
+      st.status.set(s.id, s);
+    }
+    if (changed) render();
+  };
+  bridge.routers.onStatus(applyStatus);
+  void bridge.routers.check().then(applyStatus);
 
   // router-menu highlight: the overlay covers the window while a menu is open, so the first pointer
   // activity back in this view means it has closed

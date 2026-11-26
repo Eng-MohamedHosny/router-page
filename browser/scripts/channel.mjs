@@ -8,6 +8,7 @@
 //   smoke     CA + TLS ladder + proxy under this channel's Electron runtime (ELECTRON_RUN_AS_NODE)
 //   gate      sandbox gate: a sandboxed window must start and its renderer must not crash
 //   e2e       Playwright _electron against the mock router
+//   shots     screenshots of the real app into docs/ui-build/screens/app
 //   hg531     opt-in real-device smoke test (read-only)
 //   test      typecheck + unit + smoke + gate + e2e
 //   dist      build + gate + electron-builder (zip + 7z) + size report
@@ -137,6 +138,11 @@ switch (command) {
     ensureElectron();
     build(true);
     must(playwright(extra), 'e2e');
+    break;
+  case 'shots':
+    ensureElectron();
+    build(true);
+    must(playwright(['--config', 'playwright.shots.config.ts', ...extra]), 'screenshots');
     break;
   case 'hg531':
     ensureElectron();

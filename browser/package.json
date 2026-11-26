@@ -19,6 +19,8 @@
     "e2e:modern": "node scripts/channel.mjs e2e modern",
     "gate:modern": "node scripts/channel.mjs gate modern",
     "hg531:modern": "node scripts/channel.mjs hg531 modern",
+    "shots:modern": "node scripts/channel.mjs shots modern",
+    "shots:legacy": "node scripts/channel.mjs shots legacy",
     "unit:modern": "node scripts/channel.mjs unit modern",
     "install:legacy": "node scripts/channel.mjs install legacy",
     "build:legacy": "node scripts/channel.mjs build legacy",

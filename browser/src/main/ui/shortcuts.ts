@@ -20,6 +20,7 @@ export type Shortcut =
   | 'previousTab'
   | 'showRouters'
   | 'addRouter'
+  | 'focusAddress'
   | 'find'
   | 'print'
   | 'clearData'
@@ -67,6 +68,8 @@ export function matchShortcut(input: KeyInput): Shortcut | null {
       return 'closeTab';
     case 'KeyD':
       return 'addRouter';
+    case 'KeyL':
+      return 'focusAddress';
     case 'KeyF':
       return 'find';
     case 'KeyP':

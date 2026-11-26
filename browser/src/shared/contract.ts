@@ -1,8 +1,14 @@
 /**
- * UI <-> main-process contract (v2, frozen after debate round 6). THE single source of truth shared by:
+ * UI <-> main-process contract (v2.1; v2 was frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
+ *
+ * v2.1 (integration):
+ *   - the page role may call routers.save (onboarding saves inside the page view)
+ *   - Settings.hero: the start-page router, part of the appearance scope
+ *   - every on*() subscription replays the current value (see SUBSCRIPTIONS)
+ *   - TabInfo.section; overlay.onOpenChange for the chrome; browser.help() opens the onboarding
  *
  * Rules baked in:
  *   - Renderers never see a password after it is saved (write-only). The main process stores it with
@@ -15,6 +21,15 @@
  *   - ROLES: each UI view gets only the subset of RpBridge listed in ROLE_API for its role. Main enforces it
  *     (ipc-guard), and the mock enforces it too, so a screen calling a method outside its role fails in the
  *     preview already.
+ *   - SUBSCRIPTIONS: every on*() IMMEDIATELY replays the current value to the new subscriber (asynchronously,
+ *     right after subscribing), then follows the changes. A view that mounts late never misses the state.
+ *       settings.onChange, routers.onChange, routers.onStatus, tabs.onChange, window.onMaximized,
+ *       find.onResult, diagnostics.onChange        always have a current value
+ *       screen.onBanner, overlay.onRequest, overlay.onOpenChange     the current value may be null
+ *       screen.onRoute, screen.onProgress, screen.onError            have a value only while the active tab
+ *       shows an internal screen / the loading screen / the error screen; otherwise nothing is replayed
+ *     The replay is delivered on the same channel as the pushes, so a view that subscribes twice to one event
+ *     sees the first callback run again with the same value: callbacks must be idempotent.
  */
 
 // ------------------------------------------------------------------ app & settings
@@ -55,10 +70,16 @@ export interface Settings {
   /** last opened IPs, newest first, max 3 (the start page shows the first 2) */
   readonly recentIps: string[];
   onboardingDone: boolean;
+  /**
+   * The start-page / onboarding router: an id of the art catalog the UI ships (3D ids such as 'glb:rezus', the
+   * default, or a 2D id). Main validates it against that catalog. Legacy and low-resource mode show a 3D id as
+   * its 2D render.
+   */
+  hero: string;
 }
 
 /** Fields the UI may change. `strictPublic`, `systemDark` and `recentIps` are main-owned. */
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'zoomPercent' | 'onboardingDone'>> & {
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'zoomPercent' | 'onboardingDone' | 'hero'>> & {
   security?: Partial<Omit<SecuritySettings, 'strictPublic'>>;
 };
 
@@ -136,6 +157,8 @@ export interface TabInfo {
   view: 'internal' | 'loading' | 'router' | 'error';
   /** set when view === 'internal' */
   page?: InternalPage;
+  /** set when page === 'settings': the section on screen (the address shows routerpage://settings/<section>) */
+  section?: SettingsSection;
   /** address pill text: '' on internal pages (placeholder shows), else the router URL */
   address: string;
   /** address pill badge: LOCAL on internal pages, TLS version on router pages (e.g. "TLS 1.0") */
@@ -315,6 +338,8 @@ export interface RpBridge {
     open(req: OverlayRequest): void;
     /** overlay view: the request it must render (null = hide) */
     onRequest(cb: (req: OverlayRequest | null) => void): Unsubscribe;
+    /** chrome view: what the overlay shows (null = nothing), so ⋮ and diagnostics show their active state */
+    onOpenChange(cb: (open: { kind: OverlayRequest['kind'] } | null) => void): Unsubscribe;
     close(): void;
     /** shows a toast (main opens the overlay in toast bounds for 2.6 s) */
     toast(t: Toast): void;
@@ -341,6 +366,7 @@ export interface RpBridge {
     fullscreen(): void;
     print(): void;
     clearBrowsingData(): void;
+    /** opens the onboarding (the welcome tour) in the current tab, like nav.showPage('onboarding') */
     help(): void;
     exit(): void;
   };
@@ -366,13 +392,13 @@ export const ROLE_API: Record<UiRole, readonly string[]> = {
     'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.onChange',
     'nav.open', 'nav.back', 'nav.forward', 'nav.reload', 'nav.home', 'nav.showPage',
     'screen.getCurrent', 'screen.onBanner',
-    'overlay.open:mainMenu', 'overlay.open:diagnostics',
+    'overlay.open:mainMenu', 'overlay.open:diagnostics', 'overlay.onOpenChange',
     'routers.list', 'routers.onChange', 'routers.onStatus',
     'window.minimize', 'window.toggleMaximize', 'window.close', 'window.onMaximized',
   ],
   page: [
     'app.info', 'settings.get', 'settings.set', 'settings.onChange',
-    'routers.list', 'routers.onChange', 'routers.onStatus', 'routers.check', 'routers.copyIp', 'routers.forgetSignIn',
+    'routers.list', 'routers.onChange', 'routers.onStatus', 'routers.save', 'routers.check', 'routers.copyIp', 'routers.forgetSignIn',
     'network.info', 'network.scan',
     'nav.open', 'nav.openRouter', 'nav.showPage', 'nav.useFoundIp', 'nav.reload',
     'tabs.onChange',
@@ -391,7 +417,7 @@ export const ROLE_API: Record<UiRole, readonly string[]> = {
     'find.open',
   ],
 };
-// 'settings.set:appearance' = only theme / mode / zoomPercent; security switches only from the page role
+// 'settings.set:appearance' = only theme / mode / zoomPercent / hero; security switches only from the page role
 // (the Settings screen). 'overlay.open:<kind>' = only that overlay kind.
 
 declare global {

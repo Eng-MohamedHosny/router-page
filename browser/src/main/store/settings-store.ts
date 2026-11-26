@@ -3,6 +3,7 @@
  * by the main process: they are never taken from a patch.
  */
 import type { ColorMode, SecuritySettings, Settings, SettingsPatch, ThemeId } from '../../shared/contract';
+import { DEFAULT_HERO } from '../../renderer/ui/lib/catalog';
 import { clampZoom, settingsPatch } from '../validate';
 import { JsonFile } from './json-file';
 
@@ -16,6 +17,7 @@ interface Document {
   security: Omit<SecuritySettings, 'strictPublic'>;
   recentIps: string[];
   onboardingDone: boolean;
+  hero: string;
 }
 
 export function defaultDocument(): Document {
@@ -28,6 +30,7 @@ export function defaultDocument(): Document {
     security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false },
     recentIps: [],
     onboardingDone: false,
+    hero: DEFAULT_HERO,
   };
 }
 
@@ -71,6 +74,7 @@ export class SettingsStore {
       security: { ...d.security, strictPublic: true },
       recentIps: [...d.recentIps],
       onboardingDone: d.onboardingDone,
+      hero: d.hero,
     };
   }
 

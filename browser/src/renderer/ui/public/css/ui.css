@@ -146,11 +146,14 @@ input:focus-visible { outline: none; }
 .search:focus-within { border-color: var(--rp-accent); }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--rp-fg); font: 500 14px 'Plus Jakarta Sans', sans-serif; }
 .add-btn { height: 42px; padding: 0 18px; font-size: 14.5px; }
-.grid { margin-top: 24px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; overflow-y: auto; padding-bottom: 60px; align-content: start; }
+/* rows keep their natural height and the grid scrolls: tiles clip their overflow, so auto rows would be squashed
+   to fit as soon as there are more than two */
+.grid { margin-top: 24px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 16px; overflow-y: auto; padding-bottom: 60px; align-content: start; }
 .tile { position: relative; border-radius: 22px; box-shadow: 0 20px 44px var(--rp-cardShadow); overflow: hidden; transition: transform .2s ease; }
 .tile:hover { transform: translateY(-4px); }
 .tile.menu-open { border-color: var(--rp-accent); }
-.tile-open { width: 100%; border: 0; background: transparent; color: var(--rp-fg); padding: 14px 16px; text-align: start; display: flex; flex-direction: column; }
+/* align-items is spelled out: Chromium 108 (Legacy) gives a <button> flex-start by default */
+.tile-open { width: 100%; border: 0; background: transparent; color: var(--rp-fg); padding: 14px 16px; text-align: start; display: flex; flex-direction: column; align-items: stretch; }
 .tile-status { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--rp-ok); }
 .tile-status.off { color: var(--rp-off); }
 .tile-status.checking { color: var(--rp-muted); }

@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import {
   ROLE_API,
   type DiagnosticsInfo,
+  type FindResult,
   type InternalPage,
   type OpenError,
   type OpenErrorCode,
@@ -37,6 +38,7 @@ import { FAILED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, ty
 import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
 import { OverlayController, type OverlayHost } from './overlay';
+import { openState, type ReplayState, type Route } from './replay';
 import { chromeHeight, overlayBounds, viewBounds, type Size } from './layout';
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
@@ -55,7 +57,6 @@ export interface WindowHost {
   visibilityChanged(): void;
   closed(win: AppWindow): void;
   clearBrowsingData(): Promise<void>;
-  help(): void;
   exit(): void;
 }
 
@@ -87,12 +88,17 @@ interface Tab {
   progress: OpenProgress | null;
   error: OpenError | null;
   banner: PageBanner | null;
+  /** the TLS version this open actually negotiated: the badge while loading / on the error screen */
+  tls: string | null;
   pending?: PendingLoad;
   activated?: () => void;
 }
 
 export type ViewKind = TabInfo['view'];
 
+const NO_FIND: FindResult = { query: '', activeMatch: 0, matches: 0 };
+/** the canvas scrim's blur (ui.css .scrim) */
+const SCRIM_BLUR_CSS = '#root, .bgfx { filter: blur(6px) }';
 const MAX_TABS = 30;
 const MAX_ENTRIES = 20;
 const LOAD_TIMEOUT_MS = 30_000;
@@ -119,8 +125,10 @@ export class AppWindow {
   private attached: CompatView[] = [];
   private overlayShown: OverlayRequest['kind'] | null = null;
   private overlayRequest: OverlayRequest | null = null;
+  private blurred: { wc: WebContents; key: Promise<string> }[] = [];
   private focusBefore: WebContents | null = null;
   private findText = '';
+  private findResult: FindResult = NO_FIND;
   private diagnosticsTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   readonly overlay: OverlayController;
@@ -163,14 +171,17 @@ export class AppWindow {
       send: (request) => {
         this.overlayRequest = request;
         this.emit('overlay.onRequest', request);
+        this.emit('overlay.onOpenChange', openState(request));
       },
       show: (kind, focus) => {
         this.overlayShown = kind;
         this.layout();
+        this.blurBehind(kind === 'routerDialog' || kind === 'confirmSignIn');
         if (focus && !this.overlayView.webContents.isDestroyed()) this.overlayView.webContents.focus();
       },
       hide: () => {
         this.overlayShown = null;
+        this.blurBehind(false);
         this.layout();
       },
       rememberFocus: () => {
@@ -185,6 +196,7 @@ export class AppWindow {
         this.findText = '';
         const wc = this.routerContents(this.active());
         wc?.stopFindInPage('clearSelection');
+        this.setFindResult(NO_FIND); // the next find bar starts empty
       }
     });
 
@@ -248,6 +260,28 @@ export class AppWindow {
       /* did-fail-load rejects `ready` */
     });
     return { role, view, loaded };
+  }
+
+  /**
+   * The dialog scrim blurs what is behind it. The overlay is a separate view, so its backdrop-filter cannot
+   * reach the others: the app's own views blur themselves. Never a router page (nothing is injected into it:
+   * over one, the dialog only dims), and not in low-resource mode, like the rest of the UI.
+   */
+  private blurBehind(wanted: boolean): void {
+    const tab = this.active();
+    const on = wanted && !this.s.tuning.lowResource && !(tab && this.kindOf(tab) === 'router');
+    if (on === this.blurred.length > 0) return;
+    if (on) {
+      for (const view of [this.chrome, this.pageView]) {
+        const wc = view.webContents;
+        if (!wc.isDestroyed()) this.blurred.push({ wc, key: wc.insertCSS(SCRIM_BLUR_CSS) });
+      }
+      return;
+    }
+    for (const { wc, key } of this.blurred) {
+      void key.then((k) => (wc.isDestroyed() ? undefined : wc.removeInsertedCSS(k))).catch(() => {});
+    }
+    this.blurred = [];
   }
 
   private applyBackground(): void {
@@ -347,39 +381,20 @@ export class AppWindow {
     }
   }
 
-  /** A view subscribed: send it the current value (the preload's on* calls rp:subscribe). */
-  replay(event: string, to: WebContents): void {
-    const send = (value: unknown) => {
-      if (!to.isDestroyed()) to.send(`rp:event:${event}`, value);
+  /** This window's half of what a new subscriber is sent (replay.ts). */
+  replayState(): Omit<ReplayState, 'settings' | 'routers' | 'statuses'> {
+    return {
+      tabs: () => this.tabInfos(),
+      maximized: () => this.window.isMaximized(),
+      route: () => this.route(),
+      screen: () => this.screenState(),
+      overlay: () => this.overlayRequest,
+      find: () => this.findResult,
+      diagnostics: () => this.diagnosticsInfo(),
     };
-    const tab = this.active();
-    switch (event) {
-      case 'tabs.onChange':
-        return send(this.tabInfos());
-      case 'window.onMaximized':
-        return send(this.window.isMaximized());
-      case 'screen.onRoute': {
-        const route = this.route();
-        if (route) send(route);
-        return;
-      }
-      case 'screen.onProgress':
-        if (tab?.progress && this.kindOf(tab) === 'loading') send(tab.progress);
-        return;
-      case 'screen.onError':
-        if (tab?.error && this.kindOf(tab) === 'error') send(tab.error);
-        return;
-      case 'screen.onBanner':
-        return send(this.screenState().banner);
-      case 'overlay.onRequest':
-        return send(this.overlayRequest);
-      case 'diagnostics.onChange':
-        void this.diagnosticsInfo().then(send);
-        return;
-    }
   }
 
-  private route(): { page: InternalPage | 'loading' | 'error'; section?: SettingsSection } | null {
+  private route(): Route | null {
     const tab = this.active();
     if (!tab) return null;
     const entry = tab.entries[tab.index]!;
@@ -439,15 +454,21 @@ export class AppWindow {
       progress = STAGE_PROGRESS[(running ?? done)?.id ?? 'find'];
     } else if (view === 'error') progress = 1;
     else if (view === 'router' && wc?.isLoading()) progress = 0.6;
-    // a typed address defaults to http://: no "HTTP" badge before anything was actually opened
+    // a typed address defaults to http://: no "HTTP" badge before anything was actually opened, but once the
+    // loading stages negotiated TLS with the router, say so
     const label =
-      view === 'internal' || (view !== 'router' && /^http:/i.test(address)) ? null : this.securityLabel(address);
+      view === 'internal'
+        ? null
+        : view === 'router'
+          ? this.securityLabel(address)
+          : (t.tls ?? (/^http:/i.test(address) ? null : this.securityLabel(address)));
     return {
       id: t.id,
       title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : t.name,
       active: t.id === this.activeId,
       view,
       ...(entry.kind === 'internal' ? { page: entry.page } : {}),
+      ...(entry.kind === 'internal' && entry.page === 'settings' ? { section: entry.section ?? 'general' } : {}),
       address,
       badge: view === 'internal' ? { kind: 'local' } : label ? { kind: 'tls', label } : null,
       progress,
@@ -511,6 +532,7 @@ export class AppWindow {
       progress: null,
       error: null,
       banner: null,
+      tls: null,
     };
     this.tabs.push(tab);
     this.activate(tab.id);
@@ -684,6 +706,7 @@ export class AppWindow {
     tab.progress = null;
     tab.error = null;
     tab.banner = null;
+    tab.tls = null;
     tab.session = undefined;
 
     this.routerContents(tab)?.stop(); // whatever the view was still loading is not part of this open
@@ -739,7 +762,11 @@ export class AppWindow {
         {
           scope: (host) => resolveScope(host, { testMode: s.testMode, resolver: s.resolver }),
           portsFor: s.portsFor,
-          probeTls: (ip, port, hostname) => this.probeTls(ip, port, hostname),
+          probeTls: async (ip, port, hostname) => {
+            const info = await this.probeTls(ip, port, hostname);
+            if (!stale()) tab.tls = tlsLabel(info.protocol);
+            return info;
+          },
           security: () => s.settings.get().security,
           network: s.network,
           load: (url) => this.load(tab, url),
@@ -868,7 +895,7 @@ export class AppWindow {
     });
     wc.on('found-in-page', (_e: Event, r: { activeMatchOrdinal: number; matches: number }) => {
       if (this.overlay.kind !== 'find' || tab.id !== this.activeId) return;
-      this.emit('find.onResult', { query: this.findText, activeMatch: r.activeMatchOrdinal, matches: r.matches });
+      this.setFindResult({ query: this.findText, activeMatch: r.activeMatchOrdinal, matches: r.matches });
     });
     wc.on('before-input-event', (e: Event, input: Input) => this.onKey(e, input, wc));
   }
@@ -1060,7 +1087,7 @@ export class AppWindow {
     this.findText = text;
     if (!text) {
       wc.stopFindInPage('clearSelection');
-      this.emit('find.onResult', { query: '', activeMatch: 0, matches: 0 });
+      this.setFindResult(NO_FIND);
       return;
     }
     wc.findInPage(text, { findNext: true }); // true = a new search session
@@ -1073,6 +1100,11 @@ export class AppWindow {
 
   findClose(): void {
     if (this.overlay.kind === 'find') this.overlay.close();
+  }
+
+  private setFindResult(result: FindResult): void {
+    this.findResult = result;
+    this.emit('find.onResult', result);
   }
 
   // ---------------------------------------------------------------- diagnostics
@@ -1094,7 +1126,7 @@ export class AppWindow {
             rung: d.rung ?? null,
             certProblems: [...d.certProblems],
             certSubject: d.peerSubject ?? null,
-            certValidTo: d.peerValidTo ?? null,
+            certValidTo: d.peerValidTo?.replace(/^(\d{4}-\d\d-\d\d)T.*$/, '$1') ?? null,
             handshakeMs: d.handshakeMs ?? null,
           }
         : null,
@@ -1144,9 +1176,25 @@ export class AppWindow {
   print(): void {
     const tab = this.active();
     const wc = tab && this.kindOf(tab) === 'router' ? this.routerContents(tab) : undefined;
+    this.overlay.dismiss(); // first: a toast waits behind an open menu
     if (!wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
-    this.overlay.dismiss();
     wc.print({});
+  }
+
+  /** "Help and feedback" / F1: the welcome tour. */
+  help(): void {
+    this.showPage('onboarding');
+  }
+
+  /** Ctrl+L from any view: the address field of the chrome view. */
+  private focusAddress(): void {
+    this.overlay.dismiss();
+    const wc = this.chrome.webContents;
+    if (wc.isDestroyed()) return;
+    wc.focus();
+    void wc
+      .executeJavaScript(`(() => { const i = document.querySelector('[data-k="addr"]'); if (i) { i.focus(); i.select(); } })()`)
+      .catch(() => {});
   }
 
   clearBrowsingData(): void {
@@ -1209,7 +1257,9 @@ export class AppWindow {
         this.overlay.dismiss();
         return this.clearBrowsingData();
       case 'help':
-        return this.host.help();
+        return this.help();
+      case 'focusAddress':
+        return this.focusAddress();
       case 'reload':
         return this.reload();
       case 'back':

@@ -91,3 +91,17 @@ Single source of truth for picking work back up. Keep it updated after each mile
    - more router models for auto sign-in
    - Android app
 9. Old worktrees `t3/46945428`, `t3/7f173497`, `t3/e1304cc1`, `t3/514ce6d4` are merged and can be pruned. `RouterPage-ui` is the designer's worktree.
+
+## Round 2 (2026-11-26): owner's test feedback, merged
+- Merged: ZyXEL VMG3625 auto sign-in plus a MAC anchor for plain-http routers (`t3/ca8aee4f`), page/overlay polish (`t3/76a54cb9`), and tabs drag/tear-off, zoom, print and mouse side buttons (`t3/901b6cc6`, contract v2.2).
+- Gate after all merges: Modern and Legacy both pass 365 unit / 87 e2e. hg531 3/3.
+- Owner to test by hand:
+  - ZyXEL sign-in (`docs/signin-manual-test.md`)
+  - a real print
+  - zoom on the 192.168.1.1 page
+- Open:
+  - `http://192.168.1.250` → https shows "legacy TLS" with no version (`open/pipeline.ts`)
+  - a torn-off tab's window does not follow the pointer while dragging
+  - no Ctrl+1..9
+  - zooming the app's own screens: owner decision
+  - Electron 42 cold-start hang (the harness retries)

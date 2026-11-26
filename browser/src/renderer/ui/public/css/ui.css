@@ -150,7 +150,8 @@ input:focus-visible { outline: none; }
 .tile { position: relative; border-radius: 22px; box-shadow: 0 20px 44px var(--rp-cardShadow); overflow: hidden; transition: transform .2s ease; }
 .tile:hover { transform: translateY(-4px); }
 .tile.menu-open { border-color: var(--rp-accent); }
-.tile-open { width: 100%; border: 0; background: transparent; color: var(--rp-fg); padding: 14px 16px; text-align: start; display: flex; flex-direction: column; }
+/* align-items is spelled out: Chromium 108 (Legacy) gives a <button> flex-start by default */
+.tile-open { width: 100%; border: 0; background: transparent; color: var(--rp-fg); padding: 14px 16px; text-align: start; display: flex; flex-direction: column; align-items: stretch; }
 .tile-status { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--rp-ok); }
 .tile-status.off { color: var(--rp-off); }
 .tile-status.checking { color: var(--rp-muted); }

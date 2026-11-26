@@ -1,10 +1,12 @@
 /**
  * Electron wiring of the security policy (plan 5.4, section 11 #1/#4/#5).
  *
- * Two sessions:
+ * Three sessions:
  *  - ui     : our own UI views only. Every http/https/ws/wss request is cancelled.
  *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
  *             exclusively through the in-app proxy, locked down below.
+ *  - preview: in-memory partition for the PDF viewer of the print preview only. No network at all, no
+ *             permissions, and nothing of the router session (cookies, proxy, saved auth).
  */
 import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
 import type { RuntimeConfig } from './config';
@@ -17,6 +19,7 @@ import { stripReferrerHeaders } from './proxy/headers';
 
 export const ROUTER_PARTITION = 'router';
 export const UI_PARTITION = 'ui';
+export const PREVIEW_PARTITION = 'preview';
 
 export interface SecurityContext {
   config: RuntimeConfig;
@@ -57,7 +60,10 @@ export interface SecurityContext {
 export interface Sessions {
   ui: Session;
   router: Session;
+  preview: Session;
 }
+
+const NETWORK_URLS = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'ftp://*/*'];
 
 function denyAllPermissions(s: Session): void {
   s.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -98,7 +104,16 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
   installWebRequestPolicy(router, ctx);
   installLoginHandler(ctx);
   installWebContentsPolicy(router, ctx);
-  return { ui, router };
+
+  // the print preview shows a local PDF: it needs no network, so it gets none (a link in a PDF goes nowhere)
+  const preview = session.fromPartition(PREVIEW_PARTITION);
+  denyAllPermissions(preview);
+  await preview.setProxy({ mode: 'direct' });
+  preview.webRequest.onBeforeRequest({ urls: NETWORK_URLS }, (details, callback) => {
+    ctx.log(`preview session: cancelled ${details.method} ${details.url}`);
+    callback({ cancel: true });
+  });
+  return { ui, router, preview };
 }
 
 /**

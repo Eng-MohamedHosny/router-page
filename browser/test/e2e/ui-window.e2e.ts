@@ -8,8 +8,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
-import { until } from './harness.ts';
+import { channelId, until } from './harness.ts';
 import { launchAppUi, type AppUi } from './app-harness.ts';
 import { portsEnv } from './ui-harness.ts';
 
@@ -124,13 +125,100 @@ test('on a screen that is not a router page zoom shows the value and print says 
   await until(toasts, (t) => t.includes('Open a router page to print it'));
 });
 
-test('print: menu and Ctrl+P print the router view of the active tab; a failure is shown and logged', async () => {
+/** The preview tab's view: where it is, what it may reach, and the file it shows. */
+const preview = () =>
+  ui.app.evaluate(async (_e) => {
+    const g = globalThis as any;
+    const w = g.__rp.manager.all()[0];
+    const wc = w.pdfContents;
+    if (!wc) return null;
+    const sessions = g.__rp.services.sessions;
+    return {
+      url: wc.getURL() as string,
+      ownSession: wc.session === sessions.preview,
+      routerSession: wc.session === sessions.router,
+      // no preload, no Node: a bare document
+      globals: (await wc.executeJavaScript('[typeof window.rp, typeof require, typeof process].join()')) as string,
+      // Chromium's built-in viewer took the file
+      viewer: (wc.mainFrame.framesInSubtree as { url: string }[]).some((f) => f.url.startsWith('chrome-extension://')),
+      isRouter: !!w.activeRouterContents(),
+    };
+  });
+
+/** A key press delivered to the preview view. */
+const keyInPreview = (keyCode: string) =>
+  ui.app.evaluate((_e, k) => {
+    const wc = (globalThis as any).__rp.manager.all()[0].pdfContents;
+    wc.focus();
+    wc.sendInputEvent({ type: 'keyDown', keyCode: k, modifiers: ['control'] });
+    if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: ['control'] });
+  }, keyCode);
+
+/** Legacy (Electron 22) has no working PDF viewer: "Print…" stays the system dialog there. */
+const HAS_PREVIEW = channelId === 'modern';
+
+async function openPreview(): Promise<string> {
+  await until(ui.activeTab, (t: any) => t.view === 'pdf');
+  const shown = await until(preview, (p) => !!p?.viewer && !!p.url, 20_000);
+  expect(shown).toMatchObject({ ownSession: true, routerSession: false, globals: 'undefined,undefined,undefined', isRouter: false });
+  expect(shown!.url).toMatch(/^file:\/\/\/.*routerpage-print-\d+-.*\.pdf$/);
+  return fileURLToPath(shown!.url);
+}
+
+test('print: menu and Ctrl+P open a preview tab with the PDF; closing the tab deletes the file', async () => {
+  test.skip(!HAS_PREVIEW, 'Legacy keeps the system print dialog');
+  await onlyTab();
+  await openRouter();
+  const router = (await ui.activeTab()).id as string;
+
+  await menu();
+  await ui.overlay.getByRole('menuitem', { name: /Print/ }).click();
+  const file = await openPreview();
+  expect(await ui.activeTab()).toMatchObject({ view: 'pdf', title: 'Print preview', badge: { kind: 'local' }, routerId: null });
+  await expect(ui.chrome.getByRole('textbox', { name: 'Router IP or address' })).toHaveValue('routerpage://print-preview');
+  expect(await ui.views()).toEqual(['pdf', 'chrome']);
+  const pdf = fs.readFileSync(file, 'latin1');
+  expect(pdf.startsWith('%PDF-')).toBe(true);
+  // a short page in a wide window is wider than it is tall: landscape paper
+  const box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(pdf)!;
+  expect(Number(box[1])).toBeGreaterThan(Number(box[2]));
+  expect(path.basename(file)).toMatch(/^127\.0\.0\.1 \d{4}-\d\d-\d\d\.pdf$/);
+
+  // nothing in the preview can take it anywhere else
+  await ui.app.evaluate((_e, u) => (globalThis as any).__rp.manager.all()[0].pdfContents.executeJavaScript(`location.href = ${JSON.stringify(u)}`), url('target.html'));
+  await settle(800);
+  expect((await preview())!.url).toContain('.pdf');
+
+  // from the toolbar or the menu, "print" points at the viewer's own button
+  await clearToasts();
+  await ui.key('chrome', 'P', ['control']);
+  await until(toasts, (t) => t.includes('Use the print button at the top of the preview'));
+  expect((await ui.tabs()).filter((t) => t.view === 'pdf')).toHaveLength(1);
+
+  // the app's shortcuts work from inside the preview
+  await keyInPreview('W');
+  await until(ui.tabs, (t) => t.length === 1);
+  expect((await ui.activeTab()).id).toBe(router);
+  await until(async () => fs.existsSync(path.dirname(file)), (there) => !there);
+
+  // Ctrl+P on the router page does the same; a preview tab that opens a router drops its file
+  await ui.key('router', 'P', ['control']);
+  const second = await openPreview();
+  await openRouter('target.html');
+  await until(async () => fs.existsSync(path.dirname(second)), (there) => !there);
+  expect((await ui.activeTab()).view).toBe('router');
+  await onlyTab();
+});
+
+test('print: the system dialog (Legacy, or when the PDF cannot be made); its failure is shown and logged', async () => {
+  await onlyTab();
   await openRouter();
   // the real dialog is a system window that would block the test: record the call instead
   const routerId = await ui.app.evaluate(() => {
     const g = globalThis as any;
     const wc = g.__rp.manager.all()[0].activeRouterContents();
     g.__prints = [];
+    wc.printToPDF = () => Promise.reject(new Error('no printer service'));
     wc.print = (options: unknown, done: (ok: boolean, why: string) => void) => g.__prints.push({ id: wc.id, options, done });
     return wc.id as number;
   });
@@ -148,7 +236,9 @@ test('print: menu and Ctrl+P print the router view of the active tab; a failure 
     { id: routerId, done: 'function' },
     { id: routerId, done: 'function' },
   ]);
-  expect((await toasts()).some((t) => /print window/i.test(t))).toBe(true);
+  await until(toasts, (t) => t.some((x) => /print window/i.test(x)));
+  expect((await ui.tabs()).filter((t) => t.view === 'pdf')).toHaveLength(0);
+  if (HAS_PREVIEW) expect(log()).toContain('print preview failed: no printer service');
 
   await clearToasts();
   await answer(false, 'Print job canceled');

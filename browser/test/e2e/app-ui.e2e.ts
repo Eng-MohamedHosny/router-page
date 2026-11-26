@@ -470,15 +470,18 @@ test('keyboard shortcuts work from every view, exactly once', async () => {
   await ui.waitView('router');
   const routerTab = (await ui.activeTab()).id as string;
   const routerId = (await routers()).find((r) => r.name === 'Home router 2')!.id;
-  // a print dialog would block the test
-  const stubPrint = () =>
-    ui.app.evaluate(() => {
+  // Ctrl+P on a router page: Modern opens one print preview tab; Legacy opens the system dialog, which would
+  // block the test, so the call is only counted
+  if (!modern) {
+    await ui.app.evaluate(() => {
       const g = globalThis as any;
-      g.__printed ??= 0;
+      g.__printed = 0;
       g.__rp.manager.all()[0].activeRouterContents().print = () => g.__printed++;
     });
-  const printed = () => ui.app.evaluate(() => (globalThis as any).__printed as number);
-  await stubPrint();
+  }
+  const printed = modern
+    ? async () => (await ui.tabs()).filter((t) => t.view === 'pdf').length
+    : () => ui.app.evaluate(() => (globalThis as any).__printed as number);
   await ui.overlay.evaluate(() => {
     const w = window as unknown as { __toasts: string[] };
     w.__toasts = [];

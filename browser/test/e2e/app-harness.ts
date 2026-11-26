@@ -29,7 +29,7 @@ export interface AppUi {
   problems: string[];
   tabs(): Promise<any[]>;
   activeTab(): Promise<any>;
-  waitView(view: 'internal' | 'loading' | 'router' | 'error', ms?: number): Promise<any>;
+  waitView(view: 'internal' | 'loading' | 'router' | 'error' | 'pdf', ms?: number): Promise<any>;
   views(): Promise<string[]>;
   bounds(): Promise<Record<string, Box>>;
   /** the top-most attached view at a window coordinate */

@@ -6,6 +6,7 @@
  *
  * v2.5 (about):
  *   - AppInfo.electron / AppInfo.chromium, shown on Settings > About
+ *   - TabInfo.view 'pdf': the "Print preview" tab (browser.print on a router page opens one)
  *
  * v2.4 (generic sign-in):
  *   - confirmSignIn: reasons 'generic-first-use' and 'generic-form-changed', and `path` for them
@@ -173,7 +174,7 @@ export interface TabInfo {
   title: string;
   active: boolean;
   /** what the tab shows right now */
-  view: 'internal' | 'loading' | 'router' | 'error';
+  view: 'internal' | 'loading' | 'router' | 'error' | 'pdf';
   /** set when view === 'internal' */
   page?: InternalPage;
   /** set when page === 'settings': the section on screen (the address shows routerpage://settings/<section>) */

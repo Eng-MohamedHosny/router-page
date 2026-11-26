@@ -29,6 +29,12 @@ export interface Capabilities {
   webContentsView: boolean;
   /** `will-frame-navigate` (Electron 25+). Otherwise will-navigate + webRequest subFrame checks. */
   willFrameNavigate: boolean;
+  /**
+   * The built-in PDF viewer works as the app runs it (the print preview). Not on Electron 22: its viewer stays
+   * blank with `disable-site-isolation-trials`, which low-resource mode sets and Legacy is always in. Otherwise
+   * "Print…" opens the system dialog.
+   */
+  pdfPreview: boolean;
 }
 
 export function detectCapabilities(electron: ElectronLike, versions: { electron?: string } = process.versions): Capabilities {
@@ -37,6 +43,7 @@ export function detectCapabilities(electron: ElectronLike, versions: { electron?
     // alone proves nothing: WebContentsView is only usable from 30 on.
     webContentsView: electronMajor(versions) >= 30 && typeof electron.WebContentsView === 'function',
     willFrameNavigate: electronMajor(versions) >= 25,
+    pdfPreview: electronMajor(versions) >= 30,
   };
 }
 
@@ -106,6 +113,7 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       return [
         caps.webContentsView ? 'WebContentsView' : 'BrowserView',
         caps.willFrameNavigate ? 'will-frame-navigate' : 'will-navigate+webRequest(subFrame)',
+        caps.pdfPreview ? 'print preview' : 'print dialog',
       ].join(', ');
     },
 

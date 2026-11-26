@@ -43,6 +43,8 @@ export interface MockOptions {
   /** serve the ZyXEL-like single-page app */
   zyxel?: AppContext['zyxel'];
   pages?: AppContext['pages'];
+  /** hand-written login pages for the generic sign-in; change `.fixture` at any time */
+  generic?: AppContext['generic'];
 }
 
 export async function startMockRouter(opts: MockOptions = {}): Promise<MockRouter> {
@@ -58,7 +60,7 @@ export async function startMockRouter(opts: MockOptions = {}): Promise<MockRoute
   let blackholeCount = 0;
   let servedCount = 0;
 
-  const shared = { password: opts.password, rootAuth: opts.rootAuth, stats, zyxel: opts.zyxel, pages: opts.pages };
+  const shared = { password: opts.password, rootAuth: opts.rootAuth, stats, zyxel: opts.zyxel, pages: opts.pages, generic: opts.generic };
   const plainCtx: AppContext = { scheme: 'http', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
   const tlsCtx: AppContext = { scheme: 'https', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
 

@@ -125,9 +125,12 @@ describe('RouterStore', () => {
     expect(s.list()).toEqual([]);
   });
 
-  it('requires a username and a password to remember a sign-in, caps the number of routers, notifies changes', () => {
+  it('requires a password (not a username) to remember a sign-in, caps the number of routers, notifies changes', () => {
     const s = store();
-    expect(s.save(draft({ user: '' }))).toMatchObject({ ok: false, field: 'user' });
+    // password-only routers: the name may be empty
+    const passwordOnly = s.save(draft({ user: '' }));
+    expect(passwordOnly).toMatchObject({ ok: true, router: { creds: true, user: '' } });
+    if (passwordOnly.ok) s.remove(passwordOnly.router.id);
     expect(s.save(draft({ password: undefined }))).toMatchObject({ ok: false, field: 'password' });
     expect(s.save(draft({ id: 'rdoesnotexist' }))).toMatchObject({ ok: false, field: 'general' });
     const seen: number[] = [];

@@ -192,7 +192,7 @@ export const S = {
   httpNote: 'This router uses an unencrypted connection (HTTP).',
   rememberSignInNote: 'Encrypted on this PC with Windows. Router Page signs you in when you open it.',
   username: 'Username',
-  usernamePh: 'Username, e.g. admin',
+  usernamePh: 'Username (optional)',
   password: 'Password',
   passwordSavedPh: '••••••••',
   remove: 'Remove',
@@ -221,7 +221,10 @@ export const S = {
   copyReport: 'Copy report',
   // confirm sign-in
   csAskTitle: (name: string) => `Sign in to ${name}?`,
-  csAskText: (user: string, ip: string) => `Router Page will sign in as ${user} at ${ip} with your saved password.`,
+  csAskText: (user: string, ip: string) => `Router Page will sign in ${user ? `as ${user} ` : ''}at ${ip} with your saved password.`,
+  csFoundText: (ip: string, path: string, user: string) =>
+    `Router Page found a sign-in form on ${ip} (${path}). Sign in automatically ${user ? `as ${user}` : 'with your saved password'} from now on?`,
+  csFormChangedTitle: (name: string) => `${name}'s sign-in page changed`,
   csAskAllow: 'Sign in',
   csAskDeny: 'Not now',
   csCertTitle: (name: string) => `${name}'s certificate changed`,

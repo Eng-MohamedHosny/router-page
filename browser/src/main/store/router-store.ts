@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { currentArtId } from '../../renderer/ui/lib/catalog';
 import type { SavedRouter, SaveResult } from '../../shared/contract';
 import { LIMITS, routerDraft, routerIp } from '../validate';
+import type { FormFingerprint } from '../signin/generic';
 import type { Binding, NetworkId } from '../signin/policy';
 import { JsonFile } from './json-file';
 
@@ -31,6 +32,8 @@ export interface RouterRecord {
   binding?: Binding;
   /** the last automatic sign-in failed: ask before the next one (routers lock out after a few tries) */
   lastSignInFailed?: boolean;
+  /** the sign-in form a VERIFIED generic sign-in used; absent = ask before the next generic one */
+  genericForm?: FormFingerprint;
 }
 
 interface Document {
@@ -104,8 +107,8 @@ export class RouterStore {
     };
 
     if (d.rememberSignIn) {
+      // empty is allowed: some routers ask for a password only
       const user = d.user ?? previous?.user ?? '';
-      if (!user) return { ok: false, field: 'user', message: 'Enter the router username.' };
       next.user = user;
       // An omitted (or blank) password on edit keeps the stored one.
       const fresh = d.password !== undefined && d.password !== '' ? d.password : undefined;
@@ -115,6 +118,7 @@ export class RouterStore {
         if (previous.user === user) {
           next.binding = previous.binding;
           next.lastSignInFailed = previous.lastSignInFailed;
+          next.genericForm = previous.genericForm;
         } else {
           next.binding = this.freshBinding(); // other account: trust again from the first use
         }
@@ -170,6 +174,11 @@ export class RouterStore {
 
   setSignInFailed(id: string, failed: boolean): void {
     this.update(id, (r) => (r.secret ? { ...r, lastSignInFailed: failed } : r));
+  }
+
+  /** undefined forgets the form: the next generic sign-in asks again */
+  setGenericForm(id: string, form: FormFingerprint | undefined): void {
+    this.update(id, (r) => (r.secret ? { ...r, genericForm: form } : r));
   }
 
   private freshBinding(): Binding | undefined {

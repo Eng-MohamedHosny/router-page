@@ -257,10 +257,13 @@ export async function startOverlay(): Promise<void> {
   function confirm(r: Extract<OverlayRequest, { kind: 'confirmSignIn' }>): Node {
     const ans = (a: 'allow' | 'allow-and-update' | 'deny') => bridge.overlay.respondSignIn(r.requestId, a);
     const cert = r.reason === 'cert-changed';
+    const generic = r.reason === 'generic-first-use' || r.reason === 'generic-form-changed';
+    const title = cert ? S.csCertTitle(r.name) : r.reason === 'generic-form-changed' ? S.csFormChangedTitle(r.name) : S.csAskTitle(r.name);
+    const text = cert ? S.csCertText(r.ip) : generic ? S.csFoundText(r.ip, r.path ?? '/', r.user) : S.csAskText(r.user, r.ip);
     return h('div', { class: 'scrim' },
-      h('div', { class: 'dialog narrow pop', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name) },
-        h('div', { class: 'dlg-title-row' }, h('span', { class: ['dlg-ic', cert && 'warn'] }, icon(cert ? 'shield' : 'key', 22, 2)), h('h2', null, cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name))),
-        h('p', { class: 'dlg-text' }, cert ? S.csCertText(r.ip) : S.csAskText(r.user, r.ip)),
+      h('div', { class: 'dialog narrow pop', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title },
+        h('div', { class: 'dlg-title-row' }, h('span', { class: ['dlg-ic', cert && 'warn'] }, icon(cert ? 'shield' : 'key', 22, 2)), h('h2', null, title)),
+        h('p', { class: 'dlg-text' }, text),
         r.unencrypted ? h('p', { class: 'dlg-text http-note', 'data-testid': 'http-note' }, S.httpNote) : null,
         h('div', { class: 'dlg-actions' },
           h('span', { class: 'grow' }),

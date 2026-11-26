@@ -8,6 +8,8 @@ export interface RuntimeConfig {
   testAuth?: { username: string; password: string };
   /** Overrides the userData directory (test isolation). */
   userDataOverride?: string;
+  /** Dev only: sign in with the generic form model alone. A packaged build ignores it. */
+  forceGenericSignIn: boolean;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
@@ -24,5 +26,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     testHooks: testMode || env.ROUTERPAGE_TEST_HOOKS === '1',
     testAuth,
     userDataOverride: env.ROUTERPAGE_USER_DATA || undefined,
+    forceGenericSignIn: env.ROUTERPAGE_SIGNIN_FORCE_GENERIC === '1',
   };
 }

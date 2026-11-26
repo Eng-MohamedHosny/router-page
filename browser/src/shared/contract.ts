@@ -1,9 +1,12 @@
 /**
- * UI <-> main-process contract (v2.3; v2 was frozen after debate round 6). THE single source of truth shared by:
+ * UI <-> main-process contract (v2.4; v2 was frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
  *
+ * v2.4 (generic sign-in):
+ *   - confirmSignIn: reasons 'generic-first-use' and 'generic-form-changed', and `path` for them
+ *   - RouterDraft.user may be empty with rememberSignIn (password-only routers)
  * v2.3 (tear-off preview):
  *   - chrome: tabs.dragPreview (the dragged tab left / came back to its strip). Main draws a floating card that
  *     follows the cursor and decides what it says; the renderer still never names or learns a window.
@@ -272,8 +275,14 @@ export type OverlayRequest =
       name: string;
       ip: string;
       user: string;
-      /** 'ask' = askBeforeSavedSignIn is on; 'cert-changed' = the router's certificate differs from the one trusted at save time */
-      reason: 'ask' | 'cert-changed';
+      /**
+       * 'ask' = askBeforeSavedSignIn is on; 'cert-changed' = the router's certificate differs from the one
+       * trusted at save time; 'generic-first-use' = a sign-in form was found on a router without its own
+       * model; 'generic-form-changed' = it is not the form that was agreed to before
+       */
+      reason: 'ask' | 'cert-changed' | 'generic-first-use' | 'generic-form-changed';
+      /** generic reasons only: the path of the page that holds the form */
+      path?: string;
       /** present and true when the password would travel over an unencrypted (plain HTTP) connection */
       unencrypted?: boolean;
     }

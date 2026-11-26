@@ -11,10 +11,11 @@
  *   ok         the login form is there
  *   wait       this model's page, but the form is not rendered yet (keep polling)
  *   signed-in  this model's page, past the login form (nothing to do, nothing to report)
+ *   captcha    a login form that also asks for a code: left to the user
  *   origin     wrong origin or not the main frame
  *   dom        not this model
  */
-export type ProbeVerdict = 'ok' | 'wait' | 'signed-in' | 'origin' | 'dom';
+export type ProbeVerdict = 'ok' | 'wait' | 'signed-in' | 'captcha' | 'origin' | 'dom';
 
 /** 'disabled': the page did not accept the input (its button stayed disabled); nothing was sent */
 export type ScriptVerdict = 'ok' | 'origin' | 'dom' | 'disabled';
@@ -23,6 +24,13 @@ export type VerifyState = 'logged-in' | 'failed' | 'login-form' | 'pending';
 
 export interface SignInModel {
   id: string;
+  /**
+   * The any-router model (generic-form.ts): it runs last, its probe evaluates to a FormProbe and its
+   * submit function takes the probed form as a 4th argument; success is judged from observeScript.
+   */
+  generic?: boolean;
+  /** generic only: evaluates to a PageLook, taken before the submit and polled after it */
+  observeScript?(origin: string): string;
   /** evaluates to a ProbeVerdict (no credentials) */
   probeScript(origin: string): string;
   /**

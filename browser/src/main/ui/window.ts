@@ -39,7 +39,8 @@ import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
 import { OverlayController, type OverlayHost } from './overlay';
 import { openState, type ReplayState, type Route } from './replay';
-import { chromeHeight, overlayBounds, viewBounds, type Size } from './layout';
+import { chromeHeight, overlayBounds, viewBounds, type Rect, type Size } from './layout';
+import { watchSideButtons, type SideButton, type SideButtonSource } from './mouse-nav';
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
 import { backgroundFor } from './theme';
@@ -50,8 +51,11 @@ export interface OpenRequest {
   routerId?: string | null;
 }
 
+/** What a new window starts with. `bounds` = empty at that place: a torn-off tab is about to move in. */
+export type WindowStart = OpenRequest | { page: InternalPage; section?: SettingsSection } | { bounds: Rect };
+
 export interface WindowHost {
-  createWindow(open?: OpenRequest | { page: InternalPage; section?: SettingsSection }): void;
+  createWindow(open?: WindowStart): void;
   /** is another tab (in any window) showing this router address right now? */
   ipInUse(ip: string, except: object): boolean;
   visibilityChanged(): void;
@@ -70,8 +74,13 @@ interface PendingLoad {
   resume(): void;
 }
 
-interface Tab {
+/**
+ * One tab. It can move to another window with its view, page and sign-in session, so nothing that outlives
+ * a call may remember "its" window: callbacks read `owner` when they run.
+ */
+export interface Tab {
   id: string;
+  owner: AppWindow;
   entries: Entry[];
   index: number;
   /** state of the router entry */
@@ -99,7 +108,9 @@ export type ViewKind = TabInfo['view'];
 const NO_FIND: FindResult = { query: '', activeMatch: 0, matches: 0 };
 /** the canvas scrim's blur (ui.css .scrim) */
 const SCRIM_BLUR_CSS = '#root, .bgfx { filter: blur(6px) }';
-const MAX_TABS = 30;
+export const MAX_TABS = 30;
+const WHEEL_REPEAT_MS = 40;
+const TOO_MANY_TABS = 'Too many tabs are open';
 const MAX_ENTRIES = 20;
 const LOAD_TIMEOUT_MS = 30_000;
 /** a page that is still loading after this is shown anyway */
@@ -140,14 +151,16 @@ export class AppWindow {
     readonly id: number,
     private readonly s: Services,
     private readonly host: WindowHost,
-    initial?: OpenRequest | { page: InternalPage; section?: SettingsSection },
+    initial?: WindowStart,
   ) {
     const work = screen.getPrimaryDisplay().workAreaSize;
     const previous = BrowserWindow.getFocusedWindow()?.getBounds();
+    const place = initial && 'bounds' in initial ? initial.bounds : undefined;
     this.window = new BrowserWindow({
       ...(previous ? { x: previous.x + 28, y: previous.y + 28 } : {}),
       width: Math.min(1280, work.width),
       height: Math.min(800, work.height),
+      ...(place ?? {}),
       minWidth: Math.min(820, work.width),
       minHeight: Math.min(560, work.height),
       frame: false,
@@ -216,6 +229,7 @@ export class AppWindow {
       });
     }
     this.window.once('closed', () => this.dispose());
+    watchSideButtons(this.window, (button, source) => this.sideButton(button, source));
 
     this.ready = Promise.all([chrome.loaded, page.loaded, overlay.loaded]).then(() => undefined);
     const reveal = () => {
@@ -227,7 +241,7 @@ export class AppWindow {
     setTimeout(reveal, 3000);
 
     if (initial && 'page' in initial) this.addTab({ kind: 'internal', page: initial.page, section: initial.section });
-    else {
+    else if (!(initial && 'bounds' in initial)) {
       const first = s.settings.get().onboardingDone ? 'start' : 'onboarding';
       const tab = this.addTab({ kind: 'internal', page: first });
       if (initial) this.open(tab, initial);
@@ -522,6 +536,7 @@ export class AppWindow {
   private addTab(entry: Entry): Tab {
     const tab: Tab = {
       id: `t${nextTab++}`,
+      owner: this,
       entries: [entry],
       index: 0,
       state: 'loading',
@@ -540,7 +555,10 @@ export class AppWindow {
   }
 
   newTab(page: InternalPage = 'start', section?: SettingsSection): Tab | undefined {
-    if (this.tabs.length >= MAX_TABS) return undefined;
+    if (this.tabs.length >= MAX_TABS) {
+      this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+      return undefined;
+    }
     return this.addTab({ kind: 'internal', page, ...(section ? { section } : {}) });
   }
 
@@ -572,6 +590,67 @@ export class AppWindow {
       this.s.compat.destroyView(this.window, tab.view);
       tab.view = undefined;
     }
+  }
+
+  get tabCount(): number {
+    return this.tabs.length;
+  }
+
+  /** Reorders the strip (drag and drop within this window). */
+  moveTab(id: string, index: number): void {
+    const from = this.tabs.findIndex((t) => t.id === id);
+    if (from < 0) return;
+    const [tab] = this.tabs.splice(from, 1);
+    this.tabs.splice(Math.max(0, Math.min(index, this.tabs.length)), 0, tab!);
+    this.pushTabs();
+  }
+
+  /** May this tab leave the window now? A dialog or the sign-in question over it keeps it here. */
+  canRelease(id: string): boolean {
+    const kind = this.overlay.kind;
+    return this.tabs.some((t) => t.id === id) && !(id === this.activeId && (kind === 'confirmSignIn' || kind === 'routerDialog'));
+  }
+
+  /**
+   * Takes a tab out of this window without destroying anything. `attached`: its router view is still in
+   * this window and has to be moved by the caller (compat.moveView).
+   */
+  releaseTab(id: string, to: AppWindow): { tab: Tab; attached: boolean } | undefined {
+    if (!this.canRelease(id)) return undefined;
+    const i = this.tabs.findIndex((t) => t.id === id);
+    const tab = this.tabs[i]!;
+    const wasActive = id === this.activeId;
+    if (wasActive) this.overlay.dismiss(); // menus and the find bar belong to this window
+    const wc = this.routerContents(tab);
+    wc?.stopFindInPage('clearSelection');
+    if (wc && this.focusBefore === wc) this.focusBefore = null;
+    const attached = !!tab.view && this.attached.includes(tab.view);
+    this.attached = this.attached.filter((v) => v !== tab.view);
+    this.tabs.splice(i, 1);
+    tab.owner = to;
+    if (wasActive) {
+      this.activeId = '';
+      const next = this.tabs[Math.min(i, this.tabs.length - 1)];
+      if (next) this.activate(next.id);
+    } else this.pushTabs();
+    this.diagnosticsChanged();
+    return { tab, attached };
+  }
+
+  /** The other half of releaseTab: the tab joins this window and is shown. */
+  adoptTab(tab: Tab, index: number, viewAttached: boolean): void {
+    tab.owner = this;
+    this.tabs.splice(Math.max(0, Math.min(index, this.tabs.length)), 0, tab);
+    if (viewAttached && tab.view) this.attached = [...this.attached, tab.view];
+    this.activate(tab.id);
+    this.applyZoom(this.routerContents(tab));
+    this.diagnosticsChanged();
+  }
+
+  /** Where a router page sits in this window (a view is moved straight to its place). */
+  routerBounds(): Rect {
+    const { width, height } = this.window.getContentBounds();
+    return viewBounds({ width, height }, chromeHeight(true)).content;
   }
 
   private cycleTab(step: 1 | -1): void {
@@ -721,7 +800,7 @@ export class AppWindow {
 
   private async showInvalid(tab: Tab, seq: number, input: string): Promise<void> {
     const network = await this.s.network();
-    if (seq !== tab.seq || this.disposed) return;
+    if (seq !== tab.seq || tab.owner.disposed) return;
     tab.state = 'error';
     tab.error = {
       tabId: tab.id,
@@ -731,7 +810,7 @@ export class AppWindow {
       network,
       technical: { error: 'That is not a router address', portsTried: [], tlsAttempts: [] },
     };
-    this.refresh();
+    tab.owner.refresh();
   }
 
   private async runPipeline(
@@ -743,14 +822,14 @@ export class AppWindow {
     session: SignInSession | undefined,
   ): Promise<void> {
     const s = this.s;
-    const stale = () => this.disposed || seq !== tab.seq;
+    const stale = () => tab.owner.disposed || seq !== tab.seq;
     try {
       // a fresh open of a saved router must be challenged again, so the certificate check runs again
       if (session && !this.host.ipInUse(target.host, tab)) await s.routerSession.clearAuthCache();
       if (stale()) return;
       const ready = await this.ensureRouterView(tab);
       if (!ready || stale()) return;
-      this.layout();
+      tab.owner.layout();
       const result = await runOpen(
         {
           tabId: tab.id,
@@ -775,8 +854,9 @@ export class AppWindow {
           progress: (p) => {
             if (stale()) return;
             tab.progress = p;
-            this.pushTabs();
-            if (tab.id === this.activeId && this.kindOf(tab) === 'loading') this.emit('screen.onProgress', p);
+            const win = tab.owner;
+            win.pushTabs();
+            if (tab.id === win.activeId && win.kindOf(tab) === 'loading') win.emit('screen.onProgress', p);
           },
           cancelled: stale,
           stageFloorMs: s.test.stageFloorMs,
@@ -805,10 +885,11 @@ export class AppWindow {
         if (wc) this.clearHistory(wc);
         s.settings.addRecent(recentAddress(target));
       }
-      if (tab.id === this.activeId) {
-        this.refresh();
-        if (!this.overlayShown) this.focusContent(null);
-      } else this.pushTabs();
+      const win = tab.owner;
+      if (tab.id === win.activeId) {
+        win.refresh();
+        if (!win.overlayShown) win.focusContent(null);
+      } else win.pushTabs();
     } catch (e) {
       s.log(`open crashed: ${(e as Error).stack ?? e}`);
     }
@@ -858,7 +939,7 @@ export class AppWindow {
     const blank = wc.loadURL('about:blank');
     this.wireRouterEvents(tab, wc);
     tab.viewReady = Promise.all([blank, injector.ready]).then(
-      () => !wc.isDestroyed() && s.checkSeparation(this.chrome.webContents.getOSProcessId(), wc.getOSProcessId(), 'router view'),
+      () => !wc.isDestroyed() && tab.owner.separatedFrom(wc, 'router view'),
       (e) => {
         s.log(`router view failed to start: ${(e as Error).message}`);
         return false;
@@ -867,37 +948,63 @@ export class AppWindow {
     return tab.viewReady;
   }
 
+  /**
+   * The router renderer must not be this window's UI renderer. A window a tab was just torn off into may
+   * not have started its UI renderer yet: what does not exist cannot be shared, and later navigations check.
+   */
+  private separatedFrom(router: WebContents, where: string): boolean {
+    const ui = this.disposed || this.chrome.webContents.isDestroyed() ? 0 : this.chrome.webContents.getOSProcessId();
+    return !ui || this.s.checkSeparation(ui, router.getOSProcessId(), where);
+  }
+
+  /** Listeners live as long as the view, which may change windows: each one asks `tab.owner`. */
   private wireRouterEvents(tab: Tab, wc: WebContents): void {
-    const applyZoom = () => wc.setZoomFactor(this.s.settings.get().zoomPercent / 100);
-    const changed = () => this.pushTabs();
+    const changed = () => tab.owner.pushTabs();
     const navigated = (url: string) => {
       if (!/^https?:/i.test(url)) return;
+      const win = tab.owner;
       if (tab.state === 'router') {
         tab.url = url;
-        const label = this.securityLabel(url);
+        const label = win.securityLabel(url);
         if (tab.banner && label && tab.banner.tls !== label) {
           tab.banner = { ...tab.banner, tls: label };
-          if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
+          if (tab.id === win.activeId) win.emit('screen.onBanner', win.screenState().banner);
         }
       }
-      this.pushTabs();
+      win.pushTabs();
     };
     wc.on('did-start-loading', changed);
     wc.on('did-stop-loading', changed);
     wc.on('page-title-updated', changed);
     wc.on('did-navigate', (_e: Event, url: string) => {
-      applyZoom();
+      this.applyZoom(wc);
       navigated(url);
-      if (/^https?:/i.test(url)) this.s.checkSeparation(this.chrome.webContents.getOSProcessId(), wc.getOSProcessId(), 'after navigation');
+      if (/^https?:/i.test(url)) tab.owner.separatedFrom(wc, 'after navigation');
+    });
+    wc.on('dom-ready', () => this.applyZoom(wc));
+    // Ctrl + mouse wheel: Electron only reports it, the page does not zoom by itself. One notch is
+    // reported twice, so a repeat right away is the same notch.
+    let wheelAt = 0;
+    wc.on('zoom-changed', (_e: Event, direction: string) => {
+      const now = Date.now();
+      if (now - wheelAt < WHEEL_REPEAT_MS) return;
+      wheelAt = now;
+      tab.owner.zoom(direction === 'in' ? 1 : -1, 'input');
     });
     wc.on('did-navigate-in-page', (_e: Event, url: string, isMainFrame: boolean) => {
       if (isMainFrame) navigated(url);
     });
     wc.on('found-in-page', (_e: Event, r: { activeMatchOrdinal: number; matches: number }) => {
-      if (this.overlay.kind !== 'find' || tab.id !== this.activeId) return;
-      this.setFindResult({ query: this.findText, activeMatch: r.activeMatchOrdinal, matches: r.matches });
+      const win = tab.owner;
+      if (win.overlay.kind !== 'find' || tab.id !== win.activeId) return;
+      win.setFindResult({ query: win.findText, activeMatch: r.activeMatchOrdinal, matches: r.matches });
     });
-    wc.on('before-input-event', (e: Event, input: Input) => this.onKey(e, input, wc));
+    wc.on('before-input-event', (e: Event, input: Input) => tab.owner.onKey(e, input, wc));
+  }
+
+  /** The app-wide zoom applies to router pages. Needs no window: it is only the settings value. */
+  private applyZoom(wc: WebContents | undefined): void {
+    if (wc && !wc.isDestroyed()) wc.setZoomFactor(this.s.settings.get().zoomPercent / 100);
   }
 
   private load(tab: Tab, url: string): Promise<LoadResult> {
@@ -986,11 +1093,11 @@ export class AppWindow {
         },
         mac: s.mac,
         onUnsupported: () => {
-          if (seq === tab.seq && !this.disposed) this.toast({ tone: 'bad', text: UNSUPPORTED_TEXT });
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: UNSUPPORTED_TEXT });
         },
-        confirm: (request) => this.confirmSignIn(tab, seq, request),
-        pin: (ip, port, sha) => s.proxy.pin(ip, port, sha),
-        onResult: (outcome, why) => this.signInResult(tab, seq, outcome, why),
+        confirm: (request) => tab.owner.confirmSignIn(tab, seq, request),
+        pin:(ip, port, sha) => s.proxy.pin(ip, port, sha),
+        onResult: (outcome, why) => tab.owner.signInResult(tab, seq, outcome, why),
         log: s.log,
       },
     );
@@ -1009,12 +1116,12 @@ export class AppWindow {
   private async confirmSignIn(tab: Tab, seq: number, request: ConfirmRequest): Promise<SignInAnswer> {
     tab.pending?.pause();
     try {
-      // the question is shown over ITS tab only: wait until the user is looking at it
-      while (tab.id !== this.activeId && seq === tab.seq && !this.disposed) {
+      // the question is shown over ITS tab only: wait until the user is looking at it (in whichever window)
+      while (tab.id !== tab.owner.activeId && seq === tab.seq && !tab.owner.disposed) {
         await new Promise<void>((resolve) => (tab.activated = resolve));
       }
-      if (seq !== tab.seq || this.disposed) return 'deny';
-      return await this.overlay.confirm(request);
+      if (seq !== tab.seq || tab.owner.disposed) return 'deny';
+      return await tab.owner.overlay.confirm(request);
     } finally {
       tab.pending?.resume();
     }
@@ -1168,21 +1275,56 @@ export class AppWindow {
 
   // ---------------------------------------------------------------- browser actions
 
-  zoom(delta: -1 | 0 | 1): void {
+  /**
+   * Zoom applies to router pages. The menu shows the value itself, so feedback is only needed for the
+   * keyboard and the wheel, and whenever there is no router page on screen to show the change.
+   */
+  zoom(delta: -1 | 0 | 1, source: 'menu' | 'input' = 'menu'): void {
     const current = this.s.settings.get().zoomPercent;
-    this.s.settings.apply({ zoomPercent: delta === 0 ? 100 : current + delta * 10 });
+    const { zoomPercent } = this.s.settings.apply({ zoomPercent: delta === 0 ? 100 : current + delta * 10 });
+    const tab = this.active();
+    const onRouterPage = !!tab && this.kindOf(tab) === 'router';
+    const open = this.overlay.kind;
+    if (open !== null && open !== 'toast' && open !== 'mainMenu') return; // never queue it behind a dialog or find
+    if (!onRouterPage) this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}% — for router pages` });
+    else if (source === 'input' && open !== 'mainMenu') this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}%` });
   }
 
   fullscreen(): void {
+    this.overlay.dismiss(); // the menu would hide the change
     this.window.setFullScreen(!this.window.isFullScreen());
   }
 
+  /**
+   * The system print dialog of the router page. It lives outside the window (Windows 11 hosts it in
+   * another process; Electron 22 opens it without an owner), so it can end up behind the app: say that it
+   * was asked for, and report what happened.
+   */
   print(): void {
     const tab = this.active();
     const wc = tab && this.kindOf(tab) === 'router' ? this.routerContents(tab) : undefined;
     this.overlay.dismiss(); // first: a toast waits behind an open menu
-    if (!wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
-    wc.print({});
+    if (!tab || !wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
+    const failed = (why: string) => {
+      this.s.log(`print failed: ${why}`);
+      if (!tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: 'Printing failed — check the printer' });
+    };
+    this.window.focus(); // the dialog takes the foreground from the focused window
+    wc.focus();
+    this.toast({
+      tone: 'ok',
+      text: this.s.compat.caps.webContentsView ? 'Opening the print window…' : 'Print window opening — see the taskbar',
+    });
+    this.s.log('print: asked for the print dialog');
+    try {
+      wc.print({}, (success: boolean, reason: string) => {
+        if (success) this.s.log('print: sent to the printer');
+        else if (/cancel/i.test(reason)) this.s.log('print: cancelled');
+        else failed(reason || 'no reason given');
+      });
+    } catch (e) {
+      failed((e as Error).message);
+    }
   }
 
   /** "Help and feedback" / F1: the welcome tour. */
@@ -1211,9 +1353,39 @@ export class AppWindow {
   /** App-wide settings changed. */
   onSettings(): void {
     this.applyBackground();
-    const zoom = this.s.settings.get().zoomPercent / 100;
-    for (const t of this.tabs) this.routerContents(t)?.setZoomFactor(zoom);
+    for (const t of this.tabs) this.applyZoom(this.routerContents(t));
     this.emit('settings.onChange', this.s.settings.get());
+  }
+
+  // ---------------------------------------------------------------- mouse
+
+  /**
+   * Back / forward of the tab. Over a router page with history of its own Chromium already moves that
+   * history, so doing it here too would jump two pages. Everywhere else nothing moves unless we do.
+   * Runs inside the window procedure: decide now, act later (navigating can destroy views).
+   */
+  private sideButton(button: SideButton, source: SideButtonSource): void {
+    const kind = this.overlay.kind;
+    if (this.disposed || kind === 'confirmSignIn' || kind === 'routerDialog') return;
+    const wc = source === 'message' && this.cursorOverRouter() ? this.activeRouterContents() : undefined;
+    const history = wc && this.s.compat.history(wc);
+    if (history && (button === 'back' ? history.canGoBack() : history.canGoForward())) return;
+    setImmediate(() => {
+      if (this.disposed) return;
+      this.overlay.dismiss();
+      this.run(button);
+    });
+  }
+
+  private cursorOverRouter(): boolean {
+    const tab = this.active();
+    if (!tab || this.kindOf(tab) !== 'router') return false;
+    const cursor = this.s.test.cursor?.() ?? screen.getCursorScreenPoint();
+    const content = this.window.getContentBounds();
+    const x = cursor.x - content.x;
+    const y = cursor.y - content.y;
+    const inside = (r: Rect | undefined) => !!r && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+    return inside(this.lastBounds.router) && !(this.overlayShown && inside(this.lastBounds.overlay));
   }
 
   // ---------------------------------------------------------------- keyboard
@@ -1271,11 +1443,11 @@ export class AppWindow {
       case 'forward':
         return this.forward();
       case 'zoomIn':
-        return this.zoom(1);
+        return this.zoom(1, 'input');
       case 'zoomOut':
-        return this.zoom(-1);
+        return this.zoom(-1, 'input');
       case 'zoomReset':
-        return this.zoom(0);
+        return this.zoom(0, 'input');
       case 'fullscreen':
         return this.fullscreen();
     }

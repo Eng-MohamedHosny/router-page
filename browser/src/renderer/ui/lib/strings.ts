@@ -234,3 +234,8 @@ export const S = {
   findNext: 'Next match',
   findClose: 'Close find bar',
 } as const;
+
+// ---- chrome: tab strip (kept as its own block so parallel string edits do not collide)
+export const SC = {
+  home: 'Home (start page)',
+} as const;

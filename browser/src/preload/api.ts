@@ -11,7 +11,7 @@ export const API = {
   routers: ['list', 'save', 'remove', 'forgetSignIn', 'check', 'onChange', 'onStatus', 'copyIp'],
   network: ['info', 'scan'],
   nav: ['open', 'openRouter', 'back', 'forward', 'reload', 'home', 'showPage', 'useFoundIp'],
-  tabs: ['newTab', 'close', 'activate', 'onChange'],
+  tabs: ['newTab', 'close', 'activate', 'move', 'detach', 'onChange'],
   screen: ['getCurrent', 'onRoute', 'onProgress', 'onError', 'onBanner'],
   overlay: ['open', 'onRequest', 'onOpenChange', 'close', 'toast', 'respondSignIn'],
   find: ['open', 'query', 'next', 'prev', 'close', 'onResult'],

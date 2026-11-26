@@ -3,8 +3,8 @@
  * routers, reachability polling, the network scan, and routing the router session's events (401,
  * responses, blocked navigations) to the window that owns the view.
  */
-import { app, clipboard, ipcMain, nativeTheme, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import type { FoundRouter, InternalPage, RouterStatus, SettingsSection, UiRole } from '../../shared/contract';
+import { app, clipboard, ipcMain, nativeTheme, screen, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import type { FoundRouter, RouterStatus, UiRole } from '../../shared/contract';
 import { allMethods, INVOKE, isEvent } from '../../preload/api';
 import { isMethodAllowed } from '../ipc-guard';
 import type { NavigationDecision } from '../net-policy';
@@ -14,19 +14,22 @@ import { reach } from '../net/reach';
 import { scanCandidates, scanNetwork } from '../net/scan';
 import type { AuthChallenge } from '../signin/session';
 import * as v from '../validate';
-import { AppWindow, type OpenRequest, type WindowHost } from './window';
+import { AppWindow, MAX_TABS, type OpenRequest, type WindowHost, type WindowStart } from './window';
 import { replay } from './replay';
+import { resolveDrop, tearOffPosition, type DropCandidate } from './tab-drag';
 import type { Services } from './services';
 
 const POLL_MS = 10_000;
 const CHECK_TIMEOUT_MS = 2500;
-const MAX_WINDOWS = 8;
-
+export const MAX_WINDOWS = 8;
+const TOO_MANY_WINDOWS = 'Too many windows are open';
 
 type Handler = (w: AppWindow, args: unknown[]) => unknown;
 
 export class WindowManager implements WindowHost {
   private readonly windows = new Map<number, AppWindow>();
+  /** window ids, the most recently focused first: which window is on top where two overlap */
+  private recent: number[] = [];
   private nextId = 1;
   private readonly statuses = new Map<string, RouterStatus>();
   private poll: ReturnType<typeof setInterval> | undefined;
@@ -66,17 +69,24 @@ export class WindowManager implements WindowHost {
 
   // ---------------------------------------------------------------- windows
 
-  createWindow(open?: OpenRequest | { page: InternalPage; section?: SettingsSection }): AppWindow {
+  createWindow(open?: WindowStart): AppWindow {
     if (this.windows.size >= MAX_WINDOWS) {
-      const last = [...this.windows.values()].at(-1)!;
-      last.window.focus();
-      return last;
+      // refused, and said so where the user is: never open the request in some other window
+      const current = this.byRecency()[0]!;
+      current.toast({ tone: 'bad', text: TOO_MANY_WINDOWS });
+      return current;
     }
     const id = this.nextId++;
     const w = new AppWindow(id, this.s, this, open);
     this.windows.set(id, w);
+    this.recent.unshift(id);
+    w.window.on('focus', () => (this.recent = [id, ...this.recent.filter((x) => x !== id)]));
     w.window.once('show', () => this.onWindowShown?.());
     return w;
+  }
+
+  private byRecency(): AppWindow[] {
+    return this.recent.flatMap((id) => this.windows.get(id) ?? []);
   }
 
   all(): AppWindow[] {
@@ -85,6 +95,61 @@ export class WindowManager implements WindowHost {
 
   closed(win: AppWindow): void {
     this.windows.delete(win.id);
+    this.recent = this.recent.filter((x) => x !== win.id);
+  }
+
+  // ---------------------------------------------------------------- dragging a tab out of its strip
+
+  /**
+   * The chrome view of `source` says its tab was dropped outside its strip. Where it goes is decided here,
+   * from the cursor: onto another window's strip, into a new window, or (the only tab) the window moves.
+   */
+  async detachTab(source: AppWindow, tabId: string): Promise<void> {
+    if (!source.canRelease(tabId)) return;
+    const cursor = this.s.test.cursor?.() ?? screen.getCursorScreenPoint();
+    const drop = resolveDrop(cursor, this.dropCandidates(source));
+    if (drop.kind === 'strip') {
+      if (drop.window === source) return source.moveTab(tabId, drop.index);
+      if (drop.window.tabCount >= MAX_TABS) return drop.window.toast({ tone: 'bad', text: 'Too many tabs are open' });
+      return this.transferTab(source, tabId, drop.window, drop.index);
+    }
+    const win = source.window;
+    const size = win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds();
+    const position = tearOffPosition(cursor, size, screen.getDisplayNearestPoint(cursor).workArea);
+    if (source.tabCount === 1) {
+      if (win.isFullScreen()) return;
+      if (win.isMaximized()) win.unmaximize();
+      win.setPosition(position.x, position.y);
+      return;
+    }
+    if (this.windows.size >= MAX_WINDOWS) return source.toast({ tone: 'bad', text: TOO_MANY_WINDOWS });
+    const target = this.createWindow({ bounds: { ...position, width: size.width, height: size.height } });
+    return this.transferTab(source, tabId, target, 0);
+  }
+
+  /** The source first (the drag started on top of it), then the others by how recently they had focus. */
+  private dropCandidates(source: AppWindow): DropCandidate<AppWindow>[] {
+    return [source, ...this.byRecency().filter((w) => w !== source)]
+      .filter((w) => !w.window.isDestroyed() && w.window.isVisible() && !w.window.isMinimized())
+      .map((w) => ({ window: w, bounds: w.window.getContentBounds(), tabs: w.tabCount }));
+  }
+
+  /** Moves a tab with its live router view. The view leaves the source before an empty source closes. */
+  private async transferTab(from: AppWindow, tabId: string, to: AppWindow, index: number): Promise<void> {
+    const released = from.releaseTab(tabId, to);
+    if (!released) return;
+    const { tab } = released;
+    let attached = released.attached;
+    if (attached && tab.view) attached = await this.s.compat.moveView(from.window, to.window, tab.view, to.routerBounds());
+    if (to.window.isDestroyed()) {
+      // the target was closed meanwhile: the tab stays where it was
+      if (!from.window.isDestroyed()) from.adoptTab(tab, from.tabCount, false);
+      else if (tab.view) this.s.compat.destroyView(to.window, tab.view);
+      return;
+    }
+    to.adoptTab(tab, index, attached);
+    if (to.window.isVisible()) to.window.focus();
+    if (!from.window.isDestroyed() && !from.tabCount) from.window.close();
   }
 
   ipInUse(ip: string, except: object): boolean {
@@ -282,6 +347,15 @@ export class WindowManager implements WindowHost {
       'tabs.activate': (w, [x]) => {
         const id = tabId(x);
         if (id) w.activate(id);
+      },
+      // both act on the CALLER's tabs only; the chrome never names a window
+      'tabs.move': (w, [x, index]) => {
+        const id = tabId(x);
+        if (id && Number.isInteger(index)) w.moveTab(id, index as number);
+      },
+      'tabs.detach': (w, [x]) => {
+        const id = tabId(x);
+        if (id) void this.detachTab(w, id).catch((e) => s.log(`tab detach failed: ${(e as Error).stack ?? e}`));
       },
       'screen.getCurrent': (w) => w.screenState(),
       'overlay.open': (w, [raw]) => {

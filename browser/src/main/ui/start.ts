@@ -55,11 +55,13 @@ export function startUi(o: StartOptions): UiApp {
   const testMode = o.config.testMode;
   // test-only overrides: none of them is read in production
   let fakeNetwork: NetworkInfo | undefined;
+  let fakeCursor: { x: number; y: number } | undefined;
   const test: TestOptions = {
     ports: testMode ? parseTestPorts(o.env.ROUTERPAGE_TEST_PORTS) : new Map(),
     stageFloorMs: testMode ? Number(o.env.ROUTERPAGE_TEST_STAGE_MS) || 0 : 0,
     ...(testMode && o.env.ROUTERPAGE_TEST_SCAN ? { scanCandidates: o.env.ROUTERPAGE_TEST_SCAN.split(',') } : {}),
     network: () => fakeNetwork,
+    cursor: () => (testMode ? fakeCursor : undefined),
   };
   const readNetwork = createNetworkReader();
   const network = () => (testMode && fakeNetwork ? Promise.resolve(fakeNetwork) : readNetwork());
@@ -147,6 +149,7 @@ export function startUi(o: StartOptions): UiApp {
       services,
       nativeTheme,
       setNetwork: (n: NetworkInfo | undefined) => (fakeNetwork = n),
+      setCursor: (p: { x: number; y: number } | undefined) => (fakeCursor = p),
       credentialsFile: path.join(userDataDir, 'routers.json'),
     },
   };

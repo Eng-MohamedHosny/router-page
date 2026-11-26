@@ -81,6 +81,11 @@ export interface Compat {
   detachView(win: BrowserWindow, view: CompatView): void;
   /** Moves an attached view to the top of the z-order. */
   raiseView(win: BrowserWindow, view: CompatView): void;
+  /**
+   * Moves a view, with its live webContents, from one window to another and gives it `bounds` there; the
+   * caller restores the z-order (its own layout). false = the target or the view went away on the way.
+   */
+  moveView(from: BrowserWindow, to: BrowserWindow, view: CompatView, bounds: Rectangle): Promise<boolean>;
   /** Background of the view itself; '#00000000' makes it see-through (the overlay). */
   setViewBackground(view: CompatView, color: string): void;
   /** Detaches the view and closes its webContents (neither class does that when the window closes). */
@@ -95,7 +100,7 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
   const ViewClass = caps.webContentsView ? electron.WebContentsView : electron.BrowserView;
   if (!ViewClass) throw new Error('Neither WebContentsView nor BrowserView is available in this Electron build');
 
-  return {
+  const compat: Compat = {
     caps,
     describe() {
       return [
@@ -138,6 +143,16 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       } else {
         (win as unknown as { setTopBrowserView(v: unknown): void }).setTopBrowserView(view.native);
       }
+    },
+
+    async moveView(from, to, view, bounds) {
+      compat.detachView(from, view);
+      // a BrowserView must be fully released by its old window before another one may take it
+      if (view.kind === 'BrowserView') await new Promise<void>((resolve) => setImmediate(resolve));
+      if (to.isDestroyed() || view.webContents.isDestroyed()) return false;
+      compat.attachView(to, view);
+      view.setBounds(bounds);
+      return true;
     },
 
     setViewBackground(view, color) {
@@ -191,4 +206,5 @@ export function createCompat(electron: ElectronLike, versions: { electron?: stri
       if (caps.willFrameNavigate) on('will-frame-navigate', (e, url) => handler(e, navigationUrl(e, url), 'frame-navigate'));
     },
   };
+  return compat;
 }

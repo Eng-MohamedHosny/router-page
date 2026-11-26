@@ -370,6 +370,15 @@ export class Hub {
       this.pushTab();
     },
     'tabs.activate': (id: string) => { this.active = id; this.pushTab(); },
+    'tabs.move': (id: string, index: number) => {
+      const i = this.tabs.findIndex((t) => t.id === id);
+      if (i < 0) return;
+      const [t] = this.tabs.splice(i, 1);
+      this.tabs.splice(Math.max(0, Math.min(index, this.tabs.length)), 0, t);
+      this.pushTab();
+    },
+    // the preview has one window: a tab dropped outside the strip stays
+    'tabs.detach': () => this.pushTab(),
     'tabs.onChange': (cb: (t: TabInfo[]) => void) => { const off = this.on('tabs', cb as (v: unknown) => void); queueMicrotask(() => cb(clone(this.tabInfos()))); return off; },
     'screen.getCurrent': () => this.screenState(),
     // ScreenState has no route, so a freshly mounted page learns it from the first push (see FIDELITY.md)

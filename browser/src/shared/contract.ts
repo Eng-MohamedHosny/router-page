@@ -1,8 +1,12 @@
 /**
- * UI <-> main-process contract (v2.1; v2 was frozen after debate round 6). THE single source of truth shared by:
+ * UI <-> main-process contract (v2.2; v2 was frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
+ *
+ * v2.2 (tab dragging):
+ *   - chrome: tabs.move (reorder in its window) and tabs.detach (dropped outside its strip; main decides
+ *     where it goes from the cursor, the renderer never names a window)
  *
  * v2.1 (integration):
  *   - the page role may call routers.save (onboarding saves inside the page view)
@@ -325,6 +329,10 @@ export interface RpBridge {
     newTab(): void;
     close(id: string): void;
     activate(id: string): void;
+    /** puts the tab at `index` of this window's strip */
+    move(id: string, index: number): void;
+    /** the tab was dragged out of the strip and dropped: another window's strip, or a new window */
+    detach(id: string): void;
     onChange(cb: (tabs: TabInfo[]) => void): Unsubscribe;
   };
   /** pushes for the content screens of the ACTIVE tab */
@@ -393,7 +401,7 @@ export type UiRole = 'chrome' | 'page' | 'overlay';
 export const ROLE_API: Record<UiRole, readonly string[]> = {
   chrome: [
     'app.info', 'settings.get', 'settings.set:appearance', 'settings.onChange',
-    'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.onChange',
+    'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.move', 'tabs.detach', 'tabs.onChange',
     'nav.open', 'nav.back', 'nav.forward', 'nav.reload', 'nav.home', 'nav.showPage',
     'screen.getCurrent', 'screen.onBanner',
     'overlay.open:mainMenu', 'overlay.open:diagnostics', 'overlay.onOpenChange',

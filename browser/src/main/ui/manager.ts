@@ -16,7 +16,8 @@ import type { AuthChallenge } from '../signin/session';
 import * as v from '../validate';
 import { AppWindow, MAX_TABS, type OpenRequest, type WindowHost, type WindowStart } from './window';
 import { replay } from './replay';
-import { resolveDrop, tearOffPosition, type DropCandidate } from './tab-drag';
+import { dragAction, resolveDrop, tearOffPosition, type DropCandidate } from './tab-drag';
+import { DragPreview } from './drag-preview';
 import type { Services } from './services';
 
 const POLL_MS = 10_000;
@@ -38,8 +39,11 @@ export class WindowManager implements WindowHost {
   private scanning: Promise<FoundRouter[]> | undefined;
   onSandboxReport?: (r: { sandboxed: boolean; contextIsolated: boolean }) => void;
   onWindowShown?: () => void;
+  /** the card that follows the cursor while a tab is held outside its strip */
+  readonly dragPreview: DragPreview;
 
   constructor(private readonly s: Services) {
+    this.dragPreview = new DragPreview(s);
     this.registerIpc();
     s.settings.onChange((next, previous) => {
       const a = next.security;
@@ -65,6 +69,7 @@ export class WindowManager implements WindowHost {
   dispose(): void {
     clearInterval(this.poll);
     clearTimeout(this.pollSoon);
+    this.dragPreview.destroy();
   }
 
   // ---------------------------------------------------------------- windows
@@ -96,17 +101,44 @@ export class WindowManager implements WindowHost {
   closed(win: AppWindow): void {
     this.windows.delete(win.id);
     this.recent = this.recent.filter((x) => x !== win.id);
+    // the preview is a window too: left alive it would keep the app running after its last window
+    if (!this.windows.size || this.dragPreview.owner === win) this.dragPreview.destroy();
   }
 
   // ---------------------------------------------------------------- dragging a tab out of its strip
+
+  /**
+   * The chrome view of `source` says its dragged tab is outside the strip (or, with null, no longer is). The
+   * card's place and words come from the cursor, read here on every frame.
+   */
+  previewDrag(source: AppWindow, tabId: string | null): void {
+    const tab = tabId === null || !source.canRelease(tabId) ? undefined : source.tabInfos().find((t) => t.id === tabId);
+    if (!tab) {
+      if (this.dragPreview.owner === source) this.dragPreview.hide();
+      return;
+    }
+    const icon = tab.view === 'internal' && tab.page === 'settings' ? 'gear' : 'router';
+    this.dragPreview.follow(source, { title: tab.title, icon }, () => {
+      if (source.window.isDestroyed()) return null;
+      const cursor = this.cursor();
+      const drop = resolveDrop(cursor, this.dropCandidates(source));
+      const action = dragAction(drop, source, source.tabCount, source.window.isFullScreen());
+      return { cursor, action };
+    });
+  }
+
+  private cursor(): { x: number; y: number } {
+    return this.s.test.cursor?.() ?? screen.getCursorScreenPoint();
+  }
 
   /**
    * The chrome view of `source` says its tab was dropped outside its strip. Where it goes is decided here,
    * from the cursor: onto another window's strip, into a new window, or (the only tab) the window moves.
    */
   async detachTab(source: AppWindow, tabId: string): Promise<void> {
+    if (this.dragPreview.owner === source) this.dragPreview.hide();
     if (!source.canRelease(tabId)) return;
-    const cursor = this.s.test.cursor?.() ?? screen.getCursorScreenPoint();
+    const cursor = this.cursor();
     const drop = resolveDrop(cursor, this.dropCandidates(source));
     if (drop.kind === 'strip') {
       if (drop.window === source) return source.moveTab(tabId, drop.index);
@@ -357,6 +389,7 @@ export class WindowManager implements WindowHost {
         const id = tabId(x);
         if (id) void this.detachTab(w, id).catch((e) => s.log(`tab detach failed: ${(e as Error).stack ?? e}`));
       },
+      'tabs.dragPreview': (w, [x]) => this.previewDrag(w, tabId(x)),
       'screen.getCurrent': (w) => w.screenState(),
       'overlay.open': (w, [raw]) => {
         const req = v.overlayRequest(raw);

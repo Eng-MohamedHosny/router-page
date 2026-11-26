@@ -62,6 +62,7 @@ export function startUi(o: StartOptions): UiApp {
     ...(testMode && o.env.ROUTERPAGE_TEST_SCAN ? { scanCandidates: o.env.ROUTERPAGE_TEST_SCAN.split(',') } : {}),
     network: () => fakeNetwork,
     cursor: () => (testMode ? fakeCursor : undefined),
+    solidPreview: testMode && o.env.ROUTERPAGE_TEST_SOLID_PREVIEW === '1',
   };
   const readNetwork = createNetworkReader();
   const network = () => (testMode && fakeNetwork ? Promise.resolve(fakeNetwork) : readNetwork());

@@ -13,6 +13,8 @@ export interface DragActions {
   activate(id: string): void;
   move(id: string, index: number): void;
   detach(id: string): void;
+  /** the dragged tab left the strip (its id) or came back / was let go (null): main shows the preview */
+  preview(id: string | null): void;
   /** the press is over: render what was held back */
   done(): void;
 }
@@ -58,7 +60,9 @@ export function createTabDrag(actions: DragActions) {
   function follow(p: Press, e: PointerEvent): void {
     const own = p.boxes[p.from];
     if (!own) return;
-    p.out = e.clientY < -TEAR || e.clientY > TAB_STRIP_HEIGHT + TEAR || e.clientX < -TEAR || e.clientX > window.innerWidth + TEAR;
+    const out = e.clientY < -TEAR || e.clientY > TAB_STRIP_HEIGHT + TEAR || e.clientX < -TEAR || e.clientX > window.innerWidth + TEAR;
+    if (out !== p.out) actions.preview(out ? p.id : null);
+    p.out = out;
     p.el.classList.toggle('detaching', p.out);
     const first = p.boxes[0]!;
     const last = p.boxes[p.boxes.length - 1]!;
@@ -92,6 +96,7 @@ export function createTabDrag(actions: DragActions) {
     window.removeEventListener('keydown', onKey, true);
     // a plain click: its click event is still to come, so the DOM must not be replaced yet
     if (!p.moved) return void setTimeout(actions.done, 0);
+    if (p.out) actions.preview(null);
     if (commit && p.out) actions.detach(p.id);
     else if (commit && p.to !== p.from) actions.move(p.id, p.to);
     actions.done();

@@ -56,3 +56,26 @@ export function tearOffPosition(cursor: Point, size: { width: number; height: nu
     y: Math.round(Math.max(work.y, Math.min(y, work.y + work.height - TAB_STRIP_HEIGHT))),
   };
 }
+
+// ------------------------------------------------------------------ the floating preview of a torn-out tab
+
+/** What letting go right now would do; null = nothing to announce (it goes back into its own strip). */
+export type DragAction = 'newWindow' | 'thisWindow' | 'move';
+
+export function dragAction<T>(drop: Drop<T>, source: T, tabs: number, fullScreen: boolean): DragAction | null {
+  if (drop.kind === 'strip') return drop.window === source ? null : 'thisWindow';
+  // the only tab takes its window with it (a full-screen one stays put): no new window appears
+  if (tabs === 1) return fullScreen ? null : 'move';
+  return 'newWindow';
+}
+
+/** The card hangs below and right of the cursor, flipping to the other side at a screen edge. */
+export const PREVIEW_OFFSET = { x: 14, y: 18 } as const;
+
+export function previewPosition(cursor: Point, card: { width: number; height: number }, work: Rect): Point {
+  const right = cursor.x + PREVIEW_OFFSET.x;
+  const below = cursor.y + PREVIEW_OFFSET.y;
+  const x = right + card.width <= work.x + work.width ? right : cursor.x - PREVIEW_OFFSET.x - card.width;
+  const y = below + card.height <= work.y + work.height ? below : cursor.y - PREVIEW_OFFSET.y - card.height;
+  return { x: Math.round(Math.max(work.x, x)), y: Math.round(Math.max(work.y, y)) };
+}

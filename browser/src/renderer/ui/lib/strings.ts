@@ -240,4 +240,5 @@ export const S = {
 // ---- chrome: tab strip (kept as its own block so parallel string edits do not collide)
 export const SC = {
   home: 'Home (start page)',
+  drag: { newWindow: 'Move to new window', thisWindow: 'Move to this window', move: 'Move window here' },
 } as const;

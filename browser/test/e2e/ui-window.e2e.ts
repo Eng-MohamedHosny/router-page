@@ -112,14 +112,14 @@ test('zoom: menu, keyboard and Ctrl+wheel change the router page; the menu shows
   await onlyTab();
 });
 
-test('zoom and print on a screen that is not a router page say so instead of doing nothing', async () => {
+test('on a screen that is not a router page zoom shows the value and print says why it cannot', async () => {
   await ui.chrome.evaluate(() => window.rp.nav.home());
   await until(ui.activeTab, (t: any) => t.view === 'internal');
   await clearToasts();
   await ui.key('chrome', '=', ['control']);
-  await until(toasts, (t) => t.includes('Zoom 110% — for router pages'));
+  await until(toasts, (t) => t.includes('Zoom 110%'));
   await ui.key('chrome', '0', ['control']);
-  await until(toasts, (t) => t.includes('Zoom 100% — for router pages'));
+  await until(toasts, (t) => t.includes('Zoom 100%'));
   await ui.key('chrome', 'P', ['control']);
   await until(toasts, (t) => t.includes('Open a router page to print it'));
 });

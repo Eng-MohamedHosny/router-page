@@ -107,6 +107,22 @@ input:focus-visible { outline: none; }
 .chip svg, .add-found svg { flex: none; color: var(--rp-accent); }
 .chip.find-btn, .add-found { color: var(--rp-accent); font-weight: 700; }
 .chip.find-btn { margin-inline-start: auto; }
+/* The scan chips ("Find my router" / "Scan again", "Add router") have a gradient edge: a conic gradient on a
+   pseudo-element, masked down to a 1.5px ring so the glass inside stays glass. It turns while hovered.
+   @property and mask-composite: both fine on Chromium 108. */
+@property --rp-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.chip.find-btn, .add-found { position: relative; border-color: transparent; }
+.chip.find-btn::before, .add-found::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from calc(var(--rp-turn) + 230deg), var(--rp-edgeA), var(--rp-edgeB) 22%, var(--rp-edgeC) 45%, var(--rp-edgeA) 60%, var(--rp-edgeB) 76%, var(--rp-edgeC) 90%, var(--rp-edgeA));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.chip.find-btn:hover:not(:disabled)::before, .add-found:hover:not(:disabled)::before { animation: rp-turn 4s linear infinite; }
+@keyframes rp-turn { to { --rp-turn: 360deg; } }
+/* edge colours per theme: the accent, a complementary tint, and a faint accent between them */
+html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"], html:not([data-theme]) { --rp-edgeA: #0A7CC2; --rp-edgeB: #14BFC4; --rp-edgeC: rgba(10,124,194,.22); }
+html[data-theme="sky"][data-mode="dark"] { --rp-edgeA: #5CC6FF; --rp-edgeB: #7CF2D8; --rp-edgeC: rgba(92,198,255,.20); }
+html[data-theme="midnight"][data-mode="dark"] { --rp-edgeA: #6CC4FF; --rp-edgeB: #46E0D2; --rp-edgeC: rgba(108,196,255,.20); }
+html[data-theme="violet"][data-mode="light"] { --rp-edgeA: #5B3DF5; --rp-edgeB: #16B3CE; --rp-edgeC: rgba(91,61,245,.22); }
+html[data-theme="violet"][data-mode="dark"] { --rp-edgeA: #9D8CFF; --rp-edgeB: #62DCEF; --rp-edgeC: rgba(157,140,255,.20); }
 .switch { width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; justify-content: flex-start; background: var(--rp-track); transition: background .2s; }
 .switch[aria-checked="true"] { background: var(--rp-accent); justify-content: flex-end; }
 .switch span { width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
@@ -490,11 +506,11 @@ input:focus-visible { outline: none; }
 .rp-lowres .glass, .rp-lowres .mini, .rp-lowres .search, .rp-lowres .addr, .rp-lowres .tabs, .rp-lowres .toolbar, .rp-lowres .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .rp-lowres .glass, .rp-lowres .mini { background: var(--rp-dialog); }
 .rp-lowres .bgfx { display: none; }
-.rp-lowres *:not(.spin) { animation: none !important; }
+.rp-lowres *:not(.spin), .rp-lowres .chip::before, .rp-lowres .add-found::before { animation: none !important; }
 .rp-lowres .p-boot b, .rp-lowres .p-chase b, .rp-lowres .p-traffic b { opacity: .55; }
 .rp-lowres .p-boot i, .rp-lowres .p-traffic i { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  *:not(.spin) { animation: none !important; transition: none !important; }
+  *:not(.spin), .chip::before, .add-found::before { animation: none !important; transition: none !important; }
   .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover { transform: none; }
 }
 

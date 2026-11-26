@@ -344,6 +344,20 @@ test('start page: "Find my router" scans and a result opens the device', async (
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('Home router 2');
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('TLS 1.0');
   await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
+  // the chip's gradient edge turns under the pointer only, and never in low-resource mode
+  const chip = page.getByRole('button', { name: 'Scan again' });
+  const edge = () => chip.evaluate((el) => {
+    const s = getComputedStyle(el, '::before');
+    return { gradient: s.backgroundImage.startsWith('conic-gradient'), animation: s.animationName };
+  });
+  await page.mouse.move(2, 2);
+  expect(await edge()).toEqual({ gradient: true, animation: 'none' });
+  await chip.hover();
+  const lowres = await page.locator('html').evaluate((el) => el.classList.contains('rp-lowres'));
+  expect(await edge()).toEqual({ gradient: true, animation: lowres ? 'none' : 'rp-turn' });
+  await page.locator('html').evaluate((el) => el.classList.add('rp-lowres'));
+  expect(await edge()).toEqual({ gradient: true, animation: 'none' });
+  await page.locator('html').evaluate((el, was) => el.classList.toggle('rp-lowres', was), lowres);
   await page.locator('.scan-panel .found-row').first().click();
   await ui.waitView('router');
 });

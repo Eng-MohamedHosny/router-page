@@ -34,7 +34,7 @@ import type { NavigationDecision } from '../net-policy';
 import { tlsLabel } from '../net/format';
 import { codeForNetError, runOpen, type LoadResult } from '../open/pipeline';
 import { parseTarget, recentAddress, type Target } from '../open/target';
-import { CAPTCHA_TEXT, FAILED_TEXT, UNCERTAIN_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
+import { BUSY_TEXT, CAPTCHA_TEXT, FAILED_TEXT, UNCERTAIN_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
 import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
 import { OverlayController, type OverlayHost } from './overlay';
@@ -1116,6 +1116,9 @@ export class AppWindow {
         },
         onCaptcha: () => {
           if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: CAPTCHA_TEXT });
+        },
+        onBusy: () => {
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: BUSY_TEXT });
         },
         models: s.signInModels,
         confirm: (request) => tab.owner.confirmSignIn(tab, seq, request),

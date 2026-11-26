@@ -20,7 +20,8 @@ export type ProbeVerdict = 'ok' | 'wait' | 'signed-in' | 'captcha' | 'origin' | 
 /** 'disabled': the page did not accept the input (its button stayed disabled); nothing was sent */
 export type ScriptVerdict = 'ok' | 'origin' | 'dom' | 'disabled';
 
-export type VerifyState = 'logged-in' | 'failed' | 'login-form' | 'pending';
+/** 'busy': the router refused because another session is signed in (one admin at a time); not a wrong password */
+export type VerifyState = 'logged-in' | 'failed' | 'busy' | 'login-form' | 'pending';
 
 export interface SignInModel {
   id: string;

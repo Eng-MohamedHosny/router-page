@@ -75,6 +75,8 @@ export interface SignInDeps {
   onUnsupported?: () => void;
   /** the login form also asks for a code (at most once per open; no attempt is used) */
   onCaptcha?: () => void;
+  /** the router allows one session and another one is open: not a wrong password */
+  onBusy?: () => void;
   /** generic: how far apart the two looks that must agree are */
   genericGapMs?: number;
   /** generic: how long the password box may stay, with no reload, before the sign-in counts as failed */
@@ -111,6 +113,7 @@ export const FAILED_TEXT = 'Saved sign-in failed — sign in manually';
 export const UNSUPPORTED_TEXT = 'Auto sign-in isn’t supported for this router yet';
 export const UNCERTAIN_TEXT = "Couldn't confirm sign-in — check the page";
 export const CAPTCHA_TEXT = 'This router asks for a code — sign in manually';
+export const BUSY_TEXT = 'Signed in elsewhere — sign out there or wait';
 
 /** main frame only; hidden password boxes (settings pages keep some) do not count */
 const hasPasswordBox = (origin: string) => `(function () {
@@ -323,7 +326,12 @@ export class SignInSession {
     const ok = model.verifyStateScript
       ? await this.verifyState(page, model.verifyStateScript(origin), origin, navigated, verifyMs)
       : await this.verifyForm(page, model, origin, navigated, verifyMs);
-    if (ok) this.succeed(auth);
+    if (ok === 'busy') {
+      // the password was not judged: nothing is paused, the next open tries again
+      auth.unpin();
+      this.deps.onBusy?.();
+      this.finish('skipped', 'the router has another session open');
+    } else if (ok) this.succeed(auth);
     else this.fail(auth, 'the router stayed on the sign-in page');
     return this.result!;
   }
@@ -438,7 +446,7 @@ export class SignInSession {
     origin: string,
     first: Promise<PageNavigation | null>,
     verifyMs: number,
-  ): Promise<boolean> {
+  ): Promise<boolean | 'busy'> {
     const deadline = Date.now() + verifyMs;
     const settleMs = this.deps.settleMs ?? 1500;
     const interval = this.deps.probeIntervalMs ?? 150;
@@ -455,6 +463,7 @@ export class SignInSession {
       }
       const state = await withTimeout(page.evaluate(script), 2000).catch(() => 'pending');
       if (state === 'failed') return false;
+      if (state === 'busy') return 'busy';
       if (state !== 'logged-in') {
         loggedInSince = undefined;
         continue;

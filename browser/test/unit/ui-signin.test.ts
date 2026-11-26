@@ -527,6 +527,15 @@ describe('the sign-in session', () => {
     expect(store.get(routerId)!.lastSignInFailed).toBe(true);
   });
 
+  it('"busy" (one admin session at a time, another open): no failure, nothing paused, a notice', async () => {
+    const p = spa(['login-form', 'busy']);
+    let busy = 0;
+    const { s } = session({}, { models: [p.model], verifyTimeoutMs: 20_000, onBusy: () => busy++ });
+    expect(await s.runForm(p.page)).toBe('skipped');
+    expect(busy).toBe(1);
+    expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
+  });
+
   it('"logged-in" must hold: a bounce back to the form, a stuck form or a bad navigation are failures', async () => {
     for (const [states, navigations] of [
       [['logged-in', 'login-form'], []],

@@ -98,7 +98,12 @@ ${FAMILY}${FORM}
   if (login || document.getElementById('loginBtn')) {
     // "Invalid Username or Password", "locked", "duplicated login"... all appear as a .memo text
     var memos = document.querySelectorAll('#zypswd, #Login-login .memo');
-    for (var i = 0; i < memos.length; i++) if (memos[i].textContent.trim()) return 'failed';
+    for (var i = 0; i < memos.length; i++) {
+      var text = memos[i].textContent.trim();
+      // one admin session at a time: "This username is already in use." / "duplicated login"
+      if (/already in use|already logged|duplicat|another user|other user/i.test(text)) return 'busy';
+      if (text) return 'failed';
+    }
     return 'login-form';
   }
   var flag = null;

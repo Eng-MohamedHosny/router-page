@@ -1,4 +1,5 @@
 /** Overlay precedence, window geometry, shortcuts, the UI switch, the open pipeline and the report. */
+import { credits } from '../../src/main/ui/credits.ts';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { DiagnosticsInfo, OpenProgress } from '../../src/shared/contract.ts';
 import { OverlayController, TOAST_MS, type OverlayHost } from '../../src/main/ui/overlay.ts';
@@ -135,6 +136,16 @@ describe('shortcuts', () => {
     expect(key('KeyT', { control: true, alt: true })).toBeNull();
     expect(key('Delete')).toBeNull();
     expect(matchShortcut({ type: 'keyUp', code: 'KeyT', key: 't', control: true })).toBeNull();
+  });
+});
+
+describe('credits', () => {
+  it('both channels credit all three shipped router models (3D or their 2D renders); three.js on Modern only', () => {
+    for (const channel of ['modern', 'legacy'] as const) {
+      const authors = credits(channel).map((c) => c.author);
+      expect(authors).toEqual(expect.arrayContaining(['ReZuSZverus', 'AmrTi70', 'assetfactory', 'Tokotype']));
+      expect(authors.includes('three.js authors')).toBe(channel === 'modern');
+    }
   });
 });
 

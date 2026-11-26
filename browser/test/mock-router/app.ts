@@ -11,6 +11,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { handleGeneric, type GenericMock } from './generic.ts';
 
 export interface AppContext {
   scheme: 'http' | 'https';
@@ -24,6 +25,8 @@ export interface AppContext {
   stats?: { logins: number; authHeaders: number; lastLogin?: { user: string; password: string } };
   /** a ZyXEL-like single-page app instead of the HG531 pages (test/fixtures/zyxel) */
   zyxel?: { redirectToHttps?: boolean };
+  /** hand-written login and settings pages (generic.ts) instead of everything below */
+  generic?: GenericMock;
   /** extra pages: path -> HTML, served on both schemes */
   pages?: Record<string, string>;
 }
@@ -160,6 +163,7 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
   const cookies = parseCookies(req.headers.cookie);
   const loggedIn = !!cookies.SessionID && sessions.has(cookies.SessionID);
 
+  if (ctx.generic) return handleGeneric(ctx.generic, ctx.password ?? 'admin', ctx.stats, req, res);
   if (ctx.pages && Object.hasOwn(ctx.pages, route)) return html(res, ctx.pages[route]!);
   if (ctx.zyxel) {
     if (route === '/' || route === '/login') return html(res, fs.readFileSync(path.join(ZYXEL, 'index.html'), 'utf8'));

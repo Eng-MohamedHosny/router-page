@@ -109,6 +109,16 @@ describe('what a look after the submit means', () => {
     expect(diff(framed, says('0'), '0.1').newError).toBe(false);
   });
 
+  it('calls a smaller page with new error text and no box an error page', () => {
+    const gone = { docs: { '0': 2 }, passwords: [] };
+    const invalid = errs('Invalid password');
+    expect(diff(look(), look({ ...gone, elements: 4, errors: invalid })).errorPage).toBe(true);
+    expect(diff(look(), look({ ...gone, elements: 4 })).errorPage).toBe(false); // no error text
+    expect(diff(look(), look({ ...gone, elements: 40, errors: invalid })).errorPage).toBe(false); // not smaller
+    expect(diff(look({ errors: invalid }), look({ ...gone, elements: 4, errors: invalid })).errorPage).toBe(false); // not new
+    expect(diff(look(), look({ elements: 4, errors: invalid })).errorPage).toBe(false); // the box is still there
+  });
+
   it('looks for the sign-in box itself: another password box on the dashboard is not it', () => {
     expect(diff(look(), look()).password).toBe(true);
     expect(diff(look(), look({ passwords: [field('wifiKey')] })).password).toBe(false);
@@ -368,6 +378,14 @@ describe('the generic sign-in session', () => {
   it('a status page with error counters is a success', async () => {
     const w = run(page({ after: [{ ...DASHBOARD, errors: errs('0 errors', 'Failed packets: 0') }] }), { verifyTimeoutMs: 2000 });
     expect(await w.outcome).toBe('success');
+    expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
+  });
+
+  it('a smaller error page without the box is "uncertain", at once and with nothing remembered', async () => {
+    const after = [look({ docs: { '0': 2 }, elements: 4, passwords: [], errors: errs('Invalid password') })];
+    const w = run(page({ after }), { verifyTimeoutMs: 20_000 });
+    expect(await w.outcome).toBe('uncertain');
+    expect(store.get(routerId)!.genericForm).toBeUndefined();
     expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
   });
 

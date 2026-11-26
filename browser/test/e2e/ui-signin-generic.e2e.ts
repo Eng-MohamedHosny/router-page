@@ -176,6 +176,21 @@ test('captcha: its own notice once, no question, no attempt', async () => {
   expect(stored(id).lastSignInFailed).toBeFalsy();
 });
 
+test('errorpage, wrong password: an error page without the box is "uncertain", nothing remembered', async () => {
+  const id = await fresh('errorpage', { password: 'wrong-password' });
+  await answer((await question()).requestId, 'allow');
+  await until(toasts, (t) => t.includes(UNCERTAIN), 20_000);
+  expect(mock.stats.logins).toBe(1);
+  expect(await banner()).toMatchObject({ signedInAutomatically: false });
+  expect(stored(id).genericForm).toBeUndefined();
+  expect(stored(id).lastSignInFailed).toBeFalsy();
+  await open(id);
+  const request = await question();
+  expect(request.reason).toBe('generic-first-use');
+  await answer(request.requestId, 'deny');
+  expect(mock.stats.logins).toBe(1);
+});
+
 test('a dashboard that never arrives: "uncertain", nothing remembered, not disabled, asks again', async () => {
   const id = await fresh('slow');
   await answer((await question()).requestId, 'allow');

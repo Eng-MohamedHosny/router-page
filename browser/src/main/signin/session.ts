@@ -463,7 +463,8 @@ export class SignInSession {
 
   /**
    * Generic logins, judged from all same-origin frames. 'failed': the password box still there with a
-   * new error text beside it, back after a reload, or never leaving. 'success': the box gone AND a new document or a
+   * new error text beside it, back after a reload, or never leaving. A smaller page with new error text and no
+   * box is 'uncertain'. 'success': the box gone AND a new document or a
    * substantially different page, for the settle time. Anything else runs out as 'uncertain'.
    */
   private async verifyGeneric(
@@ -477,17 +478,18 @@ export class SignInSession {
     const interval = this.deps.probeIntervalMs ?? 150;
     let gone: number | undefined;
     let back: number | undefined;
+    let doubt: number | undefined;
     while (!this.cancelled && Date.now() - started < verifyMs) {
       await sleep(interval);
       const now = await look();
       const seen = now && diff(now);
       if (seen?.newError) return 'failed';
       if (!seen || seen.loading) {
-        gone = back = undefined;
+        gone = back = doubt = undefined;
         continue;
       }
       if (seen.password) {
-        gone = undefined;
+        gone = doubt = undefined;
         if (seen.formReloaded) {
           back ??= Date.now();
           if (Date.now() - back >= settleMs) return 'failed';
@@ -495,6 +497,13 @@ export class SignInSession {
         continue;
       }
       back = undefined;
+      if (seen.errorPage) {
+        gone = undefined;
+        doubt ??= Date.now();
+        if (Date.now() - doubt >= settleMs) return 'uncertain';
+        continue;
+      }
+      doubt = undefined;
       if (!seen.progressed) {
         gone = undefined;
         continue;

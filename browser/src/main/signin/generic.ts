@@ -62,6 +62,8 @@ export interface LookDiff {
   formReloaded: boolean;
   /** some document was replaced, or the page changed substantially */
   progressed: boolean;
+  /** the box is gone, new error text shows and the page is smaller than the login page: not a dashboard */
+  errorPage: boolean;
 }
 
 const MAX_TEXT = 200;
@@ -163,19 +165,25 @@ export function sameFingerprint(a: FormFingerprint, b: FormFingerprint): boolean
 const sameField = (a: FieldAttrs, b: FieldAttrs) =>
   a.name === b.name && a.id === b.id && a.placeholder === b.placeholder && a.autocomplete === b.autocomplete;
 
+/** a text in `now` more often than in `before` */
+function hasNew(before: string[], now: string[]): boolean {
+  const left = new Map<string, number>();
+  for (const t of before) left.set(t, (left.get(t) ?? 0) + 1);
+  return now.some((t) => {
+    const n = left.get(t) ?? 0;
+    left.set(t, n - 1);
+    return n <= 0;
+  });
+}
+
 export function compareLooks(before: PageLook, now: PageLook, form: FormDescription, chain: string): LookDiff {
   // Error text speaks about the sign-in only while its password box is still there, and only from the
   // form's own frame. Once the box is gone it is ignored: a status page is full of "0 errors".
   const password = now.passwords.some((p) => sameField(p, form.password));
-  const inFormFrame = (look: PageLook) => look.errors.filter((e) => e.at === chain).map((e) => e.text);
-  const seen = new Map<string, number>();
-  for (const t of inFormFrame(before)) seen.set(t, (seen.get(t) ?? 0) + 1);
-  let newError = false;
-  for (const t of inFormFrame(now)) {
-    const left = seen.get(t) ?? 0;
-    if (!left) newError = password;
-    else seen.set(t, left - 1);
-  }
+  const texts = (look: PageLook, at?: string) => look.errors.filter((e) => at === undefined || e.at === at).map((e) => e.text);
+  const newError = password && hasNew(texts(before, chain), texts(now, chain));
+  // "Invalid password, go back" without a box says nothing certain either way, but it is not success
+  const errorPage = !password && now.elements < before.elements && hasNew(texts(before), texts(now));
   const replaced = (key: string) => before.docs[key] !== now.docs[key];
   const reloaded = Object.keys({ ...before.docs, ...now.docs }).some(replaced);
   const substantial = Math.abs(now.elements - before.elements) >= Math.max(10, Math.ceil(before.elements * 0.3));
@@ -185,5 +193,6 @@ export function compareLooks(before: PageLook, now: PageLook, form: FormDescript
     password,
     formReloaded: replaced('0') || replaced(chain),
     progressed: reloaded || substantial,
+    errorPage,
   };
 }

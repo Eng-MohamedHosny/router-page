@@ -2,11 +2,10 @@
 import type { SavedRouter } from '../../../shared/contract';
 import { rp } from '../lib/app';
 import { iconSrc } from '../lib/catalog';
+import { quickChips } from '../lib/chips';
 import { h, icon } from '../lib/dom';
 import { S } from '../lib/strings';
-import { anchorFrom, type Ctx, footer, statusOf, viewTop } from './ctx';
-
-const COMMON_IPS = ['192.168.1.1', '192.168.0.1', '192.168.1.254', '10.0.0.1'];
+import { anchorFrom, type Ctx, footer, runScan, statusOf, viewTop } from './ctx';
 
 function openFromEvent(r: SavedRouter, e: MouseEvent): void {
   rp().nav.openRouter(r.id, e.ctrlKey || e.metaKey || e.button === 1 ? 'newTab' : e.shiftKey ? 'newWindow' : 'current');
@@ -25,16 +24,40 @@ function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
   else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left + 20, y: rr.top + 20 + viewTop(), width: 0, height: 0 } }); }
 }
 
+/** "Find my router" results: the same rows as onboarding step 3, and a click opens the device. */
+function scanPanel(c: Ctx): Node | null {
+  const { st } = c;
+  const scan: string | undefined = st.ui.scan;
+  if (!scan) return null;
+  const found = scan === 'done' ? st.scan ?? [] : [];
+  return h('div', { class: 'scan-panel', 'aria-live': 'polite' },
+    scan === 'busy' ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
+    : !found.length ? h('div', { class: 'found-note' }, S.scanEmpty)
+    : [h('span', { class: 'lbl' }, S.foundOnNetwork),
+      found.map((f) => {
+        const saved = f.savedId ? st.routers.find((r) => r.id === f.savedId) : undefined;
+        const name = saved?.name ?? f.label ?? '';
+        return h('button', { class: 'found-row', 'aria-label': S.openAt(name || S.routerTabFallback, f.ip), 'data-k': 'found-' + f.ip,
+          onClick: (e: MouseEvent) => {
+            const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
+            if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
+          } },
+          icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
+          f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4));
+      })]);
+}
+
 export function startScreen(c: Ctx): Node[] {
   const { st } = c;
   const bridge = rp();
   const ip: string = c.st.ui.ip ?? '';
   const submit = (target: 'current' | 'newTab' = 'current') => { const v = (c.st.ui.ip ?? '').trim(); if (v) bridge.nav.open(v, target); };
-  const recent = st.settings.recentIps.slice(0, 2);
-  const chips = [
-    ...recent.map((x) => ({ ip: x, recent: true })),
-    ...COMMON_IPS.filter((x) => !recent.includes(x)).map((x) => ({ ip: x, recent: false })),
-  ].slice(0, 5);
+  const chips = quickChips(st.settings.recentIps);
+  const busy = st.ui.scan === 'busy';
+  const find = () => {
+    runScan(c, () => document.querySelector('.scan-panel')?.scrollIntoView({ block: 'nearest' }));
+    c.render();
+  };
 
   const card = h('div', { class: 'hero-card glass' },
     h('div', { class: 'hero-glow', 'aria-hidden': 'true' }),
@@ -49,7 +72,11 @@ export function startScreen(c: Ctx): Node[] {
       h('button', { class: 'btn-primary', onClick: (e: MouseEvent) => submit(e.ctrlKey ? 'newTab' : 'current') }, S.open, icon('arrow', 16, 2.2))),
     h('div', { class: 'chips' }, chips.map((x) =>
       h('button', { class: 'chip', title: x.recent ? S.openedBefore : S.commonAddress, onClick: () => { c.st.ui.ip = x.ip; c.render(); } },
-        x.recent ? icon('clock', 12, 2.4, { label: S.openedBefore }) : null, x.ip))));
+        x.recent ? icon('clock', 12, 2.4, { label: S.openedBefore }) : null, x.ip)),
+      h('button', { class: 'chip find-btn', 'data-k': 'find-router', 'aria-busy': busy ? 'true' : null, onClick: find },
+        busy ? icon('spinner', 13, 3, { class: 'spin' }) : icon('search', 13, 2.4),
+        busy ? S.scanning : st.ui.scan === 'done' ? S.scanAgain : S.findRouter)),
+    scanPanel(c));
 
   const minis = st.routers.slice(0, 4).map((r) => {
     const off = statusOf(st, r.id) === 'offline';
@@ -61,7 +88,7 @@ export function startScreen(c: Ctx): Node[] {
   });
 
   return [
-    h('div', { class: 'start' }, card,
+    h('div', { class: 'start', 'data-scroll': 'start' }, card,
       st.routers.length ? h('div', { class: 'strip-head' },
         h('span', { class: 'lbl' }, S.yourRouters),
         h('button', { class: 'link', onClick: () => bridge.nav.showPage('routers') }, S.seeAll(st.routers.length), icon('chevron', 14, 2.4))) : null,
@@ -87,7 +114,7 @@ export function routersScreen(c: Ctx): Node[] {
         h('span', { class: 'tile-name' }, r.name),
         h('span', { class: 'tile-ip' }, r.ip),
         h('span', { class: ['tile-cred', r.creds && 'on'] }, icon(r.creds ? 'key' : 'lock', 13, 2.2), r.creds ? S.signsInAs(r.user || 'admin') : S.asksForSignIn)),
-      h('button', { class: 'tile-more', 'aria-label': S.moreFor(r.name), 'aria-haspopup': 'menu', onClick: (e: MouseEvent) => routerMenu(r, e, true) }, icon('dotsH', 16)));
+      h('button', { class: 'tile-more', 'aria-label': S.moreFor(r.name), 'aria-haspopup': 'menu', onClick: (e: MouseEvent) => routerMenu(r, e, true) }, icon('dotsH', 22)));
   });
   const add = () => bridge.overlay.open({ kind: 'routerDialog', routerId: null });
   return [

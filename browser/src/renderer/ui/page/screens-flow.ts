@@ -1,7 +1,7 @@
 // Loading (idea 1, 00d loading view), Error (00d error view), Settings (00d settings view) and
 // Onboarding (00b).
 import type { RouterDraft, SettingsSection, ThemeId } from '../../../shared/contract';
-import { rp, setHeroId } from '../lib/app';
+import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
 import { S } from '../lib/strings';
@@ -133,7 +133,7 @@ export function settingsScreen(c: Ctx): Node[] {
       h('div', { class: 'card glass hero-groups' },
         h('div', { class: 'card-title' }, S.heroTitle), h('div', { class: 'card-sub' }, st.info.webgl3d ? S.heroSub : `${S.heroSub} ${S.hero3dOnlyModern}`),
         groups.map((g) => [h('h4', null, g), h('div', { class: 'hero-grid', role: 'radiogroup', 'aria-label': `${S.heroTitle}: ${g}` },
-          CATALOG.filter((it) => it.group === g).map((it) => h('button', { class: 'hero-item', role: 'radio', 'aria-checked': String(st.hero === it.id), onClick: () => { setHeroId(it.id); } },
+          CATALOG.filter((it) => it.group === g).map((it) => h('button', { class: 'hero-item', role: 'radio', 'aria-checked': String(st.settings.hero === it.id), 'data-testid': 'hero-' + it.id, onClick: () => bridge.settings.set({ hero: it.id }) },
             it.kind === 'glb' ? h('span', { class: 'b3d' }, '3D') : null,
             h('span', { class: 'th' }, it.kind === 'img' ? h('img', { src: it.src, alt: '' }) : it.kind === 'glb' ? h('img', { src: it.twin, alt: '' }) : c.art('pick-' + it.id, it.id, 'router', 'th-art')),
             h('small', null, it.title))))])),
@@ -164,7 +164,7 @@ export function settingsScreen(c: Ctx): Node[] {
       h('h1', null, S.settingsTitle),
       NAV.map((n) => h('button', { class: ['set-item', section === n.id && 'on'], 'aria-current': section === n.id ? 'page' : null, onClick: () => bridge.nav.showPage('settings', 'current', n.id) },
         icon(n.icon, 16, 2), S.sec[n.id]))),
-    h('div', { class: 'set-body' }, body[section]()))];
+    h('div', { class: 'set-body', 'data-scroll': 'settings-' + section }, body[section]()))];
 }
 
 // ------------------------------------------------------------------ onboarding
@@ -186,10 +186,14 @@ export function onboardingScreen(c: Ctx): Node[] {
   const finish = async () => {
     const draft: RouterDraft = { name: (ui.name ?? '').trim() || chosenIp, ip: chosenIp, icon: ui.icon, rememberSignIn: !!ui.creds, user: ui.creds ? ui.user ?? '' : undefined, password: ui.creds ? ui.pass ?? '' : undefined };
     if (!isIPv4(chosenIp)) { ui.err = S.errIp; c.render(); return; }
+    if (ui.saving) return; // saving takes a moment in the app: a second click must not add a second router
+    ui.saving = true;
     const res = await bridge.routers.save(draft);
+    ui.saving = false;
     if (!res.ok) { ui.err = res.message; c.render(); return; }
     ui.pass = '';
     ui.savedName = res.router.name;
+    ui.savedId = res.router.id;
     void bridge.settings.set({ onboardingDone: true });
     go(5);
     window.setTimeout(() => { if (c.st.ui === ui && c.st.route.page === 'onboarding' && ui.step === 5) bridge.nav.openRouter(res.router.id); }, 2600);
@@ -197,7 +201,7 @@ export function onboardingScreen(c: Ctx): Node[] {
   const next = () => {
     if (step < 4) go(step + 1);
     else if (step === 4) void finish();
-    else if (ui.savedName) { const r = c.st.routers.find((x) => x.name === ui.savedName); if (r) bridge.nav.openRouter(r.id); }
+    else if (ui.savedId) bridge.nav.openRouter(ui.savedId);
   };
 
   let body: Node[];
@@ -241,7 +245,7 @@ export function onboardingScreen(c: Ctx): Node[] {
   return [h('div', { class: 'onb' },
     h('div', { class: 'onb-card glass' },
       h('div', { class: 'onb-glow', 'aria-hidden': 'true' }),
-      c.art('hero', c.st.hero, 'hero', 'onb-hero'),
+      c.art('hero', c.st.settings.hero, 'hero', 'onb-hero'),
       h('div', { class: 'onb-step' }, step <= 4 ? S.stepOf(step) : S.done),
       h('button', { class: 'onb-skip', style: { visibility: step <= 3 ? 'visible' : 'hidden' }, onClick: () => go(4) }, S.skip),
       h('div', { class: 'onb-body', 'aria-live': 'polite' }, body),

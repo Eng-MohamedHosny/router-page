@@ -36,8 +36,13 @@ describe('isMethodAllowed', () => {
   it('follows ROLE_API: cross-role calls are rejected', () => {
     const cases: [UiRole, string, boolean][] = [
       ['chrome', 'routers.save', false],
-      ['page', 'routers.save', false],
+      ['page', 'routers.save', true],
       ['overlay', 'routers.save', true],
+      ['page', 'routers.remove', false],
+      ['chrome', 'overlay.onOpenChange', true],
+      ['page', 'overlay.onOpenChange', false],
+      ['overlay', 'overlay.onOpenChange', false],
+      ['page', 'browser.help', false],
       ['chrome', 'routers.remove', false],
       ['page', 'network.scan', true],
       ['overlay', 'network.scan', false],
@@ -61,6 +66,8 @@ describe('isMethodAllowed', () => {
   it('settings.set: appearance-only for chrome and overlay, everything for the page', () => {
     for (const role of ['chrome', 'overlay'] as const) {
       expect(isMethodAllowed(role, 'settings.set', [{ theme: 'sky', mode: 'dark', zoomPercent: 90 }])).toBe(true);
+      expect(isMethodAllowed(role, 'settings.set', [{ hero: 'white2c' }])).toBe(true);
+      expect(isMethodAllowed(role, 'settings.set', [{ hero: 'white2c', security: {} }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [{ security: { allowLegacyTls: false } }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [{ theme: 'sky', security: {} }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [{ onboardingDone: true }])).toBe(false);

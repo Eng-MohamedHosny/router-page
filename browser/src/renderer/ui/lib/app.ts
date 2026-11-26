@@ -1,7 +1,5 @@
-// Shared boot for the three views: the bridge, theme/mode/low-resource classes on <html>, and the
-// start-page hero choice.
+// Shared boot for the three views: the bridge and the theme/mode/low-resource classes on <html>.
 import type { AppInfo, RpBridge, Settings } from '../../../shared/contract';
-import { DEFAULT_HERO, findArt } from './catalog';
 
 export function rp(): RpBridge {
   if (!window.rp) throw new Error('window.rp is missing: the preload (app) or the mock (preview) must provide it');
@@ -33,22 +31,5 @@ export async function boot(onSettings?: (s: Settings) => void): Promise<Boot> {
   return { info, settings };
 }
 
-// ---- start-page hero (owner decision: the picker lives in Settings → Appearance).
-// The contract has no field for it yet (see FIDELITY.md "Contract changes"), so the choice lives in this
-// UI's own storage, shared by all UI views of the trusted ui session.
-const HERO_KEY = 'rp.hero';
-export function heroId(): string {
-  let v: string | null = null;
-  try { v = localStorage.getItem(HERO_KEY); } catch { /* storage off */ }
-  return findArt(v ?? DEFAULT_HERO).id;
-}
-export function setHeroId(id: string): void {
-  try { localStorage.setItem(HERO_KEY, id); } catch { /* storage off */ }
-  window.dispatchEvent(new CustomEvent('rp-hero', { detail: id }));
-}
-export function onHeroChange(cb: (id: string) => void): void {
-  window.addEventListener('rp-hero', () => cb(heroId()));
-  window.addEventListener('storage', (e) => { if (e.key === HERO_KEY) cb(heroId()); });
-}
 
 export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

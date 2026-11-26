@@ -4,7 +4,7 @@ import { rp } from '../lib/app';
 import { iconSrc } from '../lib/catalog';
 import { h, icon } from '../lib/dom';
 import { S } from '../lib/strings';
-import { anchorFrom, type Ctx, footer, statusOf } from './ctx';
+import { anchorFrom, type Ctx, footer, statusOf, viewTop } from './ctx';
 
 const COMMON_IPS = ['192.168.1.1', '192.168.0.1', '192.168.1.254', '10.0.0.1'];
 
@@ -19,8 +19,8 @@ function routerMenu(r: SavedRouter, e: MouseEvent, fromButton: boolean): void {
 }
 function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
   if (e.key === 'F2') { e.preventDefault(); rp().overlay.open({ kind: 'routerDialog', routerId: r.id }); }
-  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left, y: rr.bottom, width: 0, height: 0 } }); }
-  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left + 20, y: rr.top + 20, width: 0, height: 0 } }); }
+  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left, y: rr.bottom + viewTop(), width: 0, height: 0 } }); }
+  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left + 20, y: rr.top + 20 + viewTop(), width: 0, height: 0 } }); }
 }
 
 export function startScreen(c: Ctx): Node[] {
@@ -36,7 +36,7 @@ export function startScreen(c: Ctx): Node[] {
 
   const card = h('div', { class: 'hero-card glass' },
     h('div', { class: 'hero-glow', 'aria-hidden': 'true' }),
-    c.art('hero', st.hero, 'hero', 'hero-slot'),
+    c.art('hero', st.settings.hero, 'hero', 'hero-slot'),
     h('h1', null, S.startTitle),
     h('p', { class: 'lead' }, S.startLead),
     h('div', { class: 'ipfield' },
@@ -96,7 +96,7 @@ export function routersScreen(c: Ctx): Node[] {
           h('input', { type: 'search', 'aria-label': S.searchRouters, placeholder: S.searchPlaceholder, value: st.ui.q ?? '', 'data-k': 'search',
             onInput: (e: Event) => { st.ui.q = (e.target as HTMLInputElement).value; c.render(); } })),
         h('button', { class: 'btn-primary add-btn', onClick: add }, icon('plus', 16, 2.4), S.addRouter)),
-      h('div', { class: 'grid' },
+      h('div', { class: 'grid', 'data-scroll': 'routers' },
         tiles,
         q && !shown.length ? h('div', { class: 'empty' }, S.noMatches) : null,
         h('button', { class: 'tile-add', onClick: add },

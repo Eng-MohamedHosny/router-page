@@ -13,7 +13,7 @@ export const API = {
   nav: ['open', 'openRouter', 'back', 'forward', 'reload', 'home', 'showPage', 'useFoundIp'],
   tabs: ['newTab', 'close', 'activate', 'onChange'],
   screen: ['getCurrent', 'onRoute', 'onProgress', 'onError', 'onBanner'],
-  overlay: ['open', 'onRequest', 'close', 'toast', 'respondSignIn'],
+  overlay: ['open', 'onRequest', 'onOpenChange', 'close', 'toast', 'respondSignIn'],
   find: ['open', 'query', 'next', 'prev', 'close', 'onResult'],
   diagnostics: ['get', 'onChange', 'copyReport'],
   browser: ['zoom', 'fullscreen', 'print', 'clearBrowsingData', 'help', 'exit'],

@@ -16,6 +16,7 @@ import type {
   SignInAnswer,
   Toast,
 } from '../shared/contract';
+import { CATALOG } from '../renderer/ui/lib/catalog';
 import { classifyAddress } from './scope-policy';
 
 export const LIMITS = {
@@ -148,7 +149,10 @@ export function routerDraft(raw: unknown, opts: { testMode: boolean; icons: Read
 
 // ------------------------------------------------------------------ settings
 
-const APPEARANCE_KEYS = ['theme', 'mode', 'zoomPercent'] as const;
+const APPEARANCE_KEYS = ['theme', 'mode', 'zoomPercent', 'hero'] as const;
+
+/** Settings.hero: only an id of the art catalog the UI ships (3D models and 2D routers). */
+export const HERO_IDS: ReadonlySet<string> = new Set(CATALOG.map((c) => c.id));
 /** Settings keys that exist but are NOT part of "appearance": a restricted role naming one is rejected. */
 export const NON_APPEARANCE_KEYS = ['security', 'onboardingDone', 'recentIps', 'systemDark', 'strictPublic'] as const;
 
@@ -165,6 +169,7 @@ export function settingsPatch(raw: unknown): SettingsPatch {
   if (mode) out.mode = mode;
   if (typeof raw.zoomPercent === 'number' && Number.isFinite(raw.zoomPercent)) out.zoomPercent = clampZoom(raw.zoomPercent);
   if (typeof raw.onboardingDone === 'boolean') out.onboardingDone = raw.onboardingDone;
+  if (typeof raw.hero === 'string' && HERO_IDS.has(raw.hero)) out.hero = raw.hero;
   if (isObject(raw.security)) {
     const s: NonNullable<SettingsPatch['security']> = {};
     for (const k of ['allowLegacyTls', 'acceptOldCerts', 'askBeforeSavedSignIn'] as const) {
@@ -175,7 +180,7 @@ export function settingsPatch(raw: unknown): SettingsPatch {
   return out;
 }
 
-/** True when a patch only touches theme / mode / zoomPercent (unknown keys are ignored). */
+/** True when a patch only touches theme / mode / zoomPercent / hero (unknown keys are ignored). */
 export function isAppearanceOnly(raw: unknown): boolean {
   if (!isObject(raw)) return false;
   return !Object.keys(raw).some((k) => (NON_APPEARANCE_KEYS as readonly string[]).includes(k));

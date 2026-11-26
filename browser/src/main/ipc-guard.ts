@@ -82,7 +82,7 @@ export class ViewRegistry {
 
 /**
  * May `role` call `method` ('area.name') with `args`? Handles the two qualified entries of ROLE_API:
- * 'settings.set:appearance' (theme / mode / zoomPercent only) and 'overlay.open:<kind>'.
+ * 'settings.set:appearance' (theme / mode / zoomPercent / hero only) and 'overlay.open:<kind>'.
  */
 export function isMethodAllowed(role: UiRole, method: string, args: readonly unknown[] = []): boolean {
   const api = ROLE_API[role];

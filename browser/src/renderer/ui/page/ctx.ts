@@ -12,7 +12,6 @@ export interface PageState {
   route: { page: InternalPage | 'loading' | 'error'; section?: SettingsSection };
   progress: OpenProgress | null;
   error: OpenError | null;
-  hero: string;
   /** per-screen UI state; reset on every route change */
   ui: Record<string, any>;
   scan: FoundRouter[] | null;
@@ -60,9 +59,13 @@ export function statusOf(st: PageState, id: string): RouterStatus['status'] {
   return st.status.get(id)?.status ?? 'checking';
 }
 
-/** Right-click / ⋯ anchor in window coordinates (the page view sits under the chrome). */
+/** Where this view starts in the window (it sits under the chrome): added to every anchor it sends. */
+export const viewTop = (): number =>
+  Number(getComputedStyle(document.documentElement).getPropertyValue('--rp-view-top').replace('px', '')) || 0;
+
+/** Right-click / ⋯ anchor in window coordinates. */
 export function anchorFrom(e: MouseEvent, fromButton: boolean) {
-  const top = Number(getComputedStyle(document.documentElement).getPropertyValue('--rp-view-top').replace('px', '')) || 0;
+  const top = viewTop();
   if (fromButton) { const r = (e.currentTarget as Element).getBoundingClientRect(); return { x: r.left, y: r.top + top, width: r.width, height: r.height }; }
   return { x: e.clientX, y: e.clientY + top, width: 0, height: 0 };
 }

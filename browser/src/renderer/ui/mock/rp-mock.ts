@@ -2,6 +2,7 @@
 // runs only when the real preload is absent. Every call goes to the shared Hub in the preview host page and
 // is checked against ROLE_API for this view's role (chrome / page / overlay), like main's ipc-guard.
 import type { RpBridge, UiRole } from '../../../shared/contract';
+import { matchShortcut } from '../../../main/ui/shortcuts';
 import { Hub } from './hub';
 
 const AREAS: Record<string, string[]> = {
@@ -12,7 +13,7 @@ const AREAS: Record<string, string[]> = {
   nav: ['open', 'openRouter', 'back', 'forward', 'reload', 'home', 'showPage', 'useFoundIp'],
   tabs: ['newTab', 'close', 'activate', 'onChange'],
   screen: ['getCurrent', 'onRoute', 'onProgress', 'onError', 'onBanner'],
-  overlay: ['open', 'onRequest', 'close', 'toast', 'respondSignIn'],
+  overlay: ['open', 'onRequest', 'onOpenChange', 'close', 'toast', 'respondSignIn'],
   find: ['open', 'query', 'next', 'prev', 'close', 'onResult'],
   diagnostics: ['get', 'onChange', 'copyReport'],
   browser: ['zoom', 'fullscreen', 'print', 'clearBrowsingData', 'help', 'exit'],
@@ -48,4 +49,20 @@ if (!window.rp) {
     }
   }
   window.rp = bridge as unknown as RpBridge;
+
+  // In the app the main process handles the keyboard shortcuts of every view; the mock does the same here
+  // for the ones the preview can show.
+  document.addEventListener('keydown', (e) => {
+    const s = matchShortcut({ type: 'keyDown', key: e.key, code: e.code, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey });
+    const run: Partial<Record<NonNullable<typeof s>, () => unknown>> = {
+      newTab: () => h.api['tabs.newTab'](),
+      closeTab: () => h.api['tabs.close'](h.active),
+      showRouters: () => h.api['nav.showPage']('routers'),
+      addRouter: () => h.api['overlay.open']({ kind: 'routerDialog', routerId: null }),
+      find: () => h.api['find.open'](),
+      help: () => h.api['browser.help'](),
+    };
+    const act = s ? run[s] : undefined;
+    if (act) { e.preventDefault(); act(); }
+  });
 }

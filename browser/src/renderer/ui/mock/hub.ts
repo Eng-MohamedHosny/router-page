@@ -9,15 +9,6 @@ import {
   type Toast, type UiRole, type SignInAnswer,
 } from '../../../shared/contract';
 
-/**
- * Calls the UI needs that the frozen contract does not grant yet. They are listed in FIDELITY.md
- * "Contract changes requested"; the mock allows them so the preview shows the canvas design.
- */
-export const PENDING_ROLE_ADDITIONS: Record<UiRole, string[]> = {
-  chrome: [],
-  page: ['routers.save'], // onboarding step 4 saves the router inline (canvas 00b)
-  overlay: [],
-};
 
 type View = 'internal' | 'loading' | 'router' | 'error';
 interface Snap { view: View; page: InternalPage; section?: SettingsSection; router: Target | null }
@@ -48,7 +39,7 @@ export class Hub {
   settings: Settings = {
     theme: 'sky', mode: 'light', systemDark: false, zoomPercent: 100,
     security: { allowLegacyTls: true, acceptOldCerts: true, strictPublic: true, askBeforeSavedSignIn: false },
-    recentIps: ['192.168.1.250', '192.168.1.1'], onboardingDone: true,
+    recentIps: ['192.168.1.250', '192.168.1.1'], onboardingDone: true, hero: 'glb:rezus',
   };
   routers: (SavedRouter & { up: boolean })[] = [
     { id: 'r1', name: 'Home router', ip: '192.168.1.250', icon: 'white2c', creds: true, user: 'admin', up: true },
@@ -104,13 +95,13 @@ export class Hub {
   private relayout(): void { const l = this.layout(); this.layoutCbs.forEach((cb) => cb(l)); }
   private later(fn: () => void, ms: number): void { if (!this.frozen) this.timers.push(window.setTimeout(fn, ms)); }
 
-  /** Role check, same rules as main's ipc-guard (plus PENDING_ROLE_ADDITIONS). */
+  /** Role check, same rules as main's ipc-guard. */
   allowed(role: UiRole, path: string, args: unknown[]): boolean {
-    const list = [...ROLE_API[role], ...PENDING_ROLE_ADDITIONS[role]];
+    const list = ROLE_API[role];
     if (list.includes(path)) return true;
     if (path === 'settings.set' && list.includes('settings.set:appearance')) {
       const patch = (args[0] ?? {}) as Record<string, unknown>;
-      return Object.keys(patch).every((k) => ['theme', 'mode', 'zoomPercent'].includes(k));
+      return Object.keys(patch).every((k) => ['theme', 'mode', 'zoomPercent', 'hero'].includes(k));
     }
     if (path === 'overlay.open') return list.includes(`overlay.open:${(args[0] as OverlayRequest)?.kind}`);
     return false;
@@ -130,6 +121,7 @@ export class Hub {
     return this.tabs.map((t) => ({
       id: t.id, title: this.titleOf(t), active: t.id === this.active, view: t.view,
       page: t.view === 'internal' ? t.page : undefined,
+      section: t.view === 'internal' && t.page === 'settings' ? (t.section ?? 'general') : undefined,
       address: t.view === 'internal' ? '' : t.view === 'router' ? `http://${t.router!.ip}/html/status.html` : `http://${t.router!.ip}/`,
       badge: t.view === 'internal' ? { kind: 'local' } : { kind: 'tls', label: MODELS[t.router!.ip] ?? 'TLS 1.0' },
       progress: t.view === 'loading' ? 0.12 + 0.22 * (t.progress?.stages.filter((s) => s.state === 'done').length ?? 0) : t.view === 'error' ? 1 : null,
@@ -244,6 +236,7 @@ export class Hub {
   private setOverlay(req: OverlayRequest | null): void {
     this.overlayReq = req;
     this.emit('overlay', req);
+    this.emit('overlayOpen', req ? { kind: req.kind } : null);
     this.relayout();
   }
   toast(t: Toast): void {
@@ -386,6 +379,7 @@ export class Hub {
     'screen.onBanner': (cb: (b: PageBanner | null) => void) => { const off = this.on('banner', cb as (v: unknown) => void); queueMicrotask(() => cb(clone(this.tab().banner))); return off; },
     'overlay.open': (req: OverlayRequest) => this.setOverlay(req),
     'overlay.onRequest': (cb: (r: OverlayRequest | null) => void) => { const off = this.on('overlay', cb as (v: unknown) => void); queueMicrotask(() => cb(clone(this.overlayReq))); return off; },
+    'overlay.onOpenChange': (cb: (o: unknown) => void) => { const off = this.on('overlayOpen', cb); queueMicrotask(() => cb(this.overlayReq ? { kind: this.overlayReq.kind } : null)); return off; },
     'overlay.close': () => { if (this.overlayReq?.kind === 'find') this.find = { query: '', activeMatch: 0, matches: 0 }; this.setOverlay(null); },
     'overlay.toast': (t: Toast) => this.toast(t),
     'overlay.respondSignIn': (id: string, a: SignInAnswer) => {
@@ -405,7 +399,7 @@ export class Hub {
     'browser.fullscreen': () => this.setOverlay(null),
     'browser.print': () => this.setOverlay(null),
     'browser.clearBrowsingData': () => this.toast({ tone: 'ok', text: 'Browsing data cleared' }),
-    'browser.help': () => this.setOverlay(null),
+    'browser.help': () => this.api['nav.showPage']('onboarding'),
     'browser.exit': () => this.setOverlay(null),
     'window.minimize': () => undefined,
     'window.toggleMaximize': () => { this.maximized = !this.maximized; this.emit('maximized', this.maximized); },

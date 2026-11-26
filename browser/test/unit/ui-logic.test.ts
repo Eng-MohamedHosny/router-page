@@ -123,6 +123,8 @@ describe('shortcuts', () => {
     expect(key('KeyP', { control: true })).toBe('print');
     expect(key('Delete', { control: true, shift: true })).toBe('clearData');
     expect(key('F1')).toBe('help');
+    expect(key('KeyL', { control: true })).toBe('focusAddress');
+    expect(key('KeyW', { control: true })).toBe('closeTab');
     expect(key('ArrowLeft', { alt: true })).toBe('back');
     expect(key('Digit0', { control: true })).toBe('zoomReset');
     expect(key('Tab', { control: true, shift: true })).toBe('previousTab');

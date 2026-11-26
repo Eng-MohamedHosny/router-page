@@ -54,10 +54,10 @@ test('first launch: frameless window, onboarding route replayed to a late subscr
   const chrome = await surface('chrome');
   const page = await surface('page');
   const overlay = await surface('overlay');
-  expect(chrome).toContain('window.minimize');
+  expect(chrome).toContain('window.minimize'); expect(chrome).toContain('overlay.onOpenChange');
   expect(chrome).not.toContain('routers.save');
   expect(page).toContain('network.scan');
-  expect(page).not.toContain('routers.save');
+  expect(page).toContain('routers.save');
   expect(page).not.toContain('window.close');
   expect(overlay).toContain('routers.save');
   expect(overlay).toContain('overlay.respondSignIn');

@@ -584,6 +584,37 @@ test('the router certificate changed: the question appears, and "Trust it and si
   expect(mock.stats.logins).toBe(1);
 });
 
+test('the dialog does not take the focus back from a field the user already moved to', async () => {
+  const { page, overlay } = ui;
+  await goRouters();
+  // hold back the overlay's next frame: that is where it focuses the first field
+  await overlay.evaluate(() => {
+    const w = window as unknown as { __frames: FrameRequestCallback[]; __raf: typeof requestAnimationFrame };
+    w.__frames = [];
+    w.__raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => w.__frames.push(cb);
+  });
+  await page.getByRole('button', { name: 'Add router' }).click();
+  await ui.waitOverlay('routerDialog');
+  await overlay.locator('[data-k="dlg-ip"]').focus();
+  await overlay.evaluate(() => {
+    const w = window as unknown as { __frames: FrameRequestCallback[]; __raf: typeof requestAnimationFrame };
+    window.requestAnimationFrame = w.__raf;
+    w.__frames.forEach((cb) => cb(performance.now()));
+  });
+  await overlay.keyboard.type('192.168.1.9');
+  await expect(overlay.locator('[data-k="dlg-ip"]')).toHaveValue('192.168.1.9');
+  await expect(overlay.locator('[data-k="dlg-name"]')).toHaveValue('');
+  await overlay.keyboard.press('Escape');
+  await ui.waitOverlay(null);
+  // untouched, the first field gets the focus
+  await page.getByRole('button', { name: 'Add router' }).click();
+  await ui.waitOverlay('routerDialog');
+  await until(() => overlay.evaluate(() => document.activeElement?.getAttribute('data-k')), (k) => k === 'dlg-name');
+  await overlay.keyboard.press('Escape');
+  await ui.waitOverlay(null);
+});
+
 test('many routers: tiles keep their size, the grid scrolls, and the position survives pushes', async () => {
   const { page } = ui;
   await goRouters();

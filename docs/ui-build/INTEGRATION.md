@@ -5,7 +5,7 @@ The designer's pages (`src/renderer/ui`) hosted by the core (`src/main`), on bot
 ## How to check it again
 
 From `browser/`:
-- `npm run e2e:modern` / `e2e:legacy`: includes `test/e2e/app-ui.e2e.ts`, 19 tests on the real pages (default `ROUTERPAGE_UI=auto`) against mock routers on loopback.
+- `npm run e2e:modern` / `e2e:legacy`: includes `test/e2e/app-ui.e2e.ts`, 20 tests on the real pages (default `ROUTERPAGE_UI=auto`) against mock routers on loopback.
   - It also runs against a packaged build with `ROUTERPAGE_PACKAGED_EXE=...`.
 - `npm run shots:modern` / `shots:legacy`: real-app screenshots into `docs/ui-build/screens/app/<screen>-sky-<light|dark>-<channel>.png`.
   - Screens: `start`, `routers`, `loading`, `error`, `router-page`, `menu`, `routers-menu`.
@@ -44,6 +44,7 @@ From `browser/`:
 | 13 | Enter / F2 / Del did nothing in the router menu | No handler (HANDOFF §5) | Added in the overlay |
 | 14 | A double click on "Save and open" (onboarding) could save two routers | Saving is asynchronous in the app | One save at a time; open by id |
 | 15 | With **more than two rows** of routers, My routers did not scroll: tiles were squashed to about 80px, hiding names and IPs | Grid rows shrink to fit because tiles clip their overflow. Also true of the preview, whose 7 mock routers never reach a third row. | `grid-auto-rows: max-content`; no change for one or two rows |
+| 16 | Add/Edit dialog: text meant for the IP field could land in the name field | The overlay autofocuses the first field one frame after opening, even if the user had already moved on (the e2e hit it in 2 of 4 runs) | Autofocus only when nothing in the dialog has the focus |
 
 ### Visible differences that remain (not changed)
 

@@ -54,6 +54,9 @@ export async function startOverlay(): Promise<void> {
   const toast = (text: string, tone: 'ok' | 'bad' = 'ok') => bridge.overlay.toast({ tone, text });
 
   function focusFirst(): void {
+    // this runs a frame late (later still on a slow PC): never take the focus from a field the user is
+    // already in, or what they type lands in the first one
+    if (root.contains(document.activeElement)) return;
     // menus take focus on the panel (arrow keys then move into the items), so nothing looks pre-selected
     const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('.menu, .dialog input, .dialog button, .diag, .findbar input');
     el?.focus();

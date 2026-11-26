@@ -187,6 +187,7 @@ const api: Hero3DApi = {
         canvas.removeEventListener('pointerenter', onEnter); canvas.removeEventListener('pointerleave', onLeave);
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointerup', onUp);
         pmrem.dispose(); renderer.dispose();
+        renderer.forceContextLoss(); // the canvas is gone: free the GPU context now, not at the next GC
       },
     };
   },

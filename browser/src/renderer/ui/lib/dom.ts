@@ -72,13 +72,19 @@ export function icon(name: string, size = 16, strokeWidth = 2, extra?: { class?:
   return svg;
 }
 
-/** Replace the children of `root` with `next`, keeping focus (by data-k) and the caret where possible. */
+/** Replace the children of `root` with `next`, keeping focus (by data-k), the caret and the scroll position
+ *  of [data-scroll] boxes where possible. */
 export function morph(root: HTMLElement, next: Child): void {
+  const scrolled = [...root.querySelectorAll<HTMLElement>('[data-scroll]')].map((n) => [n.getAttribute('data-scroll')!, n.scrollTop] as const);
   const a = document.activeElement as HTMLElement | null;
   const key = a && root.contains(a) ? a.getAttribute('data-k') : null;
   const sel = a instanceof HTMLInputElement ? [a.selectionStart, a.selectionEnd] : null;
   root.replaceChildren();
   append(root, next);
+  for (const [name, top] of scrolled) {
+    const n = top ? root.querySelector<HTMLElement>(`[data-scroll="${CSS.escape(name)}"]`) : null;
+    if (n) n.scrollTop = top;
+  }
   if (key) {
     const n = root.querySelector<HTMLElement>(`[data-k="${CSS.escape(key)}"]`);
     if (n) {

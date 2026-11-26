@@ -81,10 +81,7 @@ Single source of truth for picking work back up. Keep it updated after each mile
    - Ctrl+click: foreground tab (now) or background tab + toast (canvas)?
    - TLS badge on the error page when nothing was negotiated: hidden now (recommended)
    - find bar 8px higher than the preview: recommend leaving it
-7. **Licences before any public release:**
-   - stock 2D router images (iStock/pngtree/isometric watermarked) must be bought or replaced
-   - the CC BY 3D models are credited in About
-   - See `src/renderer/ui/public/assets/LICENSES.md`. Don't publish the repo until resolved.
+7. Image licences: the owner handles these himself. Don't raise them.
 8. **Backlog** (`docs/backlog.md`):
    - auto-update (signed, portable-zip aware, per channel). Needs a design + debate.
    - Arabic UI strings (`strings.ts` is ready for it)

@@ -5,7 +5,7 @@ The designer's pages (`src/renderer/ui`) hosted by the core (`src/main`), on bot
 ## How to check it again
 
 From `browser/`:
-- `npm run e2e:modern` / `e2e:legacy`: includes `test/e2e/app-ui.e2e.ts`, 18 tests on the real pages (default `ROUTERPAGE_UI=auto`) against mock routers on loopback.
+- `npm run e2e:modern` / `e2e:legacy`: includes `test/e2e/app-ui.e2e.ts`, 19 tests on the real pages (default `ROUTERPAGE_UI=auto`) against mock routers on loopback.
   - It also runs against a packaged build with `ROUTERPAGE_PACKAGED_EXE=...`.
 - `npm run shots:modern` / `shots:legacy`: real-app screenshots into `docs/ui-build/screens/app/<screen>-sky-<light|dark>-<channel>.png`.
   - Screens: `start`, `routers`, `loading`, `error`, `router-page`, `menu`, `routers-menu`.
@@ -40,9 +40,10 @@ From `browser/`:
 | 9 | Diagnostics showed `2026-07-09T00:00:00.000Z` | Main passed the raw timestamp | Date only |
 | 10 | Find bar: late results could rewrite the input, and reopening showed the old query | Results arrive asynchronously in the app | The input keeps what was typed; closing resets the result |
 | 11 | My routers / Settings scrolled back to the top every few seconds | The status poll re-rendered the page | Re-render only when a status changes; keep scroll across renders |
-| 12 | (not seen here) A PC without WebGL would get an empty hero | `WebGLRenderer` throws after the 2D twin was removed | Keep the 2D twin; release the context on dispose |
+| 12 | A PC without WebGL would get an empty hero (checked by blocking context creation) | `WebGLRenderer` throws after the 2D twin was removed | Keep the 2D twin; release the context on dispose |
 | 13 | Enter / F2 / Del did nothing in the router menu | No handler (HANDOFF §5) | Added in the overlay |
 | 14 | A double click on "Save and open" (onboarding) could save two routers | Saving is asynchronous in the app | One save at a time; open by id |
+| 15 | With **more than two rows** of routers, My routers did not scroll: tiles were squashed to about 80px, hiding names and IPs | Grid rows shrink to fit because tiles clip their overflow. Also true of the preview, whose 7 mock routers never reach a third row. | `grid-auto-rows: max-content`; no change for one or two rows |
 
 ### Visible differences that remain (not changed)
 
@@ -65,13 +66,13 @@ From `browser/`:
 
 ## Menu anchors
 
-`test/e2e/app-ui.e2e.ts` checks this on both channels, to 1px:
+`test/e2e/app-ui.e2e.ts` checks this on both channels, to 1px (right-click's top to 5px, since the tile is lifting):
 - ⋮ and diagnostics: top = button bottom + 4, right edge = button right edge.
 - ⋯: top = button bottom + 4 (page coordinates + 94), left = button right − 250.
 - Right-click: at the pointer.
 - Keyboard: 20px into the tile.
 
-Maximized, the views fill the work area exactly. Router-page zoom does not change the app's own views.
+Checked once outside the suite: maximized, the views fill the work area exactly, and router-page zoom does not change the app's own views.
 
 ## Keyboard shortcuts
 

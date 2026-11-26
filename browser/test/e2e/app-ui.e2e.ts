@@ -584,6 +584,32 @@ test('the router certificate changed: the question appears, and "Trust it and si
   expect(mock.stats.logins).toBe(1);
 });
 
+test('many routers: tiles keep their size, the grid scrolls, and the position survives pushes', async () => {
+  const { page } = ui;
+  await goRouters();
+  // queried in one go: a re-render replaces the elements
+  const height = () => page.evaluate(() => document.querySelector<HTMLElement>('.tile')?.offsetHeight ?? 0);
+  const normal = await until(height, (h) => h > 0);
+  for (let i = 0; i < 14; i++) {
+    await ui.overlay.evaluate((n) => window.rp.routers.save({ name: `Extra ${n}`, ip: '127.0.0.3', icon: 'setB1', rememberSignIn: false }), i);
+  }
+  await until(() => page.locator('.tile').count(), (n) => n >= 16);
+  // the first row no longer shares the add tile's 238px minimum: at most 1px less than before
+  await settle();
+  expect(Math.abs((await height()) - normal)).toBeLessThanOrEqual(1);
+  const top = () => page.locator('.grid').evaluate((el) => el.scrollTop);
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 300);
+  await until(top, (t) => t > 100);
+  await settle();
+  const scrolled = await top();
+  await page.evaluate(() => window.rp.settings.set({ theme: 'violet' }));
+  await until(() => page.locator('html').getAttribute('data-theme'), (t) => t === 'violet');
+  await settle();
+  expect(await top()).toBe(scrolled);
+  await page.evaluate(() => window.rp.settings.set({ theme: 'sky' }));
+});
+
 test('zero CSP violations and zero console errors in the three views', async () => {
   expect(ui.problems).toEqual([]);
 });

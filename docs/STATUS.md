@@ -115,3 +115,14 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - Themed scrollbars: `ui.css` for the app views, `main/ui/scrollbars.ts` for router pages (`insertCSS`, plus an adopted style sheet in sub-frames).
 - Gate on the branch: Modern 367 unit / 95 e2e; Legacy 367 unit / 95 e2e (1 skipped, Modern only). hg531:modern 3/3.
 - Not checked: a real Windows 7 PC (card fallback), real multi-DPI monitors (scale was forced), a hand drag by the owner.
+
+## Round 3 (2026-11-26), merged
+- WS4 `t3/c2b4b60c`: Win11 caption glyphs, zoom on app screens, tear-off drag preview (contract v2.3), "Add router" from scan results, themed scrollbars (app + router pages).
+- WS5 `t3/fcf67ae1`: `generic-form` auto sign-in (contract v2.4). Hardened per debate:
+  - skips PPPoE / Wi-Fi / change-password / logout / captcha pages;
+  - only same-origin frames;
+  - asks on first use and stores a fingerprint only after a verified success;
+  - outcomes 'failed' / 'uncertain'; `javascript:` links count as the submit control.
+  - Dev-only `ROUTERPAGE_SIGNIN_FORCE_GENERIC=1`.
+- Gate: Modern and Legacy each 397 unit / 120 e2e. hg531 3/3.
+- Known limit: a wrong-password page as big as the login page could read as success. Test manually.

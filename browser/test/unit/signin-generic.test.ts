@@ -140,9 +140,9 @@ describe('what a look after the submit means', () => {
 });
 
 describe('policy', () => {
-  it('asks before the first generic sign-in and when the form is not the remembered one', () => {
+  it('no question on first use (the user saved the password); asks when the form is not the remembered one', () => {
     const now = fingerprintOf(FORM);
-    expect(genericQuestion(undefined, now)).toBe('generic-first-use');
+    expect(genericQuestion(undefined, now)).toBeUndefined();
     expect(genericQuestion(now, now)).toBeUndefined();
     expect(genericQuestion(fingerprintOf({ ...FORM, framePath: '/x' }), now)).toBe('generic-form-changed');
   });
@@ -299,11 +299,11 @@ describe('the generic sign-in session', () => {
     expect(w.asked).toEqual([]);
   });
 
-  it('asks before the first use, with the path; remembers the form only after success; then is silent', async () => {
+  it('first use: no question; remembers the form only after success; then is silent', async () => {
     const p = page();
     const w = run(p);
     expect(await w.outcome).toBe('success');
-    expect(w.asked.map((r) => [r.reason, r.path, r.user])).toEqual([['generic-first-use', '/login.htm', 'admin']]);
+    expect(w.asked).toEqual([]);
     expect(store.get(routerId)!.genericForm).toEqual(fingerprintOf(FORM));
     expect(p.calls).toEqual([['https://192.168.1.1', 'admin', 'pw', canonical(FORM)]]);
 
@@ -322,11 +322,11 @@ describe('the generic sign-in session', () => {
     expect(store.get(routerId)!.genericForm).toEqual(fingerprintOf(FORM));
   });
 
-  it('puts the certificate question first, then the form question', async () => {
+  it('a changed certificate still asks on first use', async () => {
     store.setBinding(routerId, { ip: '192.168.1.1', scheme: 'https', port: 443, certSha256: 'd'.repeat(64) });
     const w = run(page(), {}, 'allow-and-update');
     expect(await w.outcome).toBe('success');
-    expect(w.asked.map((r) => r.reason)).toEqual(['cert-changed', 'generic-first-use']);
+    expect(w.asked.map((r) => r.reason)).toEqual(['cert-changed']);
     expect(store.get(routerId)!.binding!.certSha256).toBe(CERT);
   });
 
@@ -358,7 +358,7 @@ describe('the generic sign-in session', () => {
     expect(store.get(routerId)!.genericForm).toBeUndefined();
   });
 
-  it('"uncertain": not signed in, nothing remembered, not paused, and the next open asks again', async () => {
+  it('"uncertain": not signed in, nothing remembered, and the next open asks before sending', async () => {
     store.setGenericForm(routerId, fingerprintOf(FORM));
     for (const after of [[look({ elements: 36, passwords: [] })], [look({ loading: true })]]) {
       const results: string[] = [];
@@ -366,13 +366,13 @@ describe('the generic sign-in session', () => {
       expect(await w.outcome).toBe('uncertain');
       expect(w.s.signedIn).toBe(false);
       expect(results).toEqual(['uncertain']);
-      expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
+      expect(store.get(routerId)!.lastSignInFailed).toBe(true);
       expect(store.get(routerId)!.genericForm).toBeUndefined();
       expect(store.get(routerId)!.binding?.certSha256).toBeUndefined();
     }
     const next = run(page(), {}, 'deny');
     await next.outcome;
-    expect(next.asked.map((r) => r.reason)).toEqual(['generic-first-use']);
+    expect(next.asked.map((r) => r.reason)).toEqual(['ask']);
   });
 
   it('a status page with error counters is a success', async () => {
@@ -386,7 +386,7 @@ describe('the generic sign-in session', () => {
     const w = run(page({ after }), { verifyTimeoutMs: 20_000 });
     expect(await w.outcome).toBe('uncertain');
     expect(store.get(routerId)!.genericForm).toBeUndefined();
-    expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
+    expect(store.get(routerId)!.lastSignInFailed).toBe(true); // the next open asks first
   });
 
   it('success must hold: the box coming back in time is not success', async () => {

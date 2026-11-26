@@ -70,8 +70,10 @@ export function decideSignIn(f: SignInFacts): SignInDecision {
   const certMatches = https && !!b?.certSha256;
   // the router's address was changed since the last successful sign-in
   if (b?.ip && b.ip !== f.target.ip) return { action: 'confirm', reason: 'ask' };
-  // plain http: an unknown, unreadable or different MAC address is never filled silently
-  if (!https && (!f.mac || b?.mac !== f.mac)) return { action: 'confirm', reason: 'ask' };
+  // plain http: an unreadable MAC address, or one other than the router's learned one, is never
+  // filled silently. The first sign-in after the user saved the password learns it (the user just
+  // typed the password for this router: asking again adds nothing).
+  if (!https && (!f.mac || (!!b?.mac && b.mac !== f.mac))) return { action: 'confirm', reason: 'ask' };
   if (!certMatches) {
     // plain http: the network must be the saved one too. https first use: also ask on another network.
     const differs = https ? !!b?.network && !sameNetwork(b.network, f.network) : !sameNetwork(b?.network, f.network);
@@ -88,7 +90,9 @@ export type GenericReason = 'generic-first-use' | 'generic-form-changed';
  * verified sign-in used. Undefined = the same form, nothing to ask on its account.
  */
 export function genericQuestion(saved: FormFingerprint | undefined, seen: FormFingerprint): GenericReason | undefined {
-  if (!saved) return 'generic-first-use';
+  // first use: the user saved this password for this router; the detection rules (one empty
+  // password box, no settings/change-password/logout page) stand in for a question
+  if (!saved) return undefined;
   return sameFingerprint(saved, seen) ? undefined : 'generic-form-changed';
 }
 
@@ -96,7 +100,7 @@ export function genericQuestion(saved: FormFingerprint | undefined, seen: FormFi
  * The binding to store after a VERIFIED successful sign-in, or undefined to keep the old one.
  * A binding is written on the first success, when the user chose 'allow-and-update', when the same
  * certificate was found at a new IP address (the certificate is the identity), and when a plain-http
- * binding without a MAC address gets its first confirmed sign-in on the bound network. A DIFFERENT
+ * binding without a MAC address gets its first sign-in on the bound network. A DIFFERENT
  * MAC address is never learned from a plain 'allow'.
  */
 export function bindingAfterSuccess(f: SignInFacts, answer: 'allow' | 'allow-and-update' | undefined): Binding | undefined {
@@ -104,7 +108,7 @@ export function bindingAfterSuccess(f: SignInFacts, answer: 'allow' | 'allow-and
   const firstUse = !b?.scheme;
   const movedSameCert = f.target.scheme === 'https' && !!b?.certSha256 && b.certSha256 === f.certSha256 && b.ip !== f.target.ip;
   const learnMac =
-    f.target.scheme === 'http' && !!f.mac && !b?.mac && answer !== undefined && (!b?.network || sameNetwork(b.network, f.network));
+    f.target.scheme === 'http' && !!f.mac && !b?.mac && (!b?.network || sameNetwork(b.network, f.network));
   if (!firstUse && answer !== 'allow-and-update' && !movedSameCert && !learnMac) return undefined;
   const next: Binding = { ip: f.target.ip, scheme: f.target.scheme, port: f.target.port };
   if (f.target.scheme === 'https') next.certSha256 = f.certSha256;

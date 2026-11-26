@@ -88,16 +88,11 @@ for (const [name, formPath] of [
   ['errordash', '/'],
   ['hiddenerror', '/'],
 ] as const) {
-  test(`${name}: asks once with the form's path, signs in, remembers; the next open is silent`, async () => {
+  test(`${name}: no question on first use, signs in, remembers; the next open is silent too`, async () => {
     const user = name === 'pwonly' ? '' : 'admin';
     const id = await fresh(name, { user });
-    const request = await question();
-    expect(request).toMatchObject({ reason: 'generic-first-use', path: formPath, ip: '127.0.0.1', user });
-    expect(JSON.stringify(request)).not.toContain('</script>');
-    expect(mock.stats.logins).toBe(0);
-    expect(stored(id).genericForm).toBeUndefined();
-    await answer(request.requestId, 'allow');
     await signedIn();
+    expect(await asked()).toBeUndefined();
     expect(mock.stats.logins).toBe(1);
     expect(mock.stats.lastLogin).toEqual({ user, password: name === 'hashed' || name === 'jslink' ? scrambled(PASSWORD) : PASSWORD });
     expect(stored(id)).toMatchObject({ lastSignInFailed: false, genericForm: { frame: formPath } });
@@ -112,7 +107,6 @@ for (const [name, formPath] of [
 
 test('a changed form asks again; "deny" sends nothing and keeps the remembered one', async () => {
   const id = await fresh('plain');
-  await answer((await question()).requestId, 'allow');
   await signedIn();
   const remembered = stored(id).genericForm;
 
@@ -130,7 +124,6 @@ test('a changed form asks again; "deny" sends nothing and keeps the remembered o
 for (const name of ['plain', 'frameset', 'hiddenerror'] as const) {
   test(`${name}, wrong password: "failed" once, nothing on reload, the next open only asks`, async () => {
     const id = await fresh(name, { password: 'wrong-password' });
-    await answer((await question()).requestId, 'allow');
     const started = Date.now();
     await until(toasts, (t) => t.includes(FAILED), 20_000);
     expect(Date.now() - started).toBeLessThan(15_000);
@@ -176,32 +169,30 @@ test('captcha: its own notice once, no question, no attempt', async () => {
   expect(stored(id).lastSignInFailed).toBeFalsy();
 });
 
-test('errorpage, wrong password: an error page without the box is "uncertain", nothing remembered', async () => {
+test('errorpage, wrong password: an error page without the box is "uncertain"; the next open asks', async () => {
   const id = await fresh('errorpage', { password: 'wrong-password' });
-  await answer((await question()).requestId, 'allow');
   await until(toasts, (t) => t.includes(UNCERTAIN), 20_000);
   expect(mock.stats.logins).toBe(1);
   expect(await banner()).toMatchObject({ signedInAutomatically: false });
   expect(stored(id).genericForm).toBeUndefined();
-  expect(stored(id).lastSignInFailed).toBeFalsy();
+  expect(stored(id).lastSignInFailed).toBe(true);
   await open(id);
   const request = await question();
-  expect(request.reason).toBe('generic-first-use');
+  expect(request.reason).toBe('ask');
   await answer(request.requestId, 'deny');
   expect(mock.stats.logins).toBe(1);
 });
 
-test('a dashboard that never arrives: "uncertain", nothing remembered, not disabled, asks again', async () => {
+test('a dashboard that never arrives: "uncertain", nothing remembered, the next open asks', async () => {
   const id = await fresh('slow');
-  await answer((await question()).requestId, 'allow');
   await until(toasts, (t) => t.includes(UNCERTAIN), 40_000);
   expect(mock.stats.logins).toBe(1);
   expect(await banner()).toMatchObject({ signedInAutomatically: false });
   expect(stored(id).genericForm).toBeUndefined();
-  expect(stored(id).lastSignInFailed).toBeFalsy();
+  expect(stored(id).lastSignInFailed).toBe(true);
   await open(id);
   const request = await question();
-  expect(request.reason).toBe('generic-first-use');
+  expect(request.reason).toBe('ask');
   await answer(request.requestId, 'deny');
 });
 
@@ -215,12 +206,16 @@ test('ROUTERPAGE_SIGNIN_FORCE_GENERIC: the generic path signs in on a router tha
       `window.rp.routers.save(${JSON.stringify({ name: 'HG', ip: '127.0.0.2', icon: 'white2c', rememberSignIn: true, user: 'admin', password: 'right-pw' })})`,
     );
     await forced.run('page', `window.rp.nav.openRouter(${JSON.stringify(saved.router.id)})`);
+    // a question only when no MAC is readable for 127.0.0.2 on this machine
     const request = await until(
       () => forced.all<any>('overlay', 'overlay.onRequest').then((l) => l.find((r) => r?.kind === 'confirmSignIn')),
       (r) => !!r,
-    );
-    expect(request.reason).toBe('generic-first-use');
-    await forced.run('overlay', `window.rp.overlay.respondSignIn(${JSON.stringify(request.requestId)}, 'allow')`);
+      4000,
+    ).catch(() => undefined);
+    if (request) {
+      expect(request.reason).toBe('ask');
+      await forced.run('overlay', `window.rp.overlay.respondSignIn(${JSON.stringify(request.requestId)}, 'allow')`);
+    }
     await until(
       () => forced.run<any>('page', 'window.rp.screen.getCurrent()'),
       (s: any) => s.banner?.signedInAutomatically === true,

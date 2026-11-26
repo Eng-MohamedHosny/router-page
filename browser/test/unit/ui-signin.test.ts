@@ -67,19 +67,21 @@ describe('rule 1: trust on first use', () => {
   it('plain http: another MAC on an identical-looking network (192.168.1.1/24) asks instead of filling', () => {
     expect(decideSignIn(httpFacts({ mac: OTHER_MAC }))).toEqual({ action: 'confirm', reason: 'ask' });
     expect(decideSignIn(httpFacts({ mac: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
-    // first use, and bindings written before the MAC existed: confirm once
-    expect(decideSignIn(httpFacts({ binding: { network: NET } }))).toEqual({ action: 'confirm', reason: 'ask' });
-    expect(decideSignIn(httpFacts({ binding: { ...HTTP, network: NET } }))).toEqual({ action: 'confirm', reason: 'ask' });
+    // first use on the network the password was saved on, and bindings written before the MAC
+    // existed: no question (the MAC is learned); another network still asks
+    expect(decideSignIn(httpFacts({ binding: { network: NET } }))).toEqual({ action: 'go' });
+    expect(decideSignIn(httpFacts({ binding: { ...HTTP, network: NET } }))).toEqual({ action: 'go' });
+    expect(decideSignIn(httpFacts({ binding: { network: NET }, network: OTHER_NET }))).toEqual({ action: 'confirm', reason: 'ask' });
     expect(decideSignIn(httpFacts({ binding: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
     expect(decideSignIn(httpFacts({ binding: { network: NET }, mac: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
   });
 
-  it('plain http: the first confirmed sign-in learns the MAC; a different MAC is never learned from "allow"', () => {
+  it('plain http: the first sign-in learns the MAC; a different MAC is never learned from "allow"', () => {
     const learned = { ...HTTP, network: NET, mac: MAC };
     expect(bindingAfterSuccess(httpFacts({ binding: { network: NET } }), 'allow')).toEqual(learned);
     // migration of an existing http binding without a MAC
     expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET } }), 'allow')).toEqual(learned);
-    expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET } }), undefined)).toBeUndefined();
+    expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET } }), undefined)).toEqual(learned);
     expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET }, network: OTHER_NET }), 'allow')).toBeUndefined();
     expect(bindingAfterSuccess(httpFacts({ mac: OTHER_MAC }), 'allow')).toBeUndefined();
     expect(bindingAfterSuccess(httpFacts({ mac: OTHER_MAC }), 'allow-and-update')).toEqual({ ...learned, mac: OTHER_MAC });
@@ -568,12 +570,12 @@ describe('the sign-in session', () => {
     expect(p.submits()).toBe(0);
   });
 
-  it('plain http 401: asks on the first use, then remembers the MAC', async () => {
+  it('plain http 401: the first use learns the MAC without a question, then a new MAC asks', async () => {
     const url = 'http://192.168.1.250/';
     const challenge = { isProxy: false, host: '192.168.1.250', port: 80 };
     const first = session({}, { mac: async () => MAC });
     expect(await first.s.answerAuth(url, challenge)).toEqual({ username: 'admin', password: 'pw' });
-    expect(first.world.asked).toEqual([{ reason: 'ask' }]);
+    expect(first.world.asked).toEqual([]);
     first.s.onResponse(url, 200);
     expect(store.get(routerId)!.binding).toMatchObject({ scheme: 'http', port: 80, mac: MAC });
     expect(store.list()[0]).toMatchObject({ unencrypted: true });
@@ -582,6 +584,11 @@ describe('the sign-in session', () => {
     await second.s.answerAuth(url, challenge);
     expect(second.world.asked).toEqual([]);
     second.s.cancel();
+
+    const third = session({}, { mac: async () => OTHER_MAC });
+    await third.s.answerAuth(url, challenge);
+    expect(third.world.asked).toEqual([{ reason: 'ask' }]);
+    third.s.cancel();
   });
 
   describe('rule 3: HTTP 401', () => {

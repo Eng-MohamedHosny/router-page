@@ -123,13 +123,10 @@ test('ZyXEL app, wrong password: one attempt, failed fast on the message, nothin
   expect(stored(spaId).lastSignInFailed).toBe(true);
 });
 
-test('plain http: the first use asks and learns the MAC; another MAC asks again; "deny" sends nothing', async () => {
+test('plain http: the first use learns the MAC without a question; another MAC asks; "deny" sends nothing', async () => {
   const id = (await save({ name: 'Plain', ip: '127.0.0.2', password: PASSWORD })).router.id as string;
   await open(id);
-  let request = await confirmShown();
-  expect(request).toMatchObject({ reason: 'ask', unencrypted: true, routerId: id });
-  expect(plain.stats.logins).toBe(0);
-  await answer(request.requestId, 'allow');
+  let request: any;
   await ui.waitView('router');
   await until(banner, (b) => b?.signedInAutomatically === true);
   expect(plain.stats.logins).toBe(1);
@@ -149,7 +146,7 @@ test('plain http: the first use asks and learns the MAC; another MAC asks again;
     await ui.app.evaluate((_e, m) => void (process.env.ROUTERPAGE_TEST_MAC = m), mac);
     await open(id);
     request = await confirmShown();
-    expect(request.reason).toBe('ask');
+    expect(request).toMatchObject({ reason: 'ask', unencrypted: true, routerId: id });
     await answer(request.requestId, 'deny');
     await ui.waitView('router');
     await settle(800);

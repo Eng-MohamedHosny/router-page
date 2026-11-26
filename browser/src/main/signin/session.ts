@@ -248,10 +248,14 @@ export class SignInSession {
     this.finish('failed', why);
   }
 
-  /** generic only: nothing is remembered, so the next open asks again */
+  /**
+   * generic only: nothing is remembered, and the next open asks before sending anything (with no
+   * first-use question, an unrecognised wrong-password page must not be retried silently)
+   */
   private unsure(auth: Authorized): void {
     auth.unpin();
     this.deps.store.setGenericForm(this.router.id, undefined);
+    this.deps.store.setSignInFailed(this.router.id, true);
     this.finish('uncertain', 'the page showed neither success nor failure');
   }
 

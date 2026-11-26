@@ -168,10 +168,14 @@ test('My routers: click opens here, Ctrl+click in a new tab, right-click → Edi
   await expect(overlay.locator('.menu-head')).toHaveText('Home router · 127.0.0.1');
   await overlay.getByRole('menuitem', { name: /Edit/ }).click();
   await ui.waitOverlay('routerDialog');
+  // the canvas blurs what is behind a dialog; the views do it themselves (not in low-resource mode)
+  const blur = () => Promise.all([ui.chrome, page].map((p) => p.evaluate(() => getComputedStyle(document.getElementById('root')!).filter)));
+  await until(blur, (f) => f.every((x) => x === (modern ? 'blur(6px)' : 'none')));
   await overlay.locator('[data-k="dlg-name"]').fill('Home router 2');
   await overlay.getByRole('button', { name: 'Save changes' }).click();
   await expect(toastText()).toHaveText('Home router 2 saved');
   await page.locator('.tile-name', { hasText: 'Home router 2' }).waitFor();
+  await until(blur, (f) => f.every((x) => x === 'none'));
   // the saved password was kept (write-only field left empty)
   expect(await routers()).toMatchObject([{ name: 'Home router 2', creds: true, user: 'admin' }]);
 });

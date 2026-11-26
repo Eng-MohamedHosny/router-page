@@ -97,6 +97,8 @@ interface Tab {
 export type ViewKind = TabInfo['view'];
 
 const NO_FIND: FindResult = { query: '', activeMatch: 0, matches: 0 };
+/** the canvas scrim's blur (ui.css .scrim) */
+const SCRIM_BLUR_CSS = '#root, .bgfx { filter: blur(6px) }';
 const MAX_TABS = 30;
 const MAX_ENTRIES = 20;
 const LOAD_TIMEOUT_MS = 30_000;
@@ -123,6 +125,7 @@ export class AppWindow {
   private attached: CompatView[] = [];
   private overlayShown: OverlayRequest['kind'] | null = null;
   private overlayRequest: OverlayRequest | null = null;
+  private blurred: { wc: WebContents; key: Promise<string> }[] = [];
   private focusBefore: WebContents | null = null;
   private findText = '';
   private findResult: FindResult = NO_FIND;
@@ -173,10 +176,12 @@ export class AppWindow {
       show: (kind, focus) => {
         this.overlayShown = kind;
         this.layout();
+        this.blurBehind(kind === 'routerDialog' || kind === 'confirmSignIn');
         if (focus && !this.overlayView.webContents.isDestroyed()) this.overlayView.webContents.focus();
       },
       hide: () => {
         this.overlayShown = null;
+        this.blurBehind(false);
         this.layout();
       },
       rememberFocus: () => {
@@ -255,6 +260,28 @@ export class AppWindow {
       /* did-fail-load rejects `ready` */
     });
     return { role, view, loaded };
+  }
+
+  /**
+   * The dialog scrim blurs what is behind it. The overlay is a separate view, so its backdrop-filter cannot
+   * reach the others: the app's own views blur themselves. Never a router page (nothing is injected into it:
+   * over one, the dialog only dims), and not in low-resource mode, like the rest of the UI.
+   */
+  private blurBehind(wanted: boolean): void {
+    const tab = this.active();
+    const on = wanted && !this.s.tuning.lowResource && !(tab && this.kindOf(tab) === 'router');
+    if (on === this.blurred.length > 0) return;
+    if (on) {
+      for (const view of [this.chrome, this.pageView]) {
+        const wc = view.webContents;
+        if (!wc.isDestroyed()) this.blurred.push({ wc, key: wc.insertCSS(SCRIM_BLUR_CSS) });
+      }
+      return;
+    }
+    for (const { wc, key } of this.blurred) {
+      void key.then((k) => (wc.isDestroyed() ? undefined : wc.removeInsertedCSS(k))).catch(() => {});
+    }
+    this.blurred = [];
   }
 
   private applyBackground(): void {
@@ -1099,7 +1126,7 @@ export class AppWindow {
             rung: d.rung ?? null,
             certProblems: [...d.certProblems],
             certSubject: d.peerSubject ?? null,
-            certValidTo: d.peerValidTo ?? null,
+            certValidTo: d.peerValidTo?.replace(/^(\d{4}-\d\d-\d\d)T.*$/, '$1') ?? null,
             handshakeMs: d.handshakeMs ?? null,
           }
         : null,

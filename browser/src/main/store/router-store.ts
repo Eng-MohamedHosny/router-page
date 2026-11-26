@@ -7,6 +7,7 @@
  *
  * `binding` is the trust-on-first-use record of auto sign-in (signin/policy.ts).
  */
+import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { currentArtId } from '../../renderer/ui/lib/catalog';
 import type { SavedRouter, SaveResult } from '../../shared/contract';
@@ -85,7 +86,16 @@ export class RouterStore {
       : [];
     this.records = mergeDuplicates(loaded);
     const merged = loaded.length - this.records.length;
-    // written back at once, so it happens one time only. The log line names nothing.
+    // written back at once, so it happens one time only, after a copy of the file as it was
+    // (routers.json.before-merge: dropped entries can be recovered by hand). The log line names nothing.
+    if (merged) {
+      try {
+        fs.copyFileSync(deps.file, `${deps.file}.before-merge`);
+      } catch {
+        /* no copy, no merge on disk: the duplicates stay in the file and merge again next start */
+        return;
+      }
+    }
     if (merged && this.commit(this.records)) deps.log?.(`routers.json: merged ${merged} duplicate router(s), one per address`);
   }
 

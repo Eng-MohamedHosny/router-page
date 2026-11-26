@@ -32,16 +32,19 @@ export interface Launched {
 /**
  * Some restricted environments (CI containers, job-object sandboxes such as agent shells) cannot
  * start Chromium's renderer sandbox: every navigation fails with ERR_FAILED. Detect that once and
- * fall back to --no-sandbox for the TESTS only (the shipped app never passes it).
+ * FAIL; --no-sandbox is used for the TESTS only when ROUTERPAGE_E2E_NO_SANDBOX=1 asks for it (the
+ * shipped app never passes it).
  */
 let sandboxMode: 'unknown' | 'sandbox' | 'no-sandbox' = process.env.ROUTERPAGE_E2E_NO_SANDBOX === '1' ? 'no-sandbox' : 'unknown';
 
 async function detectSandbox(): Promise<void> {
   if (sandboxMode !== 'unknown') return;
   const r = runSandboxProbe(channelId, electronPath());
-  sandboxMode = r.ok ? 'sandbox' : 'no-sandbox';
   console.log(`[e2e] channel=${channelId} sandbox probe: ${JSON.stringify(r)}`);
-  if (!r.ok) console.warn('[e2e] Chromium sandbox unavailable here; running the TESTS with --no-sandbox');
+  // never silently: a probe that failed (often only a timeout on a busy machine) fails the run.
+  // ROUTERPAGE_E2E_NO_SANDBOX=1 opts in explicitly where the sandbox really cannot start.
+  if (!r.ok) throw new Error('[e2e] the Chromium sandbox probe failed; set ROUTERPAGE_E2E_NO_SANDBOX=1 only where the sandbox cannot start');
+  sandboxMode = 'sandbox';
 }
 
 /** True when the tests had to fall back to --no-sandbox (reported in the final summary). */

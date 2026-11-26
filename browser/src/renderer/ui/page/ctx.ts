@@ -93,3 +93,13 @@ export function anchorFrom(e: MouseEvent, fromButton: boolean) {
   const r = (e.currentTarget as Element).getBoundingClientRect();
   return toWindow(r.left, r.top, r.width, r.height);
 }
+
+/** The saved router at a found device's address (as of now: it may have been added since the scan). */
+export const savedFor = (st: PageState, f: FoundRouter): SavedRouter | undefined => st.routers.find((r) => r.ip === f.ip);
+
+/** "Add router" next to a found device that is not saved yet: the Add router dialog, already filled in. */
+export const addFound = (f: FoundRouter): HTMLElement =>
+  h('button', {
+    class: 'add-found', 'aria-label': S.addFoundAt(f.ip), title: S.addFoundAt(f.ip), 'data-k': 'add-' + f.ip,
+    onClick: () => rp().overlay.open({ kind: 'routerDialog', routerId: null, prefill: { ip: f.ip, name: f.label ?? '' } }),
+  }, icon('routerAdd', 18, 2), h('span', null, S.addFound));

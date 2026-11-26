@@ -495,6 +495,16 @@ html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 .th-art { position: relative; width: 100%; height: 100%; }
 .diag:focus { outline: none; }
 
+/* ------------------------------------------------------------------ page: found devices (start, onboarding) */
+.found-item { display: flex; align-items: stretch; gap: 8px; flex: none; }
+.found-item > .found-row { flex: 1; min-width: 0; }
+.found-row .ip { flex: none; }
+.found-row .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found-row .bd { flex: none; white-space: nowrap; }
+.add-found { flex: none; padding: 0 14px; border-radius: 14px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-accent); display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.add-found:hover { background: var(--rp-hover); border-color: var(--rp-accent); }
+.add-found svg { flex: none; }
+
 /* ------------------------------------------------------------------ page: zoomed (and very small) viewports
    Zoom shrinks the page view's CSS viewport: 200% in a default window is about 640 x 350. The breakpoints
    below are under the smallest window at 100% (820 x 466), so the canvas layout is untouched there. Screens
@@ -567,6 +577,7 @@ html[data-mode="dark"] .view-page { color-scheme: dark; }
 }
 
 @media (max-width: 520px) {
+  .add-found span { display: none; }
   .found-row { gap: 8px; padding: 0 10px; }
   .found-row .ip { width: auto; }
   .found-list .found-row, .scan-panel .found-row { height: auto; min-height: 46px; flex-wrap: wrap; row-gap: 2px; padding-block: 6px; }

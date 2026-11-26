@@ -5,7 +5,7 @@ import { iconSrc } from '../lib/catalog';
 import { quickChips } from '../lib/chips';
 import { h, icon } from '../lib/dom';
 import { S } from '../lib/strings';
-import { anchorFrom, type Ctx, footer, runScan, statusOf, toWindow } from './ctx';
+import { addFound, anchorFrom, type Ctx, footer, runScan, savedFor, statusOf, toWindow } from './ctx';
 
 function openFromEvent(r: SavedRouter, e: MouseEvent): void {
   rp().nav.openRouter(r.id, e.ctrlKey || e.metaKey || e.button === 1 ? 'newTab' : e.shiftKey ? 'newWindow' : 'current');
@@ -35,15 +35,17 @@ function scanPanel(c: Ctx): Node | null {
     : !found.length ? h('div', { class: 'found-note' }, S.scanEmpty)
     : [h('span', { class: 'lbl' }, S.foundOnNetwork),
       found.map((f) => {
-        const saved = f.savedId ? st.routers.find((r) => r.id === f.savedId) : undefined;
+        const saved = savedFor(st, f);
         const name = saved?.name ?? f.label ?? '';
-        return h('button', { class: 'found-row', 'aria-label': S.openAt(name || S.routerTabFallback, f.ip), 'data-k': 'found-' + f.ip,
-          onClick: (e: MouseEvent) => {
-            const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
-            if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
-          } },
-          icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
-          f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4));
+        return h('div', { class: 'found-item' },
+          h('button', { class: 'found-row', 'aria-label': S.openAt(name || S.routerTabFallback, f.ip), 'data-k': 'found-' + f.ip,
+            onClick: (e: MouseEvent) => {
+              const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
+              if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
+            } },
+            icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
+            f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4)),
+          saved ? null : addFound(f));
       })]);
 }
 

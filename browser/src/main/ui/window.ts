@@ -88,6 +88,8 @@ interface Tab {
   progress: OpenProgress | null;
   error: OpenError | null;
   banner: PageBanner | null;
+  /** the TLS version this open actually negotiated: the badge while loading / on the error screen */
+  tls: string | null;
   pending?: PendingLoad;
   activated?: () => void;
 }
@@ -425,9 +427,14 @@ export class AppWindow {
       progress = STAGE_PROGRESS[(running ?? done)?.id ?? 'find'];
     } else if (view === 'error') progress = 1;
     else if (view === 'router' && wc?.isLoading()) progress = 0.6;
-    // a typed address defaults to http://: no "HTTP" badge before anything was actually opened
+    // a typed address defaults to http://: no "HTTP" badge before anything was actually opened, but once the
+    // loading stages negotiated TLS with the router, say so
     const label =
-      view === 'internal' || (view !== 'router' && /^http:/i.test(address)) ? null : this.securityLabel(address);
+      view === 'internal'
+        ? null
+        : view === 'router'
+          ? this.securityLabel(address)
+          : (t.tls ?? (/^http:/i.test(address) ? null : this.securityLabel(address)));
     return {
       id: t.id,
       title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : t.name,
@@ -498,6 +505,7 @@ export class AppWindow {
       progress: null,
       error: null,
       banner: null,
+      tls: null,
     };
     this.tabs.push(tab);
     this.activate(tab.id);
@@ -671,6 +679,7 @@ export class AppWindow {
     tab.progress = null;
     tab.error = null;
     tab.banner = null;
+    tab.tls = null;
     tab.session = undefined;
 
     this.routerContents(tab)?.stop(); // whatever the view was still loading is not part of this open
@@ -726,7 +735,11 @@ export class AppWindow {
         {
           scope: (host) => resolveScope(host, { testMode: s.testMode, resolver: s.resolver }),
           portsFor: s.portsFor,
-          probeTls: (ip, port, hostname) => this.probeTls(ip, port, hostname),
+          probeTls: async (ip, port, hostname) => {
+            const info = await this.probeTls(ip, port, hostname);
+            if (!stale()) tab.tls = tlsLabel(info.protocol);
+            return info;
+          },
           security: () => s.settings.get().security,
           network: s.network,
           load: (url) => this.load(tab, url),

@@ -67,6 +67,8 @@ const LIBRARY = `
   function isTextBox(el) { return tag(el) === 'INPUT' && (el.type === 'text' || el.type === 'email'); }
   function isButtonInput(el) { return tag(el) === 'INPUT' && /^(submit|button|image|reset)$/.test(el.type); }
   function hasClick(el) { return el.hasAttribute('onclick') || typeof el.onclick === 'function'; }
+  // <a href="javascript:Login()">: many old routers' only sign-in button
+  function isScriptLink(el) { return tag(el) === 'A' && /^\\s*javascript:/i.test(attr(el, 'href')); }
   function isControl(el) {
     var t = tag(el);
     if (t === 'HTML' || t === 'BODY' || t === 'FRAMESET') return false;
@@ -121,7 +123,7 @@ const LIBRARY = `
     var before = textBoxes.filter(function (el) { return !el.disabled && (pass.compareDocumentPosition(el) & 2); });
     var submits = elements.filter(function (el) {
       var t = tag(el);
-      var kind = t === 'INPUT' ? /^(submit|button|image)$/.test(el.type) : t === 'BUTTON' ? el.type !== 'reset' : isControl(el) && hasClick(el);
+      var kind = t === 'INPUT' ? /^(submit|button|image)$/.test(el.type) : t === 'BUTTON' ? el.type !== 'reset' : isScriptLink(el) || (isControl(el) && hasClick(el));
       return kind && !el.contains(pass) && anyMatch(SUBMIT, submitTexts(el)) && shown(el);
     });
 
@@ -308,7 +310,7 @@ ${LIBRARY}
   frames().forEach(function (d) {
     if (d.doc.readyState === 'loading') look.loading = true;
     look.docs[d.chain] = d.win.performance.timeOrigin;
-    var all = list(d.doc, '*');
+    var all = list(d.doc, '*'), errors = 0;
     if (d.hidden) return;
     all.forEach(function (el) {
       // rendered ones: a page that only shows and hides its panels changes too
@@ -318,7 +320,10 @@ ${LIBRARY}
       var own = '';
       for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) own += n.nodeValue;
       own = clean(own);
-      if (own && ERRORS.test(own) && look.errors.length < 100 && shown(el)) look.errors.push(own.slice(0, 200));
+      if (own && ERRORS.test(own) && errors < 100 && shown(el)) {
+        errors++;
+        look.errors.push({ at: d.chain, text: own.slice(0, 200) });
+      }
     });
   });
   return look;

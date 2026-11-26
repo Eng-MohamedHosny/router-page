@@ -61,7 +61,7 @@ A router that never uses `https` is recognised by its MAC address and by the net
 
 ## Generic form (any router without its own model)
 
-Router Page can sign in to a plain login page: one empty password box, usually a user name box, and a button reading Login / Log in / Sign in / OK / دخول. It never fills a page that looks like settings (PPPoE, Wi-Fi, change password, a visible Logout).
+Router Page can sign in to a plain login page: one empty password box, usually a user name box, and a button or `javascript:` link reading Login / Log in / Sign in / OK / دخول. It never fills a page that looks like settings (PPPoE, Wi-Fi, change password, a visible Logout).
 
 The same rule as above applies: **right password once, then a wrong one ONCE only.**
 
@@ -75,7 +75,8 @@ The same rule as above applies: **right password once, then a wrong one ONCE onl
   npm run start:modern
   ```
 
-- **Your HG531 (192.168.1.250) and ZyXEL (192.168.1.1) are not covered by the generic path**, forced or not. The HG531's Login is a `javascript:` link and the ZyXEL's password box is not a password field. Forced, expect "Auto sign-in isn’t supported for this router yet" on the HG531, and no sign-in on the ZyXEL. Nothing is typed.
+- **Of your two routers, only the HG531 (192.168.1.250) can be tried this way.** The ZyXEL (192.168.1.1) is not covered by the generic path (its password box is not a password field): forced, nothing happens and nothing is typed.
+- The HG531 locks after about three bad passwords. Do B once only.
 - Close that PowerShell window (or `Remove-Item Env:ROUTERPAGE_SIGNIN_FORCE_GENERIC`) afterwards, so the routers use their own models again.
 
 ### A. Right password, once

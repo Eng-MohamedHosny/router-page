@@ -32,9 +32,11 @@ test('HG531 through the new UI: pipeline, TLS badge, login form recognised by th
   expect(tab.badge.label).toMatch(/^TLS 1\.[01]$/);
   await until(() => ui!.router<boolean>('!!document.getElementById("txt_Username")'), Boolean, 20_000);
   expect(await ui!.router<string>(hg531.probeScript(`https://${HOST}`))).toBe('ok');
-  // the generic probe is read-only too. This page's Login is <a href="javascript:...">, which is not one
-  // of the generic model's submit controls (button, input, onclick): its own model is what signs in here
-  expect(await ui!.router(genericForm.probeScript(`https://${HOST}`))).toEqual({ verdict: 'dom' });
+  // the generic probe is read-only too: what ROUTERPAGE_SIGNIN_FORCE_GENERIC would fill here
+  expect(await ui!.router(genericForm.probeScript(`https://${HOST}`))).toMatchObject({
+    verdict: 'ok',
+    form: { username: { id: 'txt_Username' }, password: { id: 'txt_Password' }, submit: { id: 'btnLogin' } },
+  });
   expect(await ui!.router<string>('document.getElementById("txt_Password").value')).toBe('');
   const banner = await ui!.run<any>('page', 'window.rp.screen.getCurrent()');
   expect(banner.banner).toMatchObject({ signedInAutomatically: false, user: null });

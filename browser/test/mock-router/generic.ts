@@ -59,6 +59,17 @@ function doLogin() {
 }
 </script>`);
 
+/** like the HG531: no form, and the only sign-in button is <a href="javascript:..."> */
+const JSLINK = HASHED.replace(
+  '<input type="button" id="loginBtn" value="Log In" onclick="doLogin()">',
+  '<a id="btnLogin" href="javascript:doLogin();">Login</a> <a href="#" onclick="return false" id="btnCancel">Cancel</a>',
+);
+
+/** a status page as routers write them: error words everywhere after a perfectly good sign-in */
+const ERROR_COUNTERS = page(
+  '<h2 id="home">Status</h2><p>0 errors</p><table><tr><td>Failed packets</td><td>0</td></tr><tr><td>Rx errors</td><td>0</td></tr></table><p>Invalid frames: 0</p>',
+);
+
 /** path -> body of the pages one fixture serves at `/` */
 const ROOT: Record<string, string> = {
   plain: page(`<h1>Router</h1>${form('/glogin')}`),
@@ -74,6 +85,8 @@ document.getElementById('box').contentDocument.body.innerHTML = ${JSON.stringify
   // an opaque origin: not ours to read or touch
   crossframe: page('<h1>Router</h1><iframe sandbox="allow-scripts allow-forms" src="/flogin" width="420" height="260"></iframe>'),
   hashed: HASHED,
+  jslink: JSLINK,
+  errordash: page(`<h1>Router</h1>${form('/glogin-errordash')}`),
   captcha: page(`<h1>Router</h1><form method="post" action="/glogin">${FIELDS}<input type="text" name="vcode" placeholder="CAPTCHA"><button>Login</button></form>`),
   pppoe: page(
     '<h2>PPPoE Settings</h2><form method="post" action="/apply">Username <input type="text" name="pppUser" value="isp@line">Password <input type="password" name="pppPass" value="secret"><input type="submit" value="Apply"></form>',
@@ -155,12 +168,14 @@ export async function handleGeneric(
           (f) => ({ user: f.get('username') ?? '', password: f.get('h') ?? '' }),
           (g) => g.user === 'admin' && g.password === scrambled(password),
         );
-        return send(res, ok ? DASHBOARD : page(`${ROOT.hashed}${BAD}`));
+        return send(res, ok ? DASHBOARD : page(`${ROOT[mock.fixture]}${BAD}`));
       }
       case '/glogin-xhr': {
         const ok = await submitted(typed, right);
         return send(res, ok ? 'ok' : 'no', ok ? 200 : 401);
       }
+      case '/glogin-errordash':
+        return send(res, (await submitted(typed, right)) ? ERROR_COUNTERS : page(`<h1>Router</h1>${form('/glogin-errordash', BAD)}`));
       case '/apply':
         if (stats) stats.logins++; // anything here is a configuration change that must never happen
         return send(res, 'applied');

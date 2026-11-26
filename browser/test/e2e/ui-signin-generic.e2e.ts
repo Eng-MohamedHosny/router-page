@@ -84,6 +84,8 @@ for (const [name, formPath] of [
   ['iframe', '/flogin'],
   ['blankframe', 'blank:loginBox'],
   ['hashed', '/'],
+  ['jslink', '/'],
+  ['errordash', '/'],
   ['hiddenerror', '/'],
 ] as const) {
   test(`${name}: asks once with the form's path, signs in, remembers; the next open is silent`, async () => {
@@ -97,7 +99,7 @@ for (const [name, formPath] of [
     await answer(request.requestId, 'allow');
     await signedIn();
     expect(mock.stats.logins).toBe(1);
-    expect(mock.stats.lastLogin).toEqual({ user, password: name === 'hashed' ? scrambled(PASSWORD) : PASSWORD });
+    expect(mock.stats.lastLogin).toEqual({ user, password: name === 'hashed' || name === 'jslink' ? scrambled(PASSWORD) : PASSWORD });
     expect(stored(id)).toMatchObject({ lastSignInFailed: false, genericForm: { frame: formPath } });
 
     await open(id);

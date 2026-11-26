@@ -46,15 +46,15 @@ export interface PageLook {
   docs: Record<string, number>;
   /** rendered elements in all frames */
   elements: number;
-  /** own text of every visible element that reads like an error */
-  errors: string[];
+  /** own text of every visible element that reads like an error, with the index chain of its frame */
+  errors: { at: string; text: string }[];
   /** visible password boxes */
   passwords: FieldAttrs[];
 }
 
 export interface LookDiff {
   loading: boolean;
-  /** error text that was not visible before the submit */
+  /** the sign-in box is still there AND its frame shows error text that was not there before the submit */
   newError: boolean;
   /** the sign-in password box (same attributes) is visible somewhere */
   password: boolean;
@@ -102,7 +102,7 @@ export function readLook(value: unknown): PageLook | undefined {
     loading: value.loading === true,
     docs,
     elements: value.elements,
-    errors: value.errors.filter(text),
+    errors: value.errors.flatMap((e) => (record(e) && text(e.at) && text(e.text) ? [{ at: e.at, text: e.text }] : [])),
     passwords: value.passwords.map(attrs).filter((a): a is FieldAttrs => !!a),
   };
 }
@@ -164,13 +164,17 @@ const sameField = (a: FieldAttrs, b: FieldAttrs) =>
   a.name === b.name && a.id === b.id && a.placeholder === b.placeholder && a.autocomplete === b.autocomplete;
 
 export function compareLooks(before: PageLook, now: PageLook, form: FormDescription, chain: string): LookDiff {
+  // Error text speaks about the sign-in only while its password box is still there, and only from the
+  // form's own frame. Once the box is gone it is ignored: a status page is full of "0 errors".
+  const password = now.passwords.some((p) => sameField(p, form.password));
+  const inFormFrame = (look: PageLook) => look.errors.filter((e) => e.at === chain).map((e) => e.text);
   const seen = new Map<string, number>();
-  for (const e of before.errors) seen.set(e, (seen.get(e) ?? 0) + 1);
+  for (const t of inFormFrame(before)) seen.set(t, (seen.get(t) ?? 0) + 1);
   let newError = false;
-  for (const e of now.errors) {
-    const left = seen.get(e) ?? 0;
-    if (!left) newError = true;
-    else seen.set(e, left - 1);
+  for (const t of inFormFrame(now)) {
+    const left = seen.get(t) ?? 0;
+    if (!left) newError = password;
+    else seen.set(t, left - 1);
   }
   const replaced = (key: string) => before.docs[key] !== now.docs[key];
   const reloaded = Object.keys({ ...before.docs, ...now.docs }).some(replaced);
@@ -178,7 +182,7 @@ export function compareLooks(before: PageLook, now: PageLook, form: FormDescript
   return {
     loading: now.loading,
     newError,
-    password: now.passwords.some((p) => sameField(p, form.password)),
+    password,
     formReloaded: replaced('0') || replaced(chain),
     progressed: reloaded || substantial,
   };

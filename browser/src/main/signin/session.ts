@@ -462,8 +462,8 @@ export class SignInSession {
   }
 
   /**
-   * Generic logins, judged from all same-origin frames. 'failed': a new error text, or the password box
-   * back after a reload (or never leaving). 'success': the box gone AND a new document or a
+   * Generic logins, judged from all same-origin frames. 'failed': the password box still there with a
+   * new error text beside it, back after a reload, or never leaving. 'success': the box gone AND a new document or a
    * substantially different page, for the settle time. Anything else runs out as 'uncertain'.
    */
   private async verifyGeneric(

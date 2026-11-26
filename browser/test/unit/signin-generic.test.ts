@@ -29,6 +29,8 @@ const FORM: FormDescription = {
 const SEEN = { verdict: 'ok', chain: '0', form: FORM };
 const look = (over: Partial<PageLook> = {}): PageLook => ({ loading: false, docs: { '0': 1 }, elements: 40, errors: [], passwords: [field('pwd')], ...over });
 const DASHBOARD = look({ docs: { '0': 2 }, elements: 200, passwords: [] });
+/** error texts in the form's frame (the top one unless said otherwise) */
+const errs = (...texts: string[]) => texts.map((text) => ({ at: '0', text }));
 
 describe('the form fingerprint', () => {
   it('drops queries, fragments and ;session parameters from paths, and keeps blank frame names', () => {
@@ -88,11 +90,23 @@ describe('what a look after the submit means', () => {
   const diff = (before: PageLook, now: PageLook, chain = '0') => compareLooks(before, now, FORM, chain);
 
   it('counts only error text that was not there before', () => {
-    const before = look({ errors: ['Error log', 'Error log'] });
-    expect(diff(before, look({ errors: ['Error log', 'Error log'] })).newError).toBe(false);
-    expect(diff(before, look({ errors: ['Error log'] })).newError).toBe(false);
-    expect(diff(before, look({ errors: ['Error log', 'Error log', 'Error log'] })).newError).toBe(true);
-    expect(diff(before, look({ errors: ['Wrong password'] })).newError).toBe(true);
+    const before = look({ errors: errs('Error log', 'Error log') });
+    expect(diff(before, look({ errors: errs('Error log', 'Error log') })).newError).toBe(false);
+    expect(diff(before, look({ errors: errs('Error log') })).newError).toBe(false);
+    expect(diff(before, look({ errors: errs('Error log', 'Error log', 'Error log') })).newError).toBe(true);
+    expect(diff(before, look({ errors: errs('Wrong password') })).newError).toBe(true);
+  });
+
+  it('listens to error text only while the sign-in box is there, and only from its own frame', () => {
+    const dashboard = { ...DASHBOARD, errors: errs('0 errors', 'Failed packets: 0') };
+    expect(diff(look(), dashboard)).toMatchObject({ newError: false, password: false, progressed: true });
+    expect(diff(look(), look({ passwords: [field('wifiKey')], errors: errs('Wrong password') })).newError).toBe(false);
+
+    const framed = look({ docs: { '0': 1, '0.0': 2, '0.1': 3 } });
+    const says = (at: string) => ({ ...framed, errors: [{ at, text: 'Wrong password' }] });
+    expect(diff(framed, says('0.1'), '0.1').newError).toBe(true);
+    expect(diff(framed, says('0.0'), '0.1').newError).toBe(false);
+    expect(diff(framed, says('0'), '0.1').newError).toBe(false);
   });
 
   it('looks for the sign-in box itself: another password box on the dashboard is not it', () => {
@@ -308,7 +322,7 @@ describe('the generic sign-in session', () => {
 
   it('"failed": a new error, the box back after a reload, or never leaving; pauses until re-confirmed', async () => {
     for (const after of [
-      [look({ errors: ['Wrong password'] })],
+      [look({ errors: errs('Wrong password') })],
       [look({ docs: { '0': 7 } })],
       [look()],
     ]) {
@@ -349,6 +363,12 @@ describe('the generic sign-in session', () => {
     const next = run(page(), {}, 'deny');
     await next.outcome;
     expect(next.asked.map((r) => r.reason)).toEqual(['generic-first-use']);
+  });
+
+  it('a status page with error counters is a success', async () => {
+    const w = run(page({ after: [{ ...DASHBOARD, errors: errs('0 errors', 'Failed packets: 0') }] }), { verifyTimeoutMs: 2000 });
+    expect(await w.outcome).toBe('success');
+    expect(store.get(routerId)!.lastSignInFailed).toBeFalsy();
   });
 
   it('success must hold: the box coming back in time is not success', async () => {

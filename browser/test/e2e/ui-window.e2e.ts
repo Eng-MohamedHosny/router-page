@@ -539,3 +539,50 @@ test('dragging with real window messages: the strip keeps the pointer over the r
   await ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[1].window.close());
   await until(windows, (w) => w.length === 1);
 });
+
+test('a sign-in question follows its tab to the new window; while it is on screen the tab stays put', async () => {
+  await onlyTab();
+  await ui.chrome.evaluate(() => window.rp.nav.home());
+  const id = await ui.app.evaluate(() => {
+    const s = (globalThis as any).__rp.services;
+    s.settings.apply({ security: { askBeforeSavedSignIn: true } });
+    return s.routers.save({ name: 'Asked router', ip: '127.0.0.1', icon: 'white2c', rememberSignIn: true, user: 'admin', password: 'admin' }).router.id as string;
+  });
+  const [only] = (await windows()) as [Win];
+  const background = only.tabs[0]!.id;
+  // opened in a second tab, and left in the background before the question comes
+  await ui.chrome.evaluate(() => window.rp.tabs.newTab());
+  await until(ui.tabs, (t) => t.length === 2);
+  const asked = (await ui.activeTab()).id as string;
+  await ui.page.evaluate((router) => window.rp.nav.openRouter(router), id);
+  await ui.chrome.evaluate((tab) => window.rp.tabs.activate(tab), background);
+  await settle(2500);
+  expect(await ui.overlayKind()).toBeNull();
+  const logins = mock.stats.logins;
+
+  await setCursor({ x: only.bounds.x + 600, y: only.bounds.y + 500 });
+  await ui.chrome.evaluate((tab) => window.rp.tabs.detach(tab), asked);
+  const two = await until(windows, (w) => w.length === 2 && w[1]!.views.includes('overlay'), 20_000);
+  const torn = two[1]!;
+  expect(two[0]!.views).not.toContain('overlay');
+  const overlay = await viewPage(torn.id, 'overlay');
+  await until(() => overlay.evaluate(() => document.querySelector('#root')!.textContent), (t) => !!t?.includes('Asked router'));
+
+  // the question holds the tab in its window
+  const tornChrome = await viewPage(torn.id, 'chrome');
+  await tornChrome.evaluate((tab) => window.rp.tabs.detach(tab), asked);
+  await settle();
+  expect((await windows())[1]!.tabs.map((t) => t.id)).toEqual([asked]);
+
+  await overlay.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await until(windows, (w) => w[1]?.tabs[0]?.view === 'router', 30_000);
+  await until(async () => mock.stats.logins, (n) => n === logins + 1);
+  await tornChrome.locator('.banner').getByText(/signed in as admin/).waitFor();
+  await ui.app.evaluate((_e, router) => {
+    const g = globalThis as any;
+    g.__rp.manager.all()[1].window.close();
+    g.__rp.services.routers.remove(router);
+    g.__rp.services.settings.apply({ security: { askBeforeSavedSignIn: false } });
+  }, id);
+  await until(windows, (w) => w.length === 1);
+});

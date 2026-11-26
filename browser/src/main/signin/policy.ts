@@ -2,8 +2,9 @@
  * When may a saved sign-in be used? (trust on first use). Pure.
  *
  * Saved credentials are bound to the exact (ip, scheme, port) AND the upstream TLS certificate seen
- * at the first successful sign-in. Plain HTTP has no certificate, so it is bound to the network
- * (gateway + subnet) the password was saved on.
+ * at the first successful sign-in. Plain HTTP has no certificate, so it is bound to the router's MAC
+ * address (OS neighbour table) and the network (gateway + subnet) the password was saved on. Gateway +
+ * subnet alone are no identity: most home networks are 192.168.1.1/24.
  */
 
 export interface NetworkId {
@@ -21,6 +22,8 @@ export interface Binding {
   certSha256?: string;
   /** the network the password was saved on */
   network?: NetworkId;
+  /** plain http only: the router's MAC address, learned at the first confirmed sign-in */
+  mac?: string;
 }
 
 export interface SignInTarget {
@@ -35,6 +38,8 @@ export interface SignInFacts {
   /** certificate of the upstream connection right now (https only) */
   certSha256?: string;
   network?: NetworkId;
+  /** plain http only: the MAC address answering at the target ip right now */
+  mac?: string;
   askBeforeSavedSignIn: boolean;
   lastSignInFailed?: boolean;
 }
@@ -63,8 +68,10 @@ export function decideSignIn(f: SignInFacts): SignInDecision {
   const certMatches = https && !!b?.certSha256;
   // the router's address was changed since the last successful sign-in
   if (b?.ip && b.ip !== f.target.ip) return { action: 'confirm', reason: 'ask' };
+  // plain http: an unknown, unreadable or different MAC address is never filled silently
+  if (!https && (!f.mac || b?.mac !== f.mac)) return { action: 'confirm', reason: 'ask' };
   if (!certMatches) {
-    // plain http: the saved network is the only anchor. https first use: also ask on another network.
+    // plain http: the network must be the saved one too. https first use: also ask on another network.
     const differs = https ? !!b?.network && !sameNetwork(b.network, f.network) : !sameNetwork(b?.network, f.network);
     if (differs) return { action: 'confirm', reason: 'ask' };
   }
@@ -74,16 +81,21 @@ export function decideSignIn(f: SignInFacts): SignInDecision {
 
 /**
  * The binding to store after a VERIFIED successful sign-in, or undefined to keep the old one.
- * A binding is written on the first success, when the user chose 'allow-and-update', and when the
- * same certificate was found at a new IP address (the certificate is the identity).
+ * A binding is written on the first success, when the user chose 'allow-and-update', when the same
+ * certificate was found at a new IP address (the certificate is the identity), and when a plain-http
+ * binding without a MAC address gets its first confirmed sign-in on the bound network. A DIFFERENT
+ * MAC address is never learned from a plain 'allow'.
  */
 export function bindingAfterSuccess(f: SignInFacts, answer: 'allow' | 'allow-and-update' | undefined): Binding | undefined {
   const b = f.binding;
   const firstUse = !b?.scheme;
   const movedSameCert = f.target.scheme === 'https' && !!b?.certSha256 && b.certSha256 === f.certSha256 && b.ip !== f.target.ip;
-  if (!firstUse && answer !== 'allow-and-update' && !movedSameCert) return undefined;
+  const learnMac =
+    f.target.scheme === 'http' && !!f.mac && !b?.mac && answer !== undefined && (!b?.network || sameNetwork(b.network, f.network));
+  if (!firstUse && answer !== 'allow-and-update' && !movedSameCert && !learnMac) return undefined;
   const next: Binding = { ip: f.target.ip, scheme: f.target.scheme, port: f.target.port };
   if (f.target.scheme === 'https') next.certSha256 = f.certSha256;
+  else if (f.mac) next.mac = f.mac;
   const network = f.network?.gateway ? f.network : b?.network;
   if (network) next.network = network;
   return next;

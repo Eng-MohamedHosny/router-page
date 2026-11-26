@@ -1,17 +1,42 @@
 /**
- * A router model's form login. The scripts run ONCE in the router page's main frame through the
- * DevTools protocol (Runtime.evaluate). They are never registered as new-document scripts, never
- * leave anything on `window`, and each one re-checks the origin itself, so a navigation between the
- * check and the fill cannot hand the password to another page.
+ * A router model's form login. Everything runs in the router page's MAIN frame through the DevTools
+ * protocol: nothing is registered as a new-document script, nothing is left on `window`, and each
+ * script re-checks the origin itself, so a navigation between the check and the fill cannot hand the
+ * password to another page.
+ *
+ * Credentials are never part of any script's source: `submitFunction` is a constant and receives them
+ * as call arguments (Runtime.callFunctionOn).
  */
-export type ScriptVerdict = 'ok' | 'origin' | 'dom';
+/**
+ *   ok         the login form is there
+ *   wait       this model's page, but the form is not rendered yet (keep polling)
+ *   signed-in  this model's page, past the login form (nothing to do, nothing to report)
+ *   origin     wrong origin or not the main frame
+ *   dom        not this model
+ */
+export type ProbeVerdict = 'ok' | 'wait' | 'signed-in' | 'origin' | 'dom';
+
+/** 'disabled': the page did not accept the input (its button stayed disabled); nothing was sent */
+export type ScriptVerdict = 'ok' | 'origin' | 'dom' | 'disabled';
+
+export type VerifyState = 'logged-in' | 'failed' | 'login-form' | 'pending';
 
 export interface SignInModel {
   id: string;
-  /** evaluates to a ScriptVerdict: is this model's login form shown at `origin`? (no credentials) */
+  /** evaluates to a ProbeVerdict (no credentials) */
   probeScript(origin: string): string;
-  /** re-checks origin + DOM, fills the form and submits it; evaluates to a ScriptVerdict */
-  submitScript(origin: string, user: string, password: string): string;
-  /** evaluates to true while the login form is (still) shown */
+  /**
+   * `function (origin, user, password)`: re-checks origin + DOM, fills the form and submits it ONCE;
+   * returns (or resolves to) a ScriptVerdict.
+   */
+  submitFunction: string;
+  /** full-page logins: evaluates to true while the login form is (still) shown after a navigation */
   loginFormShownScript: string;
+  /**
+   * single-page apps, which sign in without a navigation: evaluates to a VerifyState. 'logged-in'
+   * needs the form to be gone AND a positive post-login marker. When set, success is judged by this.
+   */
+  verifyStateScript?(origin: string): string;
+  /** how long success may take (default 10 s) */
+  verifyTimeoutMs?: number;
 }

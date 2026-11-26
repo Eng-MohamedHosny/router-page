@@ -8,6 +8,8 @@
  *   Basic/Digest admin / secret
  */
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 
 export interface AppContext {
@@ -19,8 +21,15 @@ export interface AppContext {
   /** `/` itself demands HTTP auth (admin / secret), like routers that use no login form */
   rootAuth?: 'basic' | 'digest';
   /** what the mock saw: sign-in submissions and Authorization headers */
-  stats?: { logins: number; authHeaders: number };
+  stats?: { logins: number; authHeaders: number; lastLogin?: { user: string; password: string } };
+  /** a ZyXEL-like single-page app instead of the HG531 pages (test/fixtures/zyxel) */
+  zyxel?: { redirectToHttps?: boolean };
+  /** extra pages: path -> HTML, served on both schemes */
+  pages?: Record<string, string>;
 }
+
+// from browser/, where every runner of the mock starts (Playwright loads this file as CommonJS, vitest and node as ESM)
+const ZYXEL = path.resolve('test/fixtures/zyxel');
 
 const sessions = new Set<string>();
 const challenges = new Map<string, string>(); // cid -> challenge
@@ -147,11 +156,35 @@ function challengeAuth(scheme: 'basic' | 'digest', res: http.ServerResponse): vo
 
 export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', `${ctx.scheme}://${req.headers.host ?? 'localhost'}`);
-  const path = url.pathname;
+  const route = url.pathname;
   const cookies = parseCookies(req.headers.cookie);
   const loggedIn = !!cookies.SessionID && sessions.has(cookies.SessionID);
 
-  switch (path) {
+  if (ctx.pages && Object.hasOwn(ctx.pages, route)) return html(res, ctx.pages[route]!);
+  if (ctx.zyxel) {
+    if (route === '/' || route === '/login') return html(res, fs.readFileSync(path.join(ZYXEL, 'index.html'), 'utf8'));
+    if (route.startsWith('/static/js/')) {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' });
+      return void res.end(route.endsWith('/app.js') ? fs.readFileSync(path.join(ZYXEL, 'app.js')) : '');
+    }
+    if (route === '/getWebGuiFlag') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return void res.end(JSON.stringify({ HTTP_Redirect_HTTPS: !!ctx.zyxel.redirectToHttps, httpsOrigin: ctx.httpsOrigin() }));
+    }
+    if (route === '/UserLogin' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)).toString('utf8')) as { Input_Account: string; Input_Passwd: string };
+      const given = { user: body.Input_Account, password: Buffer.from(body.Input_Passwd, 'base64').toString('utf8') };
+      if (ctx.stats) {
+        ctx.stats.logins++;
+        ctx.stats.lastLogin = given;
+      }
+      const ok = given.user === 'admin' && given.password === (ctx.password ?? 'admin');
+      res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
+      return void res.end(JSON.stringify({ result: ok ? 'ZCFG_SUCCESS' : 'Invalid Username or Password' }));
+    }
+  }
+
+  switch (route) {
     case '/':
       if (ctx.scheme === 'http') {
         // HG531: http:// answers 307 -> https://
@@ -216,7 +249,7 @@ export async function handleRequest(ctx: AppContext, req: http.IncomingMessage, 
     case '/frames/top.html':
     case '/frames/menu.html':
       if (!loggedIn) return html(res, 'forbidden', 403);
-      return html(res, `<!doctype html><body id="${path.includes('top') ? 'top' : 'menu'}">${path}</body>`);
+      return html(res, `<!doctype html><body id="${route.includes('top') ? 'top' : 'menu'}">${route}</body>`);
     case '/frames/content.html':
       if (!loggedIn) return html(res, 'forbidden', 403);
       return html(

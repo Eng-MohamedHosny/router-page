@@ -42,6 +42,8 @@ export interface Services {
   tuning: Tuning;
   appInfo: () => AppInfo;
   network: () => Promise<NetworkInfo>;
+  /** the MAC address answering at a LAN ip (OS neighbour table) */
+  mac: (ip: string) => Promise<string | undefined>;
   portsFor: (host: string) => Ports;
   injectShims: (wc: WebContents) => Injector;
   /** ui and router renderer processes must differ; false = the app is already stopping */

@@ -34,7 +34,7 @@ import type { NavigationDecision } from '../net-policy';
 import { tlsLabel } from '../net/format';
 import { codeForNetError, runOpen, type LoadResult } from '../open/pipeline';
 import { parseTarget, recentAddress, type Target } from '../open/target';
-import { FAILED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
+import { FAILED_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
 import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
 import { OverlayController, type OverlayHost } from './overlay';
@@ -983,6 +983,10 @@ export class AppWindow {
         network: async () => {
           const n = await s.network();
           return { subnet: n.subnet, gateway: n.gateway };
+        },
+        mac: s.mac,
+        onUnsupported: () => {
+          if (seq === tab.seq && !this.disposed) this.toast({ tone: 'bad', text: UNSUPPORTED_TEXT });
         },
         confirm: (request) => this.confirmSignIn(tab, seq, request),
         pin: (ip, port, sha) => s.proxy.pin(ip, port, sha),

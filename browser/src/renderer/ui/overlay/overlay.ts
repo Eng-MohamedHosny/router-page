@@ -2,13 +2,18 @@
 // Main sizes this view per request kind; menus/dialogs get the full window, find/toast tight rects.
 import type { DiagnosticsInfo, FindResult, OverlayRequest, RouterDraft, SavedRouter, Settings, ThemeId } from '../../../shared/contract';
 import { boot, rp } from '../lib/app';
-import { DIALOG_ICONS, iconSrc } from '../lib/catalog';
+import { CATALOG, DIALOG_ICONS, ICON_IDS, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4, morph } from '../lib/dom';
 import { S } from '../lib/strings';
 
 const SWATCH: Record<ThemeId, [string, string]> = { sky: ['#0A7CC2', '#0F1115'], midnight: ['#0A7CC2', '#081120'], violet: ['#5B3DF5', '#0B0A18'] };
 
-interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; err: string; errField: string }
+interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; err: string; errField: string; allIcons: boolean }
+
+/** outer width of the router menu: .menu.router (268) + its padding and border */
+const ROUTER_MENU_W = 282;
+/** height of the router menu with all its items: keeps it inside the window */
+const ROUTER_MENU_H = 392;
 
 export async function startOverlay(): Promise<void> {
   const bridge = rp();
@@ -41,7 +46,7 @@ export async function startOverlay(): Promise<void> {
         const p = r.prefill ?? {};
         form = {
           id: ex?.id, name: p.name ?? ex?.name ?? '', ip: p.ip ?? ex?.ip ?? '', icon: p.icon ?? ex?.icon ?? 'white2c',
-          creds: p.rememberSignIn ?? !!ex?.creds, user: p.user ?? ex?.user ?? '', pass: '', hadCreds: !!ex?.creds, err: '', errField: '',
+          creds: p.rememberSignIn ?? !!ex?.creds, user: p.user ?? ex?.user ?? '', pass: '', hadCreds: !!ex?.creds, err: '', errField: '', allIcons: false,
         };
       }
       if (r?.kind === 'diagnostics') { diag = null; void bridge.diagnostics.get().then((d) => { diag = d; render(); }); }
@@ -114,11 +119,13 @@ export async function startOverlay(): Promise<void> {
       h('span', { class: 'theme-opts', role: 'radiogroup', 'aria-label': S.mm.theme },
         (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), title: S.themeNames[t], onClick: () => set({ theme: t }) },
           h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
-    const W = window.innerWidth;
-    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+    const W = window.innerWidth, H = window.innerHeight;
+    const top = r.anchor.y + r.anchor.height + 4;
+    // a short window: the menu scrolls instead of running off the bottom
+    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, 'data-scroll': 'main-menu', style: { top: top + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px', 'max-height': H - top - 8 + 'px' } },
       it(S.mm.newTab, 'plus', () => { bridge.tabs.newTab(); close(); }, 'Ctrl+T'),
       it(S.mm.myRouters, 'router', () => { bridge.nav.showPage('routers'); close(); }, 'Ctrl+Shift+O'),
-      it(S.mm.addRouter, 'star', () => bridge.overlay.open({ kind: 'routerDialog', routerId: null }), 'Ctrl+D'),
+      it(S.mm.addRouter, 'routerAdd', () => bridge.overlay.open({ kind: 'routerDialog', routerId: null }), 'Ctrl+D'),
       sep(), zoomRow, themeRow,
       it(S.mm.find, 'find', () => bridge.find.open(), 'Ctrl+F'),
       it(S.mm.print, 'print', () => { bridge.browser.print(); close(); }, 'Ctrl+P'),
@@ -148,11 +155,12 @@ export async function startOverlay(): Promise<void> {
     const sep = () => h('div', { class: 'sep', role: 'separator' });
     const a = r.anchor;
     const W = window.innerWidth, H = window.innerHeight;
-    let x = a.width > 0 ? a.x + a.width - 250 : a.x;
+    // under ⋯ the menu ends 14px past the button, as on the canvas
+    let x = a.width > 0 ? a.x + a.width + 14 - ROUTER_MENU_W : a.x;
     let y = a.width > 0 ? a.y + a.height + 4 : a.y;
-    x = Math.max(8, Math.min(x, W - 262));
-    y = Math.max(100, Math.min(y, H - 372));
-    return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, style: { left: x + 'px', top: y + 'px' } },
+    x = Math.max(8, Math.min(x, W - ROUTER_MENU_W - 8));
+    y = Math.max(8, Math.min(y, H - ROUTER_MENU_H - 8));
+    return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, 'data-scroll': 'router-menu', style: { left: x + 'px', top: y + 'px', 'max-height': H - y - 8 + 'px' } },
       h('div', { class: 'menu-head' }, `${R.name} · ${R.ip}`),
       it(S.rm.open, 'arrow', () => openSaved(R), 'Enter'),
       it(S.rm.newTab, 'tab', () => openSaved(R, 'newTab'), 'Ctrl+click'),
@@ -191,15 +199,26 @@ export async function startOverlay(): Promise<void> {
       close();
       toast(isEdit ? S.tSaved(res.router.name) : S.tAdded(res.router.name));
     };
+    // the quick row keeps the chosen icon on show even when it was picked from the whole set
+    const quick = DIALOG_ICONS.includes(f.icon) || !ICON_IDS.includes(f.icon) ? DIALOG_ICONS : [...DIALOG_ICONS.slice(0, -1), f.icon];
+    const pick = (id: string) => h('button', { class: 'dlg-icon', role: 'radio', 'aria-checked': String(f.icon === id), 'aria-label': S.iconLabel(id), title: CATALOG.find((c) => c.id === id)?.title, 'data-k': 'icon-' + id, onClick: () => { f.icon = id; render(); } }, h('img', { src: iconSrc(id), alt: '' }));
+    const toggleIcons = () => {
+      f.allIcons = !f.allIcons;
+      render();
+      root.querySelector('.icon-grid [aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
+    };
+    const more = h('button', { class: 'dlg-icon more', 'aria-label': f.allIcons ? S.fewerIcons : S.moreIcons, title: f.allIcons ? S.fewerIcons : S.moreIcons, 'aria-expanded': String(f.allIcons), 'data-k': 'icon-more', onClick: toggleIcons },
+      icon(f.allIcons ? 'chevronUp' : 'chevronDown', 16, 2.4), h('span', null, f.allIcons ? S.less : S.more));
     return h('div', { class: 'scrim', onMousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); } },
-      h('div', { class: 'dialog pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': isEdit ? S.dlgEdit : S.dlgAdd },
+      h('div', { class: 'dialog pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': isEdit ? S.dlgEdit : S.dlgAdd, 'data-scroll': 'dialog' },
         h('div', { class: 'dlg-head' }, h('h2', null, isEdit ? S.dlgEdit : S.dlgAdd), h('button', { class: 'x-btn', 'aria-label': S.close, onClick: close }, icon('close', 16, 2.2))),
         h('div', { class: 'dlg-row' },
           h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
           h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { placeholder: S.ipPh }))),
         h('div', { class: 'dlg-icons' }, h('span', { class: 'lbl' }, S.icon),
-          h('div', { class: 'row', role: 'radiogroup', 'aria-label': S.icon }, DIALOG_ICONS.map((id) =>
-            h('button', { class: 'dlg-icon', role: 'radio', 'aria-checked': String(f.icon === id), 'aria-label': S.iconLabel(id), onClick: () => { f.icon = id; render(); } }, h('img', { src: iconSrc(id), alt: '' }))))),
+          f.allIcons
+            ? h('div', { class: 'icon-grid', role: 'radiogroup', 'aria-label': S.icon, 'data-scroll': 'dlg-icons' }, ICON_IDS.map(pick), more)
+            : h('div', { class: 'row', role: 'radiogroup', 'aria-label': S.icon }, quick.map(pick), more)),
         h('div', { class: 'creds', style: { 'margin-top': '0' } },
           h('div', { class: 'creds-head' },
             h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),

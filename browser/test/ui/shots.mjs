@@ -9,7 +9,7 @@ import { launchChromium } from './chromium.mjs';
 import { buildPreview, serve } from './preview.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const OUT = join(HERE, '../../../docs/ui-build/screens');
+const OUT = process.env.SHOTS_OUT || join(HERE, '../../../docs/ui-build/screens');
 mkdirSync(OUT, { recursive: true });
 const PORT = 5180;
 

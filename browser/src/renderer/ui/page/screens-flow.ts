@@ -5,7 +5,7 @@ import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
 import { S } from '../lib/strings';
-import { type Ctx, footer } from './ctx';
+import { type Ctx, footer, runScan } from './ctx';
 
 // ------------------------------------------------------------------ loading
 export function loadingScreen(c: Ctx): Node[] {
@@ -13,7 +13,7 @@ export function loadingScreen(c: Ctx): Node[] {
   if (!p) return [h('div', { class: 'loading' })];
   const done = p.stages.filter((s) => s.state === 'done').length;
   queueMicrotask(() => c.setLit('load', done * 2));
-  return [h('div', { class: 'loading', 'aria-live': 'polite' },
+  return [h('div', { class: 'loading', 'data-scroll': 'loading', 'aria-live': 'polite' },
     c.art('load', p.router.icon ?? 'white2c', 'steps', 'loading-art'),
     h('h1', null, S.openingRouter(p.router.name)),
     h('p', { class: 'ip' }, p.router.ip),
@@ -43,8 +43,8 @@ export function errorScreen(c: Ctx): Node[] {
   const onTip3 = () => {
     if (found) { if (r.id) bridge.nav.useFoundIp(r.id, found.ip); else bridge.nav.open(found.ip); return; }
     if (ui.scan === 'busy') return;
-    ui.scan = 'busy'; c.render();
-    bridge.network.scan().then((list) => { c.st.scan = list; ui.scan = 'done'; c.render(); });
+    runScan(c);
+    c.render();
   };
   const tips = [
     { n: '1', title: S.tip1Title, text: S.tip1Text },
@@ -52,7 +52,7 @@ export function errorScreen(c: Ctx): Node[] {
     { n: '3', ...tip3, act: onTip3 },
   ];
   const editRouter = () => bridge.overlay.open(r.id ? { kind: 'routerDialog', routerId: r.id } : { kind: 'routerDialog', routerId: null, prefill: { ip: r.ip } });
-  return [h('div', { class: 'error' },
+  return [h('div', { class: 'error', 'data-scroll': 'error' },
     h('div', { class: 'err-card glass', role: 'alert' },
       h('div', { class: 'err-art' }, h('img', { src: iconSrc(r.icon), alt: '' }), h('span', { class: 'err-x' }, icon('close', 16, 3))),
       h('h1', null, S.cantReach(r.name)),
@@ -179,10 +179,9 @@ export function onboardingScreen(c: Ctx): Node[] {
   const typed = (ui.obIp ?? '').trim();
   const chosenIp = typed || (found[ui.sel]?.ip ?? '');
   const go = (n: number) => { ui.step = n; ui.err = ''; c.render(); };
-  if (step === 3 && !ui.scanStarted) {
-    ui.scanStarted = true;
-    bridge.network.scan().then((l) => { c.st.scan = l; c.render(); });
-  }
+  if (step === 3 && !ui.scan) runScan(c);
+  const scanning = ui.scan === 'busy';
+  const rescan = () => { ui.sel = 0; runScan(c); c.render(); };
   const finish = async () => {
     const draft: RouterDraft = { name: (ui.name ?? '').trim() || chosenIp, ip: chosenIp, icon: ui.icon, rememberSignIn: !!ui.creds, user: ui.creds ? ui.user ?? '' : undefined, password: ui.creds ? ui.pass ?? '' : undefined };
     if (!isIPv4(chosenIp)) { ui.err = S.errIp; c.render(); return; }
@@ -219,18 +218,20 @@ export function onboardingScreen(c: Ctx): Node[] {
   } else if (step === 3) {
     body = [h('h1', null, S.ob3Title), h('p', { class: 'lead' }, S.ob3Lead),
       h('div', { class: 'found-list', role: 'radiogroup', 'aria-label': S.ob3Title },
-        c.st.scan == null ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
+        scanning ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
         : found.length ? found.map((f, i) => h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
             h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null))
         : h('div', { class: 'found-note' }, S.ob3None)),
       h('div', { class: 'type-row' }, h('label', { for: 'ob-ip' }, S.ob3Type),
-        h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip', onInput: (e: Event) => { ui.obIp = (e.target as HTMLInputElement).value; } }))];
+        h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip', onInput: (e: Event) => { ui.obIp = (e.target as HTMLInputElement).value; } }),
+        h('button', { class: 'btn-secondary rescan', disabled: scanning, 'data-k': 'ob-rescan', onClick: rescan },
+          scanning ? icon('spinner', 13, 3, { class: 'spin' }) : icon('reload', 14, 2.4), scanning ? S.scanning : S.scanAgain))];
   } else if (step === 4) {
     body = [h('h1', null, S.ob4Title), h('p', { class: 'lead', style: { 'margin-top': '8px' } }, S.ob4Lead),
       h('div', { class: 'save-row' },
         h('label', null, h('span', { class: 'lbl' }, S.name), h('input', { class: 'field', value: ui.name, placeholder: 'Home router', 'data-k': 'ob-name', onInput: (e: Event) => { ui.name = (e.target as HTMLInputElement).value; } })),
         h('span', { class: 'ip-pill' }, chosenIp || S.ob4NoIp),
-        h('span', { class: 'icon-row', role: 'radiogroup', 'aria-label': S.icon }, ['white2c', 'black3c', 'setA3', 'setA6', 'setB1', 'graphite3'].map((id) =>
+        h('span', { class: 'icon-row', role: 'radiogroup', 'aria-label': S.icon }, ['white2c', 'black3e', 'setA3', 'setA6', 'setB1', 'graphite3'].map((id) =>
           h('button', { class: 'icon-pick', role: 'radio', 'aria-checked': String(ui.icon === id), 'aria-label': S.iconLabel(id), onClick: () => { ui.icon = id; c.render(); } }, h('img', { src: iconSrc(id), alt: '' }))))),
       h('div', { class: 'creds' },
         h('div', { class: 'creds-head' }, sw(!!ui.creds, S.rememberSignInFor, () => { ui.creds = !ui.creds; c.render(); }),
@@ -242,7 +243,7 @@ export function onboardingScreen(c: Ctx): Node[] {
     body = [h('div', { class: 'onb-done' }, h('span', { class: 'done-ic' }, icon('check', 28, 2.6)), h('h1', null, S.ob5Title), h('p', { class: 'lead' }, S.ob5Lead(ui.savedName ?? S.routerTabFallback)))];
   }
 
-  return [h('div', { class: 'onb' },
+  return [h('div', { class: 'onb', 'data-scroll': 'onb-' + step },
     h('div', { class: 'onb-card glass' },
       h('div', { class: 'onb-glow', 'aria-hidden': 'true' }),
       c.art('hero', c.st.settings.hero, 'hero', 'onb-hero'),

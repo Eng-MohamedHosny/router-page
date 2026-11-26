@@ -95,6 +95,16 @@ Each item says what differs and why. Anything not listed matches the canvas boar
 15. **Keyboard shortcuts** (Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+Shift+O) work while the chrome view has focus. App-wide accelerators (Ctrl+F, Ctrl+D, Ctrl+P, F1, and these, while a router page has focus) belong to main's menu.
 16. **Focus return** after a menu or dialog closes is main's job: the overlay is a separate view. Inside the overlay, menus take focus on open (arrow keys move into the items), dialogs trap Tab, and Esc closes.
 
+## Owner feedback after testing the app (2026-11-26)
+
+These override the canvas where they differ.
+- **Copy:** the product is "a browser for your router's settings page, old or new" (start lead, onboarding step 1, About). The onboarding example address is 192.168.1.1.
+- **Start page:** the chips are the real history plus 192.168.1.1 only, and "Find my router" lists what a network scan finds. Onboarding step 3 has "Scan again".
+- **Small windows:** every page screen scrolls; the footer stays. My routers drops to 4 / 3 / 2 columns on narrow windows.
+- **Menus:** one line per item (the router menu is 282px wide instead of 264), "Add a router…" has a router-plus icon, and tall menus and dialogs scroll.
+- **Tiles:** a larger ⋯; the grid has room for the hover lift and shadows.
+- **Router pictures:** `white2b` and `black3c` removed (saved routers move to `white2c` / `black3e`), `icon1` is a transparent cut-out with LEDs, and the dialog's "More" shows the whole set. The preview screenshots in `screens/` predate these changes.
+
 ## Contract changes requested (made in v2.1)
 
 **Update:** 1–4, 6 and 7 are done in contract v2.1, and 5 is done for the chrome view only (`overlay.onOpenChange`). Deviations 3 (section), 5 (⋮ highlight) and 15 (shortcuts now all handled by main) are resolved with them. See `INTEGRATION.md`. The original requests:

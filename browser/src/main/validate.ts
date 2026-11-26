@@ -16,7 +16,7 @@ import type {
   SignInAnswer,
   Toast,
 } from '../shared/contract';
-import { CATALOG } from '../renderer/ui/lib/catalog';
+import { CATALOG, currentArtId } from '../renderer/ui/lib/catalog';
 import { classifyAddress } from './scope-policy';
 
 export const LIMITS = {
@@ -127,7 +127,7 @@ export function routerDraft(raw: unknown, opts: { testMode: boolean; icons: Read
       message: filled ? 'Enter a local network IP address, such as 192.168.1.1.' : 'Add an IP address.',
     };
   }
-  const icon = iconId(raw.icon, opts.icons);
+  const icon = iconId(typeof raw.icon === 'string' ? currentArtId(raw.icon) : raw.icon, opts.icons);
   if (!icon) return { ok: false, field: 'general', message: 'Choose an icon.' };
   const rememberSignIn = raw.rememberSignIn === true;
   const draft: RouterDraft = { name, ip, icon, rememberSignIn };

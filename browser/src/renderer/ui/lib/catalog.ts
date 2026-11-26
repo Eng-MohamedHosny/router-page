@@ -16,16 +16,24 @@ export const CATALOG: CatalogItem[] = CATALOG_DATA;
 export const DEFAULT_HERO = 'glb:rezus';
 
 export function findArt(id: string | null | undefined): CatalogItem {
-  return CATALOG.find((c) => c.id === id) ?? CATALOG.find((c) => c.id === DEFAULT_HERO)!;
+  const want = currentArtId(id ?? '');
+  return CATALOG.find((c) => c.id === want) ?? CATALOG.find((c) => c.id === DEFAULT_HERO)!;
 }
+
+/** Pictures taken out of the set because another one looked the same: a saved router or hero setting
+ *  that names one moves to its twin when it is loaded. */
+export const RETIRED_ICONS: Readonly<Record<string, string>> = { white2b: 'white2c', black3c: 'black3e' };
+export const currentArtId = (id: string): string =>
+  Object.prototype.hasOwnProperty.call(RETIRED_ICONS, id) ? RETIRED_ICONS[id] : id;
 
 /** Saved-router icons are always 2D images (catalog ids of kind 'img'). */
 export const ICON_IDS: string[] = CATALOG.filter((c) => c.kind === 'img').map((c) => c.id);
 
-/** The 8 icons the Add/Edit dialog offers (canvas order). */
-export const DIALOG_ICONS = ['white2c', 'black3c', 'setA3', 'setA6', 'setB1', 'setA5', 'graphite3', 'slate2'];
+/** The quick picks of the Add/Edit dialog (canvas order); "More" opens all of ICON_IDS. */
+export const DIALOG_ICONS = ['white2c', 'black3e', 'setA3', 'setA6', 'setB1', 'setA5', 'graphite3'];
 
 export function iconSrc(id: string | null | undefined): string {
-  const it = CATALOG.find((c) => c.id === id && c.kind === 'img');
+  const want = currentArtId(id ?? '');
+  const it = CATALOG.find((c) => c.id === want && c.kind === 'img');
   return it && it.kind === 'img' ? it.src : 'assets/routers/white2c.webp';
 }

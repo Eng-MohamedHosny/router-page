@@ -44,7 +44,7 @@ export class Hub {
   routers: (SavedRouter & { up: boolean })[] = [
     { id: 'r1', name: 'Home router', ip: '192.168.1.250', icon: 'white2c', creds: true, user: 'admin', up: true },
     { id: 'r2', name: 'Living room AP', ip: '192.168.1.2', icon: 'setA3', creds: false, user: '', up: true },
-    { id: 'r3', name: 'Upstairs extender', ip: '192.168.1.3', icon: 'black3c', creds: true, user: 'admin', up: false },
+    { id: 'r3', name: 'Upstairs extender', ip: '192.168.1.3', icon: 'black3e', creds: true, user: 'admin', up: false },
     { id: 'r4', name: 'WE modem', ip: '192.168.1.1', icon: 'setA6', creds: false, user: '', up: true },
     { id: 'r5', name: 'Office router', ip: '192.168.1.5', icon: 'graphite3', creds: true, user: 'support', up: true },
     { id: 'r6', name: 'Garage AP', ip: '192.168.1.6', icon: 'setB1', creds: false, user: '', up: true },

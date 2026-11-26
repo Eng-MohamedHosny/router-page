@@ -6,7 +6,8 @@ import path from 'node:path';
 import { RouterStore, type SecretBox } from '../../src/main/store/router-store.ts';
 import { SettingsStore } from '../../src/main/store/settings-store.ts';
 import { HERO_IDS, iconId, loadIconCatalog, routerDraft, routerIp, settingsPatch, overlayRequest, toast } from '../../src/main/validate.ts';
-import { CATALOG, DEFAULT_HERO } from '../../src/renderer/ui/lib/catalog.ts';
+import { CATALOG, currentArtId, DEFAULT_HERO, DIALOG_ICONS, ICON_IDS, RETIRED_ICONS } from '../../src/renderer/ui/lib/catalog.ts';
+import { quickChips } from '../../src/renderer/ui/lib/chips.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -219,6 +220,66 @@ describe('argument validation', () => {
     expect(overlayRequest({ kind: 'routerMenu', routerId: '../x', anchor })).toBeNull();
     expect(toast({ tone: 'ok', text: 'x'.repeat(500) })!.text).toHaveLength(200);
     expect(toast({ tone: 'warn', text: 'x' })).toBeNull();
+  });
+});
+
+describe('pictures that left the set move to their twin', () => {
+  it('the table: retired ids are gone from the catalog and the asset folder, their twins are in both', () => {
+    const shipped = loadIconCatalog(path.resolve('src', 'renderer', 'ui', 'public'));
+    expect(Object.keys(RETIRED_ICONS).sort()).toEqual(['black3c', 'white2b']);
+    for (const [old, twin] of Object.entries(RETIRED_ICONS)) {
+      expect(shipped.has(old), old).toBe(false);
+      expect(CATALOG.some((c) => c.id === old), old).toBe(false);
+      expect(shipped.has(twin), twin).toBe(true);
+      expect(CATALOG.some((c) => c.id === twin && c.kind === 'img'), twin).toBe(true);
+      expect(currentArtId(old)).toBe(twin);
+    }
+    expect(currentArtId('setA3')).toBe('setA3');
+    expect(currentArtId('toString')).toBe('toString');
+    // every picture the catalog and the quick picks name is shipped
+    expect([...ICON_IDS].sort()).toEqual([...shipped].sort());
+    for (const id of DIALOG_ICONS) expect(shipped.has(id), id).toBe(true);
+  });
+
+  it('a saved router with a retired picture loads with the twin, and is written back that way', () => {
+    fs.writeFileSync(
+      path.join(dir, 'routers.json'),
+      JSON.stringify({
+        version: 1,
+        routers: [
+          { id: 'r1', name: 'A', ip: '192.168.1.1', icon: 'white2b', user: '' },
+          { id: 'r2', name: 'B', ip: '192.168.1.2', icon: 'black3c', user: '' },
+          { id: 'r3', name: 'C', ip: '192.168.1.3', icon: 'setA3', user: '' },
+        ],
+      }),
+    );
+    const s = store(box(), { icons: () => new Set(['white2c', 'black3e', 'setA3']) });
+    expect(s.list().map((r) => r.icon)).toEqual(['white2c', 'black3e', 'setA3']);
+    s.updateIp('r3', '192.168.1.4');
+    expect(onDisk()).not.toMatch(/white2b|black3c/);
+  });
+
+  it('a draft or a saved hero that names a retired picture takes the twin too', () => {
+    const icons = new Set(['white2c', 'black3e']);
+    expect(routerDraft(draft({ icon: 'black3c' }), { testMode: false, icons })).toMatchObject({ ok: true, draft: { icon: 'black3e' } });
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ version: 1, hero: 'white2b' }));
+    expect(new SettingsStore(path.join(dir, 'settings.json')).get().hero).toBe('white2c');
+  });
+});
+
+describe('start page quick chips', () => {
+  it('the real history, then only the common default', () => {
+    expect(quickChips([])).toEqual([{ ip: '192.168.1.1', recent: false }]);
+    expect(quickChips(['192.168.8.1', '10.0.0.138', '192.168.0.1'])).toEqual([
+      { ip: '192.168.8.1', recent: true },
+      { ip: '10.0.0.138', recent: true },
+      { ip: '192.168.0.1', recent: true },
+      { ip: '192.168.1.1', recent: false },
+    ]);
+  });
+
+  it('never lists an address twice', () => {
+    expect(quickChips(['192.168.1.1', '192.168.1.1'])).toEqual([{ ip: '192.168.1.1', recent: true }]);
   });
 });
 

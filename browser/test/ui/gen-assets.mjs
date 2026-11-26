@@ -24,7 +24,20 @@ const src = readFileSync(`${HAND}/reference/router-art/catalog.js`, 'utf8');
 const CATALOG = JSON.parse(src.match(/CATALOG = (\[.*?\]);/s)[1]);
 const drawnCss = Function(`return ${src.match(/DRAWN_CSS = ([\s\S]*?);\s*$/m)[1]}`)();
 const GLB_FILES = { 'glb:rezus': 'rezus', 'glb:antennas': 'antennas', 'glb:we': 'we' };
-const out = CATALOG.filter((c) => c.kind !== '3d').map((c) => {
+// Curation on top of the canvas set (owner feedback). Retired pictures looked the same as the one kept;
+// lib/catalog.ts RETIRED_ICONS moves saved routers over to the twin.
+const RETIRED = new Set(['white2b', 'black3c']);
+// icon1 is cut out of its blue square (gen-cutout.mjs: crop 83,70 554x538 of the 720px original) and gets
+// the same blinking LEDs as the other photos.
+const led = (x, y) => [x, y, 1.8, '#58b8ff', '#c2cfe4'];
+const OVERRIDES = {
+  icon1: {
+    title: 'White · Wi-Fi sign', w: 720, h: 699, pat: 'boot', wifi: [50, 12],
+    leds: [led(25.27, 88.85), led(33.66, 88.75), led(41.88, 88.85), led(50.18, 88.85), led(58.48, 88.75), led(66.79, 88.85), led(75, 88.8)],
+  },
+};
+const out = CATALOG.filter((c) => c.kind !== '3d' && !RETIRED.has(c.id)).map((canvas) => {
+  const c = { ...canvas, ...OVERRIDES[canvas.id] };
   if (c.kind === 'img') return { id: c.id, kind: 'img', group: c.group, title: c.title, src: `assets/routers/${c.id}.webp`, w: c.w, h: c.h, pat: c.pat, leds: c.leds, ...(c.bar ? { bar: c.bar } : {}), ...(c.wifi ? { wifi: c.wifi } : {}) };
   if (c.kind === 'glb') return { id: c.id, kind: 'glb', group: c.group, title: c.title, model: GLB_FILES[c.id], twin: `assets/hero/${GLB_FILES[c.id]}.webp`, opts: c.opts };
   return { id: c.id, kind: 'svg', group: c.group, title: c.title, svg: c.svg };

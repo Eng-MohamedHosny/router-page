@@ -95,9 +95,9 @@ Each item says what differs and why. Anything not listed matches the canvas boar
 15. **Keyboard shortcuts** (Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+Shift+O) work while the chrome view has focus. App-wide accelerators (Ctrl+F, Ctrl+D, Ctrl+P, F1, and these, while a router page has focus) belong to main's menu.
 16. **Focus return** after a menu or dialog closes is main's job: the overlay is a separate view. Inside the overlay, menus take focus on open (arrow keys move into the items), dialogs trap Tab, and Esc closes.
 
-## Contract changes requested (not made)
+## Contract changes requested (made in v2.1)
 
-None of these are made. The mock allows (1) only so the preview can show the canvas design (`PENDING_ROLE_ADDITIONS` in `mock/hub.ts`).
+**Update:** 1–4, 6 and 7 are done in contract v2.1, and 5 is done for the chrome view only (`overlay.onOpenChange`). Deviations 3 (section), 5 (⋮ highlight) and 15 (shortcuts now all handled by main) are resolved with them. See `INTEGRATION.md`. The original requests:
 
 1. **Add `'routers.save'` to `ROLE_API.page`.** Onboarding step 4 (00b) saves the router inline in the page view. Without it, onboarding would have to open the overlay dialog, which isn't the canvas design.
 2. **Add `hero: string` to `Settings` and `SettingsPatch`** (a catalog id; default `'glb:rezus'`) for the owner-requested start-page router picker.

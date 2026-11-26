@@ -34,7 +34,9 @@ Individual steps (`<c>` = `modern` or `legacy`): `unit:<c>` (Vitest on the syste
 `gate:<c>` (sandbox gate), `e2e:<c>` (Playwright `_electron` against the mock router), `hg531:<c>` (opt-in real device).
 `npm test` / `npm run test:e2e` / `npm run test:hg531` remain as shortcuts (Modern).
 To test a packaged build instead of `dist/<channel>`: `ROUTERPAGE_PACKAGED_EXE=<path to RouterPage.exe>`.
-`npm run measure -- <channel> --packaged` prints working set / private bytes on the HG531 login page (see `scripts/measure.mjs`).
+`npm run measure -- <channel> --packaged` prints working set / private bytes on the HG531 login page (see `scripts/measure.mjs`);
+add `--start` to measure the app's own start page and startup times instead (no router is contacted).
+`shots:<c>` writes screenshots of the real app to `docs/ui-build/screens/app/` (see `docs/ui-build/INTEGRATION.md`).
 
 **Sandbox gate** (`scripts/sandbox-gate.mjs`, run by `dist:*`): starts the channel's Electron with a sandboxed window and
 fails if the renderer crashes or is not really sandboxed. (Electron 43-45 crashed every sandboxed renderer on the dev machine,

@@ -689,7 +689,7 @@ test('many routers: tiles keep their size, the grid scrolls, and the position su
   const height = () => page.evaluate(() => document.querySelector<HTMLElement>('.tile')?.offsetHeight ?? 0);
   const normal = await until(height, (h) => h > 0);
   for (let i = 0; i < 14; i++) {
-    await ui.overlay.evaluate((n) => window.rp.routers.save({ name: `Extra ${n}`, ip: '127.0.0.3', icon: 'setB1', rememberSignIn: false }), i);
+    await ui.overlay.evaluate((n) => window.rp.routers.save({ name: `Extra ${n}`, ip: `127.0.1.${n + 1}`, icon: 'setB1', rememberSignIn: false }), i);
   }
   await until(() => page.locator('.tile').count(), (n) => n >= 16);
   // the first row no longer shares the add tile's 238px minimum: at most 1px less than before

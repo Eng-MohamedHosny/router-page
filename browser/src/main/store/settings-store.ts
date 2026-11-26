@@ -4,6 +4,7 @@
  */
 import type { ColorMode, SecuritySettings, Settings, SettingsPatch, ThemeId } from '../../shared/contract';
 import { currentArtId, DEFAULT_HERO } from '../../renderer/ui/lib/catalog';
+import { oncePerIp } from '../../renderer/ui/lib/chips';
 import { clampZoom, settingsPatch } from '../validate';
 import { JsonFile } from './json-file';
 
@@ -53,7 +54,7 @@ export class SettingsStore {
       const security = { ...d.security, ...(clean.security ?? {}) };
       Object.assign(d, clean, { security });
       if (Array.isArray(read.recentIps)) {
-        d.recentIps = read.recentIps.filter((x) => typeof x === 'string' && x.length <= 80).slice(0, MAX_RECENT);
+        d.recentIps = oncePerIp(read.recentIps.filter((x) => typeof x === 'string' && x.length <= 80)).slice(0, MAX_RECENT);
       }
     }
     this.doc = d;
@@ -87,7 +88,7 @@ export class SettingsStore {
   }
 
   addRecent(address: string): void {
-    const recentIps = [address, ...this.doc.recentIps.filter((x) => x !== address)].slice(0, MAX_RECENT);
+    const recentIps = oncePerIp([address, ...this.doc.recentIps]).slice(0, MAX_RECENT);
     this.commit({ ...this.doc, recentIps });
   }
 

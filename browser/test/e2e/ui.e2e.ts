@@ -15,14 +15,16 @@ test.skip(!!packagedExe, 'needs an unpackaged build');
 
 const PASSWORD = 'S3cret-pw-42';
 let mock: MockRouter;
+let spare: MockRouter;
 let ui: UiHarness;
 let routerId = '';
 
 test.beforeAll(async () => {
   mock = await startMockRouter({ password: PASSWORD });
+  spare = await startMockRouter({ host: '127.0.0.4' });
   const dead = { httpsPort: await closedPort(), httpPort: await closedPort() };
   ui = await launchUi({
-    ROUTERPAGE_TEST_PORTS: portsEnv({ '127.0.0.1': mock, '127.0.0.3': dead }),
+    ROUTERPAGE_TEST_PORTS: portsEnv({ '127.0.0.1': mock, '127.0.0.3': dead, '127.0.0.4': spare }),
     ROUTERPAGE_TEST_SCAN: '127.0.0.1,127.0.0.3',
     ROUTERPAGE_TEST_STAGE_MS: '250',
   });
@@ -30,6 +32,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await ui?.close();
   await mock?.close();
+  await spare?.close();
 });
 
 test('first launch: frameless window, onboarding route replayed to a late subscriber, roles on window.rp', async () => {
@@ -357,10 +360,14 @@ test('error page data: refused ports, network, technical details; "Use x.x.x.x" 
   const found = await ui.run<any[]>('page', 'window.rp.network.scan()');
   expect(found).toEqual([{ ip: '127.0.0.1', label: 'Mock Router Login', tls: 'TLS 1.0', savedId: routerId }]);
 
+  const address = async () => (await ui.run<any[]>('page', 'window.rp.routers.list()')).find((r) => r.id === id).ip;
+  // another router has that address: refused
   await ui.run('page', `window.rp.nav.useFoundIp(${JSON.stringify(id)}, '127.0.0.1')`);
+  expect(await address()).toBe('127.0.0.3');
+
+  await ui.run('page', `window.rp.nav.useFoundIp(${JSON.stringify(id)}, '127.0.0.4')`);
   await ui.waitView('router');
-  const list = await ui.run<any[]>('page', 'window.rp.routers.list()');
-  expect(list.find((r) => r.id === id)).toMatchObject({ ip: '127.0.0.1' });
+  expect(await address()).toBe('127.0.0.4');
   await ui.run('overlay', `window.rp.routers.remove(${JSON.stringify(id)})`);
 });
 

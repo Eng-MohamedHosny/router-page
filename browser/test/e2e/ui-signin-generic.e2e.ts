@@ -66,6 +66,8 @@ async function fresh(name: string, draft: object = {}): Promise<string> {
   fixture.fixture = name;
   mock.stats.logins = 0;
   mock.stats.lastLogin = undefined;
+  // one saved router per address: the previous fixture's goes first
+  await ui.run('overlay', 'window.rp.routers.list().then((l) => Promise.all(l.map((r) => window.rp.routers.remove(r.id))))');
   const id = await save({ name, ...draft });
   await open(id);
   return id;

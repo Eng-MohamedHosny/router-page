@@ -152,6 +152,7 @@ export const S = {
   ob2Ok: 'Connected to 192.168.1.1',
   ob2OkSub: 'Legacy TLS 1.0 · allowed only on your local network',
   addFound: 'Add router',
+  editInstead: 'Edit it instead',
   addFoundAt: (ip: string) => `Add router ${ip}`,
   ob3Title: "Let's find your router",
   ob3Lead: 'We looked on your Wi-Fi and Ethernet. Pick yours, or type its address.',

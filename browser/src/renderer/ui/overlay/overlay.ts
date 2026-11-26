@@ -209,6 +209,12 @@ export async function startOverlay(): Promise<void> {
       render();
       root.querySelector('.icon-grid [aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
     };
+    // the address is another saved router's: say so under the fields, and offer to edit that one
+    const twin = f.errField === 'ip' && f.err ? routers.find((x) => x.ip === f.ip.trim() && x.id !== f.id) : undefined;
+    const editTwin = () => bridge.overlay.open({
+      kind: 'routerDialog', routerId: twin!.id,
+      ...(f.creds ? { prefill: { rememberSignIn: true, ...(f.user.trim() ? { user: f.user.trim() } : {}) } } : {}),
+    });
     const more = h('button', { class: 'dlg-icon more', 'aria-label': f.allIcons ? S.fewerIcons : S.moreIcons, title: f.allIcons ? S.fewerIcons : S.moreIcons, 'aria-expanded': String(f.allIcons), 'data-k': 'icon-more', onClick: toggleIcons },
       icon(f.allIcons ? 'chevronUp' : 'chevronDown', 16, 2.4), h('span', null, f.allIcons ? S.less : S.more));
     return h('div', { class: 'scrim', onMousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); } },
@@ -217,6 +223,8 @@ export async function startOverlay(): Promise<void> {
         h('div', { class: 'dlg-row' },
           h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
           h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { placeholder: S.ipPh }))),
+        twin ? h('div', { class: 'dup-note', role: 'alert' }, h('span', null, f.err),
+          h('button', { class: 'link', 'data-k': 'dlg-edit-twin', onClick: editTwin }, S.editInstead)) : null,
         h('div', { class: 'dlg-icons' }, h('span', { class: 'lbl' }, S.icon),
           f.allIcons
             ? h('div', { class: 'icon-grid', role: 'radiogroup', 'aria-label': S.icon, 'data-scroll': 'dlg-icons' }, ICON_IDS.map(pick), more)
@@ -230,7 +238,7 @@ export async function startOverlay(): Promise<void> {
             inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
         h('div', { class: 'dlg-actions' },
           isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(S.tRemoved(n), 'bad'); }); } }, S.remove) : null,
-          h('span', { class: 'err', role: 'alert' }, f.err),
+          h('span', { class: 'err', role: 'alert' }, twin ? '' : f.err),
           h('button', { class: 'btn-ghost', onClick: close }, S.cancel),
           h('button', { class: 'btn-primary', onClick: () => void save() }, isEdit ? S.saveChanges : S.addRouter))));
   }

@@ -10,7 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { currentArtId } from '../../renderer/ui/lib/catalog';
 import type { SavedRouter, SaveResult } from '../../shared/contract';
-import { LIMITS, routerDraft, routerIp } from '../validate';
+import { addressOwner, addressTaken, LIMITS, routerDraft, routerIp } from '../validate';
 import type { FormFingerprint } from '../signin/generic';
 import type { Binding, NetworkId } from '../signin/policy';
 import { JsonFile } from './json-file';
@@ -34,6 +34,22 @@ export interface RouterRecord {
   lastSignInFailed?: boolean;
   /** the sign-in form a VERIFIED generic sign-in used; absent = ask before the next generic one */
   genericForm?: FormFingerprint;
+  /** when the user last saved it (ms); absent on records older than the one-router-per-address rule */
+  updatedAt?: number;
+}
+
+/**
+ * One router per address. Of the records sharing one, the winner is the one with a saved sign-in; among
+ * equals, the most recently saved (older files carry no time: then the one added last).
+ */
+export function mergeDuplicates<T extends Pick<RouterRecord, 'ip' | 'secret' | 'updatedAt'>>(records: readonly T[]): T[] {
+  const prefer = (a: T, b: T) => Number(!!a.secret) - Number(!!b.secret) || (a.updatedAt ?? 0) - (b.updatedAt ?? 0);
+  const best = new Map<string, T>();
+  for (const r of records) {
+    const cur = best.get(r.ip);
+    if (!cur || prefer(r, cur) >= 0) best.set(r.ip, r);
+  }
+  return records.filter((r) => best.get(r.ip) === r);
 }
 
 interface Document {
@@ -61,12 +77,16 @@ export class RouterStore {
   constructor(private readonly deps: RouterStoreDeps) {
     this.doc = new JsonFile<Document>(deps.file, deps.log);
     const read = this.doc.read();
-    this.records = Array.isArray(read?.routers)
+    const loaded = Array.isArray(read?.routers)
       ? read.routers
           .filter((r) => !!r && typeof r.id === 'string' && typeof r.name === 'string' && !!routerIp(r.ip, deps.testMode))
           // a picture that left the set: the router takes its twin (written back with the next change)
           .map((r) => (typeof r.icon === 'string' && currentArtId(r.icon) !== r.icon ? { ...r, icon: currentArtId(r.icon) } : r))
       : [];
+    this.records = mergeDuplicates(loaded);
+    const merged = loaded.length - this.records.length;
+    // written back at once, so it happens one time only. The log line names nothing.
+    if (merged && this.commit(this.records)) deps.log?.(`routers.json: merged ${merged} duplicate router(s), one per address`);
   }
 
   onChange(cb: (list: SavedRouter[]) => void): () => void {
@@ -94,6 +114,8 @@ export class RouterStore {
     const d = checked.draft;
     const previous = d.id ? this.records.find((r) => r.id === d.id) : undefined;
     if (d.id && !previous) return { ok: false, field: 'general', message: 'That router no longer exists.' };
+    const owner = addressOwner(this.records, d.ip, d.id);
+    if (owner) return { ok: false, field: 'ip', message: addressTaken(owner.name) };
     if (!previous && this.records.length >= LIMITS.maxRouters) {
       return { ok: false, field: 'general', message: `You can save up to ${LIMITS.maxRouters} routers.` };
     }
@@ -104,6 +126,7 @@ export class RouterStore {
       ip: d.ip,
       icon: d.icon,
       user: '',
+      updatedAt: Date.now(),
     };
 
     if (d.rememberSignIn) {
@@ -146,13 +169,13 @@ export class RouterStore {
   }
 
   forgetSignIn(id: string): boolean {
-    return this.update(id, (r) => ({ id: r.id, name: r.name, ip: r.ip, icon: r.icon, user: '' }));
+    return this.update(id, (r) => ({ id: r.id, name: r.name, ip: r.ip, icon: r.icon, user: '', updatedAt: Date.now() }));
   }
 
   /** "Use x.x.x.x" on the error page. The binding keeps its old ip, so sign-in asks before using it there. */
   updateIp(id: string, ip: string): boolean {
     const ok = routerIp(ip, this.deps.testMode);
-    return !!ok && this.update(id, (r) => ({ ...r, ip: ok }));
+    return !!ok && !addressOwner(this.records, ok, id) && this.update(id, (r) => ({ ...r, ip: ok, updatedAt: Date.now() }));
   }
 
   /** The decrypted sign-in, for the main process only. Undefined when none or undecryptable. */

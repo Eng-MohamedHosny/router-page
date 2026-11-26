@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
-import { appDir, channelId, until } from './harness.ts';
+import { appDir, channelId, packagedExe, until } from './harness.ts';
 import { launchAppUi, windowRect, type AppUi } from './app-harness.ts';
 import { closedPort, portsEnv } from './ui-harness.ts';
 
@@ -68,7 +68,7 @@ const closeExtraTabs = async () => {
 test('the app hosts the designer pages from its own bundle', async () => {
   expect(await ui.app.evaluate(() => (globalThis as any).__rp.info.ui)).toBe('new');
   for (const p of [ui.chrome, ui.page, ui.overlay]) {
-    expect(p.url()).toContain(`/dist/${channelId}/ui/`);
+    expect(p.url()).toContain(packagedExe ? '/resources/app.asar/ui/' : `/dist/${channelId}/ui/`);
   }
   // the bundled font really loads over file:// under the CSP (the idle overlay draws no text yet)
   for (const p of [ui.chrome, ui.page]) {

@@ -217,8 +217,9 @@ test('menus land exactly under their buttons (page anchors are shifted by the ch
   await page.locator('.tile-more').first().click();
   let m = await menuRect('.menu.router');
   near(m.y, more.y + more.height + 4, '⋯ top');
-  // the canvas places this menu at button.right - 250 (its box is 264 px wide with padding and border)
-  near(m.x, Math.max(8, more.x + more.width - 250), '⋯ left');
+  // the canvas ends this menu 14px past the button; its box is 282 px wide so every item fits on one line
+  near(m.x, Math.max(8, more.x + more.width + 14 - 282), '⋯ left');
+  expect(await overlay.locator('.menu.router .mi').evaluateAll((l) => l.map((n) => (n as HTMLElement).offsetHeight))).toEqual(Array(8).fill(34));
   await close();
 
   // right-click: at the pointer
@@ -331,6 +332,72 @@ test('error page: Scan network, then "Use x.x.x.x" updates the router and opens 
   await ui.waitView('router');
   await until(routers, (l) => l.some((r) => r.name === 'Moved router' && r.ip === '127.0.0.2'));
   expect(await ui.router<boolean>('!!document.getElementById("txt_Password")')).toBe(true);
+});
+
+test('start page: "Find my router" scans and a result opens the device', async () => {
+  const { page } = ui;
+  await toolbar('Start page').click();
+  await page.getByRole('heading', { name: "Let's open your router" }).waitFor();
+  await page.getByRole('button', { name: 'Find my router' }).click();
+  // the dead address (127.0.0.3) is not listed
+  await expect(page.locator('.scan-panel .found-row')).toHaveCount(2);
+  await expect(page.locator('.scan-panel .found-row').first()).toContainText('Home router 2');
+  await expect(page.locator('.scan-panel .found-row').first()).toContainText('TLS 1.0');
+  await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
+  await page.locator('.scan-panel .found-row').first().click();
+  await ui.waitView('router');
+});
+
+test('every page screen scrolls when the window is short; the whole icon set is in the dialog', async () => {
+  const { page, overlay, app } = ui;
+  const resize = (width: number, height: number) =>
+    app.evaluate((_e, s) => (globalThis as any).__rp.manager.all()[0].window.setContentSize(s.width, s.height), { width, height });
+  const before = await app.evaluate(() => (globalThis as any).__rp.manager.all()[0].window.getContentBounds());
+  // [the screen's scroll box, how to get there]
+  const screens: [string, () => Promise<unknown>][] = [
+    ['.start', () => toolbar('Start page').click()],
+    ['.onb', () => page.evaluate(() => window.rp.nav.showPage('onboarding'))],
+    ['.set-body', () => page.evaluate(() => window.rp.nav.showPage('settings', 'current', 'appearance'))],
+    ['.grid', () => goRouters()],
+  ];
+  try {
+    // the page view is only laid out while it is on screen (the test before left a router page up)
+    await toolbar('Start page').click();
+    await ui.waitView('internal');
+    await resize(900, 560);
+    await until(() => page.evaluate(() => innerHeight), (h) => h <= 560 - 94);
+    for (const [box, go] of screens) {
+      await go();
+      await page.locator(box).waitFor();
+      const r = await page.locator(box).evaluate((n) => {
+        n.scrollTop = 1e6;
+        return { overflow: n.scrollHeight - n.clientHeight, top: n.scrollTop, sideways: n.scrollWidth - n.clientWidth, bottom: n.getBoundingClientRect().bottom, view: innerHeight };
+      });
+      expect(r.bottom, box).toBeLessThanOrEqual(r.view);
+      expect(r.sideways, box).toBeLessThanOrEqual(0);
+      if (r.overflow > 0) expect(Math.abs(r.top - r.overflow), box).toBeLessThanOrEqual(1);
+      if (box === '.start' || box === '.onb') expect(r.overflow, box).toBeGreaterThan(0);
+    }
+    // the hovered tile's 4px lift stays inside the scroll box
+    await page.locator('.grid').evaluate((n) => (n.scrollTop = 0));
+    await page.locator('.tile').first().hover();
+    await settle(300);
+    expect(await page.locator('.grid').evaluate((g) => g.querySelector('.tile')!.getBoundingClientRect().top - g.getBoundingClientRect().top)).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Add router' }).click();
+    await ui.waitOverlay('routerDialog');
+    await overlay.getByRole('button', { name: 'More icons' }).click();
+    await expect(overlay.locator('.icon-grid [role="radio"]')).toHaveCount(22);
+    await overlay.getByRole('radio', { name: 'Icon icon1' }).click();
+    await overlay.getByRole('button', { name: 'Fewer icons' }).click();
+    // the quick row keeps the chosen icon on show
+    await expect(overlay.getByRole('radio', { name: 'Icon icon1' })).toHaveAttribute('aria-checked', 'true');
+    await overlay.getByRole('button', { name: 'Cancel' }).scrollIntoViewIfNeeded();
+    await overlay.getByRole('button', { name: 'Cancel' }).click();
+    await ui.waitOverlay(null);
+  } finally {
+    await resize(before.width, before.height);
+  }
 });
 
 test('⋮ menu theme swatches change all three views; the dark-mode button too', async () => {

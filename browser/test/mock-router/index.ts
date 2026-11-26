@@ -28,7 +28,7 @@ export interface MockRouter {
   /** HTTP requests the mock actually served (plain + TLS). */
   served(): number;
   /** form-login submissions and requests that carried an Authorization header to `/` */
-  stats: { logins: number; authHeaders: number };
+  stats: NonNullable<AppContext['stats']>;
   close(): Promise<void>;
 }
 
@@ -40,11 +40,14 @@ export interface MockOptions {
   password?: string;
   /** `/` demands HTTP Basic or Digest auth instead of showing the login form */
   rootAuth?: 'basic' | 'digest';
+  /** serve the ZyXEL-like single-page app */
+  zyxel?: AppContext['zyxel'];
+  pages?: AppContext['pages'];
 }
 
 export async function startMockRouter(opts: MockOptions = {}): Promise<MockRouter> {
   const host = opts.host ?? '127.0.0.1';
-  const stats = { logins: 0, authHeaders: 0 };
+  const stats: MockRouter['stats'] = { logins: 0, authHeaders: 0 };
   const cert = await makeExpiredSelfSignedCert();
   let httpsPort = 0;
   const sockets = new Set<net.Socket>();
@@ -55,7 +58,7 @@ export async function startMockRouter(opts: MockOptions = {}): Promise<MockRoute
   let blackholeCount = 0;
   let servedCount = 0;
 
-  const shared = { password: opts.password, rootAuth: opts.rootAuth, stats };
+  const shared = { password: opts.password, rootAuth: opts.rootAuth, stats, zyxel: opts.zyxel, pages: opts.pages };
   const plainCtx: AppContext = { scheme: 'http', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
   const tlsCtx: AppContext = { scheme: 'https', httpsOrigin: () => `https://${host}:${httpsPort}`, ...shared };
 

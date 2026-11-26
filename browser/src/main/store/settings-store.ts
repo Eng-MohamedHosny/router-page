@@ -3,7 +3,7 @@
  * by the main process: they are never taken from a patch.
  */
 import type { ColorMode, SecuritySettings, Settings, SettingsPatch, ThemeId } from '../../shared/contract';
-import { DEFAULT_HERO } from '../../renderer/ui/lib/catalog';
+import { currentArtId, DEFAULT_HERO } from '../../renderer/ui/lib/catalog';
 import { clampZoom, settingsPatch } from '../validate';
 import { JsonFile } from './json-file';
 
@@ -49,7 +49,7 @@ export class SettingsStore {
     const d = defaultDocument();
     if (read && typeof read === 'object') {
       // run what is on disk through the same validator as a patch (a hand-edited file stays sane)
-      const clean = settingsPatch(read);
+      const clean = settingsPatch(typeof read.hero === 'string' ? { ...read, hero: currentArtId(read.hero) } : read);
       const security = { ...d.security, ...(clean.security ?? {}) };
       Object.assign(d, clean, { security });
       if (Array.isArray(read.recentIps)) {

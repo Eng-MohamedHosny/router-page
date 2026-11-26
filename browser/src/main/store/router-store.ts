@@ -8,6 +8,7 @@
  * `binding` is the trust-on-first-use record of auto sign-in (signin/policy.ts).
  */
 import { randomBytes } from 'node:crypto';
+import { currentArtId } from '../../renderer/ui/lib/catalog';
 import type { SavedRouter, SaveResult } from '../../shared/contract';
 import { LIMITS, routerDraft, routerIp } from '../validate';
 import type { Binding, NetworkId } from '../signin/policy';
@@ -58,9 +59,10 @@ export class RouterStore {
     this.doc = new JsonFile<Document>(deps.file, deps.log);
     const read = this.doc.read();
     this.records = Array.isArray(read?.routers)
-      ? read.routers.filter(
-          (r) => !!r && typeof r.id === 'string' && typeof r.name === 'string' && !!routerIp(r.ip, deps.testMode),
-        )
+      ? read.routers
+          .filter((r) => !!r && typeof r.id === 'string' && typeof r.name === 'string' && !!routerIp(r.ip, deps.testMode))
+          // a picture that left the set: the router takes its twin (written back with the next change)
+          .map((r) => (typeof r.icon === 'string' && currentArtId(r.icon) !== r.icon ? { ...r, icon: currentArtId(r.icon) } : r))
       : [];
   }
 

@@ -24,7 +24,11 @@ These are cut-outs of the images in the owner's `router images/` folder, which c
 | Assets | Source | Status |
 |---|---|---|
 | `setA1`–`setA6`, `setB1`–`setB4`, `setB6` (isometric) | two watermarked iStock preview sheets ("isometric wireless wifi router…", `istockphoto-*.jpg`) | stock comp: MUST be licensed/replaced |
-| `white2a`, `white2b`, `white2c`, `black3a`–`black3e`, `graphite3`, `gaming4`, `slate2`, `front2`, `icon1` (photos) | stock photos (`istockphoto-*.jpg`, `pngtree-*.webp`, `black wi fi router (1).jpg`, `Modern Wi-Fi Router with Glowing LEDs.png`, `new 2d images/`) | stock comp: MUST be licensed/replaced. The original source and licence of each file still needs to be confirmed. |
+| `white2a`, `white2c`, `black3a`, `black3b`, `black3d`, `black3e`, `graphite3`, `gaming4`, `slate2`, `front2`, `icon1` (photos) | stock photos (`istockphoto-*.jpg`, `pngtree-*.webp`, `black wi fi router (1).jpg`, `Modern Wi-Fi Router with Glowing LEDs.png`, `new 2d images/`) | stock comp: MUST be licensed/replaced. The original source and licence of each file still needs to be confirmed. |
+
+Curation: `white2b` and `black3c` were removed (they looked the same as `white2c` and `black3e`; saved routers
+move to those). `icon1` was cut out of its blue square again with `test/ui/gen-cutout.mjs` (from the canvas
+original, not Photoroom) and its Wi-Fi sign recoloured blue. Its licence status is unchanged.
 
 ## Drawn routers (`svg:front`, `svg:app` in `lib/catalog.gen.ts`)
 

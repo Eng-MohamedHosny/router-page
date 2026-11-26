@@ -1,9 +1,12 @@
 // The chrome view (94px; 130px with the router banner): tab strip, toolbar, address pill, loading bar.
 // Canvas: 00d Linked flow, tab strip + toolbar.
 import type { OverlayRequest, PageBanner, SavedRouter, Settings, TabInfo } from '../../../shared/contract';
+import { STRIP, tabWidth } from '../../../main/ui/tab-drag';
 import { boot, resolvedMode, rp } from '../lib/app';
 import { h, icon, morph } from '../lib/dom';
-import { S } from '../lib/strings';
+import { S, SC } from '../lib/strings';
+import { captionGlyph, logoGlyph } from './glyphs';
+import { createTabDrag } from './tab-strip';
 
 interface State { tabs: TabInfo[]; banner: PageBanner | null; settings: Settings; routers: SavedRouter[]; maximized: boolean; typing: string | null; open: OverlayRequest['kind'] | null }
 
@@ -32,17 +35,44 @@ export async function startChrome(): Promise<void> {
   // re-rendering takes the focused address input out of the document, which fires its blur: that blur must
   // not throw away what the user is typing
   let rendering = false;
+  // a render replaces the tabs, which would pull a pressed or dragged one from under the pointer
+  let held = false;
+  let activeId = '';
+
+  const drag = createTabDrag({
+    activate: (id) => { if (!st.tabs.some((t) => t.id === id && t.active)) bridge.tabs.activate(id); },
+    move: (id, index) => {
+      // show the new order at once; main's push confirms it
+      const from = st.tabs.findIndex((t) => t.id === id);
+      if (from >= 0) st.tabs.splice(index, 0, ...st.tabs.splice(from, 1));
+      bridge.tabs.move(id, index);
+    },
+    detach: (id) => bridge.tabs.detach(id),
+    done: () => { if (held) render(); },
+  });
 
   function render(): void {
+    const pressed = drag.pressed();
+    if (pressed) {
+      held = true;
+      if (!st.tabs.some((t) => t.id === pressed)) drag.cancel(); // closed under the pointer
+      return;
+    }
+    held = false;
     const active = st.tabs.find((t) => t.active) ?? st.tabs[0];
+    // what was being typed belongs to the tab it was typed in
+    if (active && active.id !== activeId) { if (activeId) st.typing = null; activeId = active.id; }
     const dark = resolvedMode(st.settings) === 'dark';
     const page = active?.view === 'internal' ? active.page : null;
 
-    const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Tabs' },
-      h('div', { class: 'app-icon-wrap' }, h('div', { class: 'app-icon' }, icon('app', 18, 2, { label: S.appName }))),
+    const width = tabWidth(window.innerWidth, st.tabs.length);
+    const size = width < STRIP.tabWidth / 3 ? 'tiny' : width < STRIP.tabWidth * 0.6 ? 'narrow' : null;
+    const tabs = h('div', { class: ['tabs', size], role: 'tablist', 'aria-label': 'Tabs' },
+      h('div', { class: 'app-icon-wrap' },
+        h('button', { class: 'app-btn', 'aria-label': SC.home, title: SC.home, 'data-k': 'home', onClick: () => bridge.nav.home() }, logoGlyph())),
       st.tabs.map((t) => {
         const ic = t.view === 'internal' && t.page === 'settings' ? 'gear' : 'router';
-        return h('div', { class: ['tab', t.active && 'active'] },
+        return h('div', { class: ['tab', t.active && 'active'], 'data-tab': t.id, title: t.title, onPointerdown: (e: PointerEvent) => drag.down(e, t.id) },
           h('button', { class: 'tab-main', role: 'tab', 'aria-selected': String(t.active), 'data-k': 'tab-' + t.id, onClick: () => bridge.tabs.activate(t.id),
             onAuxclick: (e: MouseEvent) => { if (e.button === 1) bridge.tabs.close(t.id); } },
             t.view === 'loading' ? icon('spinner', 14, 2.6, { class: 'spin' }) : icon(ic, 14, 2),
@@ -52,9 +82,9 @@ export async function startChrome(): Promise<void> {
       h('button', { class: 'tab-new', 'aria-label': S.newTab, title: `${S.newTab} (Ctrl+T)`, onClick: () => bridge.tabs.newTab() }, icon('plus', 15, 2)),
       h('div', { class: 'tabs-spacer' }),
       h('div', { class: 'winbtns' },
-        h('button', { class: 'winbtn', 'aria-label': S.minimize, onClick: () => bridge.window.minimize() }, icon('minimize', 14, 1.6)),
-        h('button', { class: 'winbtn', 'aria-label': st.maximized ? S.restore : S.maximize, onClick: () => bridge.window.toggleMaximize() }, icon(st.maximized ? 'restore' : 'maximize', 12, 1.8)),
-        h('button', { class: 'winbtn close', 'aria-label': S.closeWindow, onClick: () => bridge.window.close() }, icon('close', 14, 1.6))));
+        h('button', { class: 'winbtn', 'aria-label': S.minimize, onClick: () => bridge.window.minimize() }, captionGlyph('minimize')),
+        h('button', { class: 'winbtn', 'aria-label': st.maximized ? S.restore : S.maximize, onClick: () => bridge.window.toggleMaximize() }, captionGlyph(st.maximized ? 'restore' : 'maximize')),
+        h('button', { class: 'winbtn close', 'aria-label': S.closeWindow, onClick: () => bridge.window.close() }, captionGlyph('close'))));
 
     const isRouter = active && active.view !== 'internal';
     const badge = active?.badge;
@@ -106,4 +136,10 @@ export async function startChrome(): Promise<void> {
   }
   ready = true;
   render();
+  // how many tabs fit depends on the width
+  window.addEventListener('resize', () => render());
+  // the caption glyphs are drawn for one pixel ratio: draw again when the window moves to another screen
+  const watchRatio = () =>
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { render(); watchRatio(); }, { once: true });
+  watchRatio();
 }

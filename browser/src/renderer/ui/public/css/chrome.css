@@ -1,0 +1,33 @@
+/* Chrome view only: how the tab strip behaves (loaded after ui.css, which holds the canvas look). The fixed
+   widths here are mirrored in src/main/ui/tab-drag.ts (STRIP). Plain CSS that Chromium 108 renders. */
+
+/* the logo is a button: it goes to the start page. 26px keeps the canvas geometry of the strip. */
+.app-btn { box-sizing: border-box; width: 26px; height: 26px; padding: 0; flex: none; border: 1px solid var(--rp-divider); border-radius: 8px; background: var(--rp-iconBg); color: var(--rp-accent); display: flex; align-items: center; justify-content: center; }
+.app-btn:hover { background: var(--rp-soft); border-color: var(--rp-accent); }
+.app-btn:active { background: var(--rp-accent); color: var(--rp-onAccent); }
+.logo-glyph { display: block; flex: none; }
+.cap-glyph { display: block; flex: none; }
+
+/* tabs shrink instead of pushing "+" and the window buttons out of the window */
+.app-icon-wrap, .tab-new, .winbtns { flex: none; }
+.tabs-spacer { flex: 1 1 0; min-width: 16px; }
+.tab { box-sizing: border-box; width: auto; flex: 0 1 230px; min-width: 0; overflow: hidden; }
+.tabs.narrow .tab:not(.active) .tab-close, .tabs.tiny .tab:not(.active) .tab-close { display: none; }
+.tabs.tiny .tab { padding: 0 4px; gap: 0; justify-content: center; }
+.tabs.tiny .tab-title { display: none; }
+.tabs.tiny .tab-main { justify-content: center; gap: 0; }
+.tabs.tiny .tab.active { min-width: 46px; }
+.tabs.tiny .tab.active .tab-main { flex: 0 1 auto; }
+
+/* hover on the other tabs */
+.tab { transition: background-color .12s ease; }
+.tab:not(.active):hover { background: var(--rp-hover); color: var(--rp-fg); }
+
+/* dragging: the dragged tab follows the pointer, the others slide to show where it will land */
+.tabs.reordering .tab, .tabs.reordering .tab-new { transition: transform .16s ease; }
+.tabs.reordering .tab:not(.active):hover { background: transparent; color: var(--rp-muted); }
+.tabs.reordering .tab.dragging { position: relative; z-index: 2; transition: none; background: var(--rp-dialog); box-shadow: 0 2px 12px var(--rp-cardShadow); }
+.tabs.reordering .tab.detaching { opacity: .55; }
+
+.rp-lowres .tab, .rp-lowres .tab-new { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .tab, .tab-new { transition: none !important; } }

@@ -138,6 +138,9 @@ test('start page: an IP chip fills the field, the four loading stages run, the r
   await page.locator('.stage.running').first().waitFor();
   await page.locator('.stage.done').first().waitFor();
   expect((await ui.activeTab()).progress).toBeGreaterThan(0);
+  // the badge appears once the router's TLS was actually negotiated
+  await expect(ui.chrome.locator('.badge')).toHaveText('TLS 1.0');
+  expect((await ui.activeTab()).view).toBe('loading');
   await ui.waitView('router');
   expect(await bannerText()).toContain('TLS 1.0');
   await expect(ui.chrome.locator('.badge')).toHaveText('TLS 1.0');
@@ -315,6 +318,7 @@ test('error page: Scan network, then "Use x.x.x.x" updates the router and opens 
   await openTile('Moved router');
   await ui.waitView('error');
   await page.getByRole('heading', { name: "Can't reach Moved router" }).waitFor();
+  await expect(ui.chrome.locator('.badge')).toHaveCount(0); // nothing was negotiated with it
   await expect(page.locator('.tip').nth(1)).toContainText('Home-5G');
   await page.getByRole('button', { name: 'Details' }).click();
   await expect(page.locator('.tech')).toContainText('ERR_CONNECTION_REFUSED');
@@ -496,6 +500,13 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
   await expect(address()).toHaveValue('routerpage://settings/security');
   await ui.page.getByRole('button', { name: 'About', exact: true }).click();
   await expect(address()).toHaveValue('routerpage://settings/about');
+  for (const author of ['ReZuSZverus', 'AmrTi70', 'assetfactory']) await expect(ui.page.locator('.credit', { hasText: author })).toHaveCount(1);
+  // Chromium 108 must stretch the tile button's rows like Chromium 148 does
+  await goRouters();
+  const widths = await ui.page.locator('.tile-open').first().evaluate((el) => [el.querySelector('.thumb')!.clientWidth, el.querySelector('.tile-cred')!.clientWidth, el.clientWidth]);
+  expect(widths[0]).toBe(widths[2]! - 32);
+  expect(widths[1]).toBe(widths[2]! - 32);
+  await menuItem(/About Router Page/);
   // Enter on the page's own address is not "open this router"
   await address().press('Enter');
   await settle();

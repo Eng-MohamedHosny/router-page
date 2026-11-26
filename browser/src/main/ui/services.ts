@@ -22,6 +22,8 @@ export interface TestOptions {
   stageFloorMs: number;
   /** fake PC network (so the http "network changed" rule is testable) */
   network?: () => NetworkInfo | undefined;
+  /** fake mouse position in screen DIPs (so dropping a dragged tab is testable) */
+  cursor?: () => { x: number; y: number } | undefined;
 }
 
 export interface Services {

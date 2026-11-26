@@ -36,7 +36,7 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - `chrome` (94px; 130 with the banner)
   - ONE shared `page` view per window
   - `overlay`: full-window for menus/dialogs; tight 360×56 toast / 380×56 find; detached when idle
-- **Contract:** `browser/src/shared/contract.ts` **v2.1**. `ROLE_API` is the per-view allowlist, enforced by `ipc-guard` + the mock.
+- **Contract:** `browser/src/shared/contract.ts` **v2.2** (tabs.move, tabs.detach). `ROLE_API` is the per-view allowlist, enforced by `ipc-guard` + the mock.
 - Saved passwords: `safeStorage` only, never sent to renderers.
 - **Auto sign-in** (HG531 form, ZyXEL "Web-Based Configurator" SPA, HTTP 401):
   - TOFU binding: certificate over https; router **MAC** (from `arp -a`) + network over plain http.

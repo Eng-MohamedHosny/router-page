@@ -175,6 +175,7 @@ export class AppWindow {
       frame: false,
       show: false,
       title: 'Router Page',
+      icon: path.join(__dirname, '..', 'icon.ico'), // dist/<channel>/icon.ico: the taskbar and Alt+Tab
       autoHideMenuBar: true,
       backgroundColor: backgroundFor(s.settings.get()),
     });

@@ -37,6 +37,7 @@
     "test:e2e": "npm run e2e:modern",
     "test:hg531": "npm run hg531:modern",
     "measure": "node scripts/measure.mjs",
+    "icon": "electron scripts/gen-icon.cjs",
     "ui:preview": "node test/ui/preview.mjs",
     "ui:shots": "node test/ui/shots.mjs"
   },

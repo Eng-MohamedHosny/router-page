@@ -98,53 +98,6 @@ export const CATALOG_DATA: CatalogItem[] = [
   ]
  },
  {
-  "id": "white2b",
-  "kind": "img",
-  "group": "Photo",
-  "title": "White · front",
-  "src": "assets/routers/white2b.webp",
-  "w": 720,
-  "h": 673,
-  "pat": "boot",
-  "leds": [
-   [
-    25.07,
-    90.12,
-    2.5,
-    "#58b8ff",
-    "#1d1f20"
-   ],
-   [
-    37.64,
-    90.04,
-    2.64,
-    "#58b8ff",
-    "#131519"
-   ],
-   [
-    50.21,
-    90.19,
-    2.64,
-    "#58b8ff",
-    "#111315"
-   ],
-   [
-    62.99,
-    90.12,
-    2.5,
-    "#58b8ff",
-    "#101216"
-   ],
-   [
-    75.42,
-    90.12,
-    2.64,
-    "#58b8ff",
-    "#101316"
-   ]
-  ]
- },
- {
   "id": "white2a",
   "kind": "img",
   "group": "Photo",
@@ -188,53 +141,6 @@ export const CATALOG_DATA: CatalogItem[] = [
     2.08,
     "#58b8ff",
     "#151718"
-   ]
-  ]
- },
- {
-  "id": "black3c",
-  "kind": "img",
-  "group": "Photo",
-  "title": "Black · three antennas",
-  "src": "assets/routers/black3c.webp",
-  "w": 720,
-  "h": 719,
-  "pat": "boot",
-  "leds": [
-   [
-    47.85,
-    86.3,
-    1.67,
-    "#58b8ff",
-    "#0e1111"
-   ],
-   [
-    57.43,
-    83.73,
-    1.81,
-    "#58b8ff",
-    "#0f1113"
-   ],
-   [
-    66.88,
-    81.15,
-    1.67,
-    "#58b8ff",
-    "#101213"
-   ],
-   [
-    76.18,
-    79.07,
-    1.67,
-    "#58b8ff",
-    "#0f1213"
-   ],
-   [
-    85.21,
-    76.84,
-    1.67,
-    "#58b8ff",
-    "#0f1112"
    ]
   ]
  },
@@ -650,15 +556,65 @@ export const CATALOG_DATA: CatalogItem[] = [
   "id": "icon1",
   "kind": "img",
   "group": "Photo",
-  "title": "App icon",
+  "title": "White · Wi-Fi sign",
   "src": "assets/routers/icon1.webp",
   "w": 720,
-  "h": 720,
-  "pat": null,
-  "leds": [],
+  "h": 699,
+  "pat": "boot",
+  "leds": [
+   [
+    25.27,
+    88.85,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    33.66,
+    88.75,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    41.88,
+    88.85,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    50.18,
+    88.85,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    58.48,
+    88.75,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    66.79,
+    88.85,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ],
+   [
+    75,
+    88.8,
+    1.8,
+    "#58b8ff",
+    "#c2cfe4"
+   ]
+  ],
   "wifi": [
    50,
-   12.5
+   12
   ]
  },
  {

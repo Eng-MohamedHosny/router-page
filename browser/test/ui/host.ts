@@ -15,9 +15,12 @@ if (q.get('ask') === '1') hub.settings.security.askBeforeSavedSignIn = true;
 const scenario = q.get('scenario');
 if (scenario) hub.scenario(scenario);
 
-const W = 1280, H = 800;
+// ?w=900&h=560 previews a small window
+const W = Number(q.get('w')) || 1280, H = Number(q.get('h')) || 800;
 const base = `${channel}/ui/`;
 const frame = document.getElementById('frame')!;
+frame.style.width = W + 'px';
+frame.style.height = H + 'px';
 const mk = (id: string, src: string) => {
   const f = document.createElement('iframe');
   f.id = id; f.src = src; f.title = id;

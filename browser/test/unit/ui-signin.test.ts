@@ -11,6 +11,8 @@ import { RouterStore } from '../../src/main/store/router-store.ts';
 import { bindingAfterSuccess, decideSignIn, type Binding, type SignInFacts } from '../../src/main/signin/policy.ts';
 import { hg531 } from '../../src/main/signin/models/hg531.ts';
 import { SignInSession, type LoginPage, type PageNavigation, type SignInDeps } from '../../src/main/signin/session.ts';
+import type { SignInModel } from '../../src/main/signin/models/types.ts';
+import { parseArp, readMac } from '../../src/main/net/neighbor.ts';
 import type { SignInAnswer } from '../../src/shared/contract.ts';
 
 const NET = { subnet: '192.168.1.0/24', gateway: '192.168.1.1' };
@@ -19,6 +21,8 @@ const CERT = 'c'.repeat(64);
 const NEW_CERT = 'd'.repeat(64);
 const HTTPS = { ip: '192.168.1.250', scheme: 'https' as const, port: 443 };
 const HTTP = { ip: '192.168.1.1', scheme: 'http' as const, port: 80 };
+const MAC = 'ec:3e:b3:00:00:01';
+const OTHER_MAC = 'ec:3e:b3:00:00:02';
 const BOUND: Binding = { ...HTTPS, certSha256: CERT, network: NET };
 
 const facts = (over: Partial<SignInFacts> = {}): SignInFacts => ({
@@ -51,12 +55,36 @@ describe('rule 1: trust on first use', () => {
     expect(decideSignIn(facts({ target: { ...HTTPS, ip: '192.168.1.4' } }))).toEqual({ action: 'confirm', reason: 'ask' });
   });
 
-  it('plain http is bound to the network the password was saved on', () => {
-    const http = { binding: { network: NET }, target: HTTP, certSha256: undefined };
-    expect(decideSignIn(facts(http))).toEqual({ action: 'go' });
-    expect(decideSignIn(facts({ ...http, network: OTHER_NET }))).toEqual({ action: 'confirm', reason: 'ask' });
-    expect(decideSignIn(facts({ ...http, network: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
-    expect(decideSignIn(facts({ ...http, binding: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
+  const httpFacts = (over: Partial<SignInFacts> = {}) =>
+    facts({ binding: { ...HTTP, network: NET, mac: MAC }, target: HTTP, certSha256: undefined, mac: MAC, ...over });
+
+  it('plain http: silent only for the same router MAC on the saved network', () => {
+    expect(decideSignIn(httpFacts())).toEqual({ action: 'go' });
+    expect(decideSignIn(httpFacts({ network: OTHER_NET }))).toEqual({ action: 'confirm', reason: 'ask' });
+    expect(decideSignIn(httpFacts({ network: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
+  });
+
+  it('plain http: another MAC on an identical-looking network (192.168.1.1/24) asks instead of filling', () => {
+    expect(decideSignIn(httpFacts({ mac: OTHER_MAC }))).toEqual({ action: 'confirm', reason: 'ask' });
+    expect(decideSignIn(httpFacts({ mac: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
+    // first use, and bindings written before the MAC existed: confirm once
+    expect(decideSignIn(httpFacts({ binding: { network: NET } }))).toEqual({ action: 'confirm', reason: 'ask' });
+    expect(decideSignIn(httpFacts({ binding: { ...HTTP, network: NET } }))).toEqual({ action: 'confirm', reason: 'ask' });
+    expect(decideSignIn(httpFacts({ binding: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
+    expect(decideSignIn(httpFacts({ binding: { network: NET }, mac: undefined }))).toEqual({ action: 'confirm', reason: 'ask' });
+  });
+
+  it('plain http: the first confirmed sign-in learns the MAC; a different MAC is never learned from "allow"', () => {
+    const learned = { ...HTTP, network: NET, mac: MAC };
+    expect(bindingAfterSuccess(httpFacts({ binding: { network: NET } }), 'allow')).toEqual(learned);
+    // migration of an existing http binding without a MAC
+    expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET } }), 'allow')).toEqual(learned);
+    expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET } }), undefined)).toBeUndefined();
+    expect(bindingAfterSuccess(httpFacts({ binding: { ...HTTP, network: NET }, network: OTHER_NET }), 'allow')).toBeUndefined();
+    expect(bindingAfterSuccess(httpFacts({ mac: OTHER_MAC }), 'allow')).toBeUndefined();
+    expect(bindingAfterSuccess(httpFacts({ mac: OTHER_MAC }), 'allow-and-update')).toEqual({ ...learned, mac: OTHER_MAC });
+    // https bindings never carry one
+    expect(bindingAfterSuccess(facts({ binding: { network: NET }, mac: MAC }), undefined)).toEqual(BOUND);
   });
 
   it('binds on the first success; later only for allow-and-update or the same certificate at a new IP', () => {
@@ -68,6 +96,7 @@ describe('rule 1: trust on first use', () => {
     const http = facts({ binding: { ...HTTP, network: NET }, target: HTTP, certSha256: undefined, network: OTHER_NET });
     expect(bindingAfterSuccess(http, 'allow')).toBeUndefined(); // stays bound to the network it was saved on
     expect(bindingAfterSuccess(http, 'allow-and-update')).toEqual({ ...HTTP, network: OTHER_NET });
+    // (the MAC rules for plain http have their own test)
   });
 });
 
@@ -90,6 +119,7 @@ function domPage(over: { origin?: string; submit?: boolean; fields?: boolean; su
   const context = vm.createContext(window);
   return {
     run: (script: string) => vm.runInContext(script, context) as unknown,
+    call: (declaration: string, ...args: string[]) => (vm.runInContext(`(${declaration})`, context) as (...a: string[]) => unknown)(...args),
     state: () => ({ user: user.value, password: pass.value, submitted }),
     globals: () => Object.keys(window),
   };
@@ -104,7 +134,7 @@ describe('rule 2: the HG531 form login script', () => {
     expect(page.run(hg531.probeScript(origin))).toBe('ok');
     expect(page.state()).toEqual({ user: '', password: '', submitted: undefined });
     const nasty = `p"'\\</script>\u2028\n`;
-    expect(page.run(hg531.submitScript(origin, 'admin', nasty))).toBe('ok');
+    expect(page.call(hg531.submitFunction, origin, 'admin', nasty)).toBe('ok');
     expect(page.state()).toEqual({ user: 'admin', password: nasty, submitted: 1 });
     expect(page.globals()).toEqual(before);
     expect(hg531.probeScript(origin)).not.toContain('admin');
@@ -119,7 +149,7 @@ describe('rule 2: the HG531 form login script', () => {
       [domPage({ fields: false }), 'dom'],
       [domPage({ submit: false }), 'dom'],
     ] as const) {
-      expect(page.run(hg531.submitScript(origin, 'admin', 'pw'))).toBe(verdict);
+      expect(page.call(hg531.submitFunction, origin, 'admin', 'pw')).toBe(verdict);
       expect(page.state()).toEqual({ user: '', password: '', submitted: undefined });
     }
   });
@@ -151,10 +181,11 @@ interface World {
   pins: string[];
   unpinned: number;
   results: [string, string | undefined][];
+  unsupported: number;
 }
 
 function session(over: Partial<World> = {}, deps: Partial<SignInDeps> = {}) {
-  const world: World = { answer: 'allow', cert: CERT, ask: false, asked: [], pins: [], unpinned: 0, results: [], ...over };
+  const world: World = { answer: 'allow', cert: CERT, ask: false, asked: [], pins: [], unpinned: 0, results: [], unsupported: 0, ...over };
   const s = new SignInSession(
     { id: routerId, name: 'Home', ip: '192.168.1.250', user: 'admin' },
     {
@@ -173,6 +204,10 @@ function session(over: Partial<World> = {}, deps: Partial<SignInDeps> = {}) {
       onResult: (o, why) => world.results.push([o, why]),
       verifyTimeoutMs: 200,
       settleMs: 10,
+      probeIntervalMs: 5,
+      detectWindowMs: 30,
+      detectMaxMs: 150,
+      onUnsupported: () => world.unsupported++,
       ...deps,
     },
   );
@@ -184,21 +219,23 @@ function loginPage(opts: { url?: string; after?: (PageNavigation | null)[]; stil
   const url = opts.url ?? 'https://192.168.1.250/';
   const after = opts.after ?? [{ url: 'https://192.168.1.250/index.asp', httpStatus: 200 }];
   const scripts: string[] = [];
+  const calls: { declaration: string; args: readonly string[] }[] = [];
   const page: LoginPage = {
     url: () => url,
     async evaluate(script) {
       scripts.push(script);
       if (script === hg531.loginFormShownScript) return opts.stillLogin ?? false;
-      if (script.includes('u.value =')) {
-        if (opts.submitThrows) throw new Error('Execution context was destroyed');
-        return opts.verdict ?? 'ok';
-      }
       return 'ok'; // probe
+    },
+    async call(declaration, args) {
+      calls.push({ declaration, args });
+      if (opts.submitThrows) throw new Error('Execution context was destroyed');
+      return opts.verdict ?? 'ok';
     },
     nextNavigation: async () => after.shift() ?? null,
   };
-  const submits = () => scripts.filter((x) => x.includes('u.value =')).length;
-  return { page, scripts, submits };
+  const submits = () => calls.length;
+  return { page, scripts, calls, submits };
 }
 
 describe('the sign-in session', () => {
@@ -274,7 +311,12 @@ describe('the sign-in session', () => {
 
   it('a page that is not a known login form does not consume the attempt', async () => {
     const { s } = session();
-    const page: LoginPage = { url: () => 'https://192.168.1.250/', evaluate: async () => 'dom', nextNavigation: async () => null };
+    const page: LoginPage = {
+      url: () => 'https://192.168.1.250/',
+      evaluate: async () => 'dom',
+      call: async () => 'dom',
+      nextNavigation: async () => null,
+    };
     expect(await s.runForm(page)).toBe('none');
     expect(s.attempted).toBe(false);
   });
@@ -329,6 +371,217 @@ describe('the sign-in session', () => {
     expect(await s.runForm(page)).toBe('none');
     expect(submits()).toBe(0);
     expect(world.results).toEqual([]);
+  });
+
+  it('credentials reach the page only as call arguments, never inside script source', async () => {
+    store.save({ id: routerId, name: 'Home', ip: '192.168.1.250', icon: 'a', rememberSignIn: true, user: 'zz-user', password: 'zz-secret' });
+    const { s } = session();
+    const { page, scripts, calls } = loginPage();
+    expect(await s.runForm(page)).toBe('success');
+    expect(calls).toEqual([{ declaration: hg531.submitFunction, args: ['https://192.168.1.250', 'zz-user', 'zz-secret'] }]);
+    expect(JSON.stringify([scripts, calls.map((c) => c.declaration)])).not.toMatch(/zz-user|zz-secret/);
+  });
+
+  // ------------------------------------------------ looking for the form (apps render it after load)
+
+  /** A page whose probe answers are scripted; the last one repeats. */
+  function probed(verdicts: string[], opts: { password?: boolean; urls?: string[] } = {}) {
+    let url = opts.urls?.[0] ?? 'https://192.168.1.250/';
+    let probes = 0;
+    let submits = 0;
+    const model: SignInModel = { id: 'fake', probeScript: () => 'PROBE', submitFunction: 'function () {}', loginFormShownScript: 'SHOWN' };
+    const page: LoginPage = {
+      url: () => url,
+      async evaluate(script) {
+        if (script === 'SHOWN') return false;
+        if (script !== 'PROBE') return opts.password ?? false;
+        url = opts.urls?.[Math.min(probes, (opts.urls?.length ?? 1) - 1)] ?? url;
+        return verdicts[Math.min(probes++, verdicts.length - 1)];
+      },
+      call: async () => (submits++, 'ok'),
+      nextNavigation: async () => ({ url: `${new URL(url).origin}/x`, httpStatus: 200 }),
+    };
+    let first = true;
+    page.nextNavigation = async () => (first ? ((first = false), { url: `${new URL(url).origin}/x`, httpStatus: 200 }) : null);
+    return { page, model, probes: () => probes, submits: () => submits };
+  }
+
+  it('keeps probing until the app has rendered its form', async () => {
+    const p = probed(['dom', 'wait', 'wait', 'ok']);
+    const { s } = session({}, { models: [p.model] });
+    expect(await s.runForm(p.page)).toBe('success');
+    expect(p.probes()).toBe(4);
+    expect(p.submits()).toBe(1);
+  });
+
+  it('an app that is still starting gets longer than the normal window, but not forever', async () => {
+    const slow = probed([...Array(12).fill('wait'), 'ok']);
+    const a = session({}, { models: [slow.model], probeIntervalMs: 5, detectWindowMs: 10, detectMaxMs: 3000 });
+    expect(await a.s.runForm(slow.page)).toBe('success');
+
+    const never = probed(['wait']);
+    const b = session({}, { models: [never.model] });
+    const started = Date.now();
+    expect(await b.s.runForm(never.page)).toBe('none');
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(never.submits()).toBe(0);
+    expect(b.s.attempted).toBe(false);
+  });
+
+  it('follows the app from http to https and fills only there', async () => {
+    store.setSignInFailed(routerId, false);
+    const p = probed(['wait', 'wait', 'ok'], { urls: ['http://192.168.1.250/', 'https://192.168.1.250/login', 'https://192.168.1.250/login'] });
+    const { s, world } = session({}, { models: [p.model] });
+    expect(await s.runForm(p.page)).toBe('success');
+    expect(world.pins).toEqual([`192.168.1.250:443:${CERT}`]);
+    expect(store.get(routerId)!.binding).toMatchObject({ scheme: 'https', port: 443 });
+  });
+
+  it('an app recognised before the move to https keeps its longer deadline while the new page loads', async () => {
+    const p = probed(['wait', ...Array(12).fill('dom'), 'ok'], { urls: ['http://192.168.1.250/', 'https://192.168.1.250/login'] });
+    const { s } = session({}, { models: [p.model], detectWindowMs: 10, detectMaxMs: 3000 });
+    expect(await s.runForm(p.page)).toBe('success');
+  });
+
+  it('searches once per open and stops when the tab moves on', async () => {
+    const p = probed(['wait']);
+    const { s, world } = session({}, { models: [p.model], detectMaxMs: 5000 });
+    const run = s.runForm(p.page);
+    expect(await s.runForm(p.page)).toBe('none');
+    setTimeout(() => s.cancel(), 30);
+    const started = Date.now();
+    expect(await run).toBe('none');
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(p.submits()).toBe(0);
+    expect(world.unsupported).toBe(0);
+  });
+
+  it('reports an unsupported login page once: saved sign-in, no model, and a password box', async () => {
+    const p = probed(['dom'], { password: true });
+    const { s, world } = session({}, { models: [p.model] });
+    expect(await s.runForm(p.page)).toBe('none');
+    expect(await s.runForm(p.page)).toBe('none');
+    expect(world.unsupported).toBe(1);
+    expect(p.submits()).toBe(0);
+    expect(s.attempted).toBe(false);
+  });
+
+  it('says nothing without a password box, when already signed in, or after an HTTP 401 answer', async () => {
+    const plain = probed(['dom'], { password: false });
+    const a = session({}, { models: [plain.model] });
+    await a.s.runForm(plain.page);
+    expect(a.world.unsupported).toBe(0);
+
+    const inside = probed(['signed-in'], { password: true }); // a settings page full of password boxes
+    const b = session({}, { models: [inside.model] });
+    expect(await b.s.runForm(inside.page)).toBe('none');
+    expect(inside.probes()).toBe(1);
+    expect(b.world.unsupported).toBe(0);
+
+    const afterAuth = probed(['dom'], { password: true });
+    const c = session({}, { models: [afterAuth.model] });
+    await c.s.answerAuth('https://192.168.1.250/', { isProxy: false, host: '192.168.1.250', port: 443 });
+    await c.s.runForm(afterAuth.page);
+    expect(c.world.unsupported).toBe(0);
+    c.s.cancel();
+  });
+
+  // ------------------------------------------------ single-page apps: judged in place
+
+  /** No navigation at all: the page's own state changes after the submit. */
+  function spa(states: string[], opts: { navigations?: (PageNavigation | null)[] } = {}) {
+    let polls = 0;
+    const navigations = [...(opts.navigations ?? [])];
+    const model: SignInModel = {
+      id: 'fake-spa',
+      probeScript: () => 'PROBE',
+      submitFunction: 'function () {}',
+      loginFormShownScript: 'SHOWN',
+      verifyStateScript: () => 'STATE',
+    };
+    const page: LoginPage = {
+      url: () => 'https://192.168.1.250/login',
+      evaluate: async (script) => (script === 'PROBE' ? 'ok' : states[Math.min(polls++, states.length - 1)]),
+      call: async () => 'ok',
+      nextNavigation: () => (navigations.length ? Promise.resolve(navigations.shift()!) : new Promise(() => {})),
+    };
+    return { page, model, polls: () => polls };
+  }
+
+  it('an in-place login with no navigation event is verified from the page state', async () => {
+    const p = spa(['login-form', 'login-form', 'pending', 'logged-in']);
+    const { s } = session({}, { models: [p.model], verifyTimeoutMs: 2000 });
+    expect(await s.runForm(p.page)).toBe('success');
+    expect(store.get(routerId)).toMatchObject({ lastSignInFailed: false, binding: BOUND });
+  });
+
+  it('the invalid-password message fails at once, long before the timeout', async () => {
+    const p = spa(['login-form', 'failed', 'logged-in']);
+    const { s } = session({}, { models: [p.model], verifyTimeoutMs: 20_000 });
+    const started = Date.now();
+    expect(await s.runForm(p.page)).toBe('failed');
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(p.polls()).toBe(2);
+    expect(store.get(routerId)!.lastSignInFailed).toBe(true);
+  });
+
+  it('"logged-in" must hold: a bounce back to the form, a stuck form or a bad navigation are failures', async () => {
+    for (const [states, navigations] of [
+      [['logged-in', 'login-form'], []],
+      [['login-form'], []],
+      [['pending'], []],
+      [['logged-in'], [{ url: 'https://192.168.1.99/', httpStatus: 200 }]],
+      [['logged-in'], [{ url: 'https://192.168.1.250/', httpStatus: 599 }]],
+    ] as [string[], PageNavigation[]][]) {
+      store.setSignInFailed(routerId, false);
+      const p = spa(states, { navigations });
+      const { s } = session({}, { models: [p.model], settleMs: 40, verifyTimeoutMs: 200 });
+      expect(await s.runForm(p.page), JSON.stringify([states, navigations])).toBe('failed');
+    }
+  });
+
+  it('plain http: another MAC asks (flagged unencrypted); a MAC that changes while asking sends nothing', async () => {
+    const url = 'http://192.168.1.250/';
+    const bound = { ip: '192.168.1.250', scheme: 'http' as const, port: 80, network: NET, mac: MAC };
+    const page = () => loginPage({ url, after: [{ url: `${url}index.asp`, httpStatus: 200 }] });
+
+    store.setBinding(routerId, bound);
+    const same = session({}, { mac: async () => MAC });
+    expect(await same.s.runForm(page().page)).toBe('success');
+    expect(same.world.asked).toEqual([]);
+
+    const asked: unknown[] = [];
+    const other = session({}, { mac: async () => OTHER_MAC, confirm: async (r) => (asked.push(r), 'deny') });
+    const denied = page();
+    expect(await other.s.runForm(denied.page)).toBe('declined');
+    expect(denied.submits()).toBe(0);
+    expect(asked).toEqual([expect.objectContaining({ reason: 'ask', unencrypted: true })]);
+    expect(store.get(routerId)!.binding!.mac).toBe(MAC);
+
+    const unreadable = session({ answer: 'deny' });
+    expect(await unreadable.s.runForm(page().page)).toBe('declined');
+
+    const macs = [OTHER_MAC, 'ec:3e:b3:00:00:03'];
+    const moved = session({}, { mac: async () => macs.shift() });
+    const p = page();
+    expect(await moved.s.runForm(p.page)).toBe('skipped');
+    expect(p.submits()).toBe(0);
+  });
+
+  it('plain http 401: asks on the first use, then remembers the MAC', async () => {
+    const url = 'http://192.168.1.250/';
+    const challenge = { isProxy: false, host: '192.168.1.250', port: 80 };
+    const first = session({}, { mac: async () => MAC });
+    expect(await first.s.answerAuth(url, challenge)).toEqual({ username: 'admin', password: 'pw' });
+    expect(first.world.asked).toEqual([{ reason: 'ask' }]);
+    first.s.onResponse(url, 200);
+    expect(store.get(routerId)!.binding).toMatchObject({ scheme: 'http', port: 80, mac: MAC });
+    expect(store.list()[0]).toMatchObject({ unencrypted: true });
+
+    const second = session({}, { mac: async () => MAC });
+    await second.s.answerAuth(url, challenge);
+    expect(second.world.asked).toEqual([]);
+    second.s.cancel();
   });
 
   describe('rule 3: HTTP 401', () => {
@@ -387,5 +640,38 @@ describe('the sign-in session', () => {
       expect(await s.answerAuth('http://192.168.1.250/', { ...challenge, port: 80 })).toBeNull();
       expect(s.outcome).toBe('skipped');
     });
+  });
+});
+
+// ------------------------------------------------------------------ the ARP table
+
+describe('reading the router MAC address', () => {
+  // an Arabic Windows prints these headings in Arabic: only the entry line is read
+  const table = [
+    '',
+    'Interface: 192.168.1.50 --- 0x1a',
+    '  Internet Address      Physical Address      Type',
+    '  192.168.1.1           EC-3E-B3-00-00-01     dynamic   ',
+    '  192.168.1.10          aa-bb-cc-00-00-10     dynamic   ',
+    '  192.168.1.255         ff-ff-ff-ff-ff-ff     static    ',
+  ].join('\r\n');
+
+  it('takes the exact address only, normalized', () => {
+    expect(parseArp(table, '192.168.1.1')).toBe(MAC);
+    expect(parseArp(table, '192.168.1.10')).toBe('aa:bb:cc:00:00:10');
+    expect(parseArp(table, '192.168.1.2')).toBeUndefined();
+    expect(parseArp(table, '192.168.1.255')).toBeUndefined(); // broadcast
+    expect(parseArp('No ARP Entries Found.', '192.168.1.1')).toBeUndefined();
+  });
+
+  it('is undefined when interfaces disagree, and never runs for something that is not an IPv4', async () => {
+    expect(parseArp(`${table}\r\n  192.168.1.1  ec-3e-b3-00-00-02  dynamic`, '192.168.1.1')).toBeUndefined();
+    const ran: string[] = [];
+    const run = async (ip: string) => (ran.push(ip), table);
+    expect(await readMac('192.168.1.1', run)).toBe(MAC);
+    expect(await readMac('192.168.1.1 & calc', run)).toBeUndefined();
+    expect(await readMac('router.local', run)).toBeUndefined();
+    expect(ran).toEqual(['192.168.1.1']);
+    expect(await readMac('192.168.1.1', async () => Promise.reject(new Error('no arp')))).toBeUndefined();
   });
 });

@@ -28,7 +28,8 @@ await page.waitForFunction(() => window.__ready === true, null, { timeout: 30000
 
 await check('start page renders hero card, chips and Your routers strip', async () => {
   await P().getByText("Let's open your router").waitFor();
-  if (await P().locator('.chip').count() !== 5) throw new Error('chips');
+  // the two recent addresses (192.168.1.1 is one of them) and "Find my router"
+  if (await P().locator('.chip').count() !== 3) throw new Error('chips');
   if (await P().locator('.mini').count() !== 4) throw new Error('minis');
 });
 await check('click a saved router: loading stages, then the router page with the banner', async () => {

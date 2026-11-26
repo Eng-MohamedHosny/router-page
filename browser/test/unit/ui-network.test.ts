@@ -172,6 +172,10 @@ describe('scan', () => {
     expect(labelFrom({ title: '', server: 'mini_httpd/1.19' })).toBe('mini_httpd/1.19');
     expect(labelFrom({ title: 'a\u0000b\n<script>'.repeat(20) })!.length).toBeLessThanOrEqual(60);
     expect(labelFrom({ title: 'Login' })).toBeNull();
+    expect(labelFrom({ title: '.::Welcome to the Web-Based Configurator::.' })).toBe('Zyxel router');
+    expect(labelFrom({ title: '*** My Router ***' })).toBe('My Router');
+    expect(labelFrom({ title: '.::Welcome to the Web-Based Configurator::.' })).toBe('Zyxel router');
+    expect(labelFrom({ title: '*** My Router ***' })).toBe('My Router');
     expect(parseHttpResponse('HTTP/1.1 200 OK\r\nServer: x\r\n\r\n<title>A &amp; B</title>')).toEqual({ title: 'A & B', server: 'x' });
   });
 

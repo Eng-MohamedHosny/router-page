@@ -100,6 +100,8 @@ export interface SavedRouter {
   creds: boolean;
   /** saved username ('' when creds is false). The password is NEVER sent to a renderer. */
   user: string;
+  /** present and true when the saved sign-in is used over an unencrypted (plain HTTP) connection */
+  unencrypted?: boolean;
 }
 
 export interface RouterDraft {
@@ -268,6 +270,8 @@ export type OverlayRequest =
       user: string;
       /** 'ask' = askBeforeSavedSignIn is on; 'cert-changed' = the router's certificate differs from the one trusted at save time */
       reason: 'ask' | 'cert-changed';
+      /** present and true when the password would travel over an unencrypted (plain HTTP) connection */
+      unencrypted?: boolean;
     }
   | { kind: 'find' }
   | { kind: 'toast'; toast: Toast };

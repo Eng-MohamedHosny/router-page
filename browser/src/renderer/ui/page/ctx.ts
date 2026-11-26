@@ -1,5 +1,6 @@
 // Shared state of the page view (one per window, reused by every tab that shows an internal screen).
 import type { AppInfo, FoundRouter, InternalPage, OpenError, OpenProgress, RouterStatus, SavedRouter, Settings, SettingsSection } from '../../../shared/contract';
+import { rp } from '../lib/app';
 import { type ArtHandle, mountHero, mountRouterArt } from '../lib/art';
 import { h, icon } from '../lib/dom';
 import { S } from '../lib/strings';
@@ -49,6 +50,22 @@ export function makeArtCache(dark: () => boolean) {
     setLit(key: string, n: number) { const e = nodes.get(key); if (e) { e.lit = n; e.handle.setLit(n); } },
     drop(keep: Set<string>) { for (const [k, v] of nodes) if (!keep.has(k)) { v.handle.dispose(); nodes.delete(k); } },
   };
+}
+
+/** Starts a network scan for the screen on show (c.st.ui.scan: 'busy' then 'done'). The caller renders the
+ *  busy state; the result renders itself, unless the user has left the screen meanwhile. */
+export function runScan(c: Ctx, then?: () => void): void {
+  const ui = c.st.ui;
+  if (ui.scan === 'busy') return;
+  ui.scan = 'busy';
+  c.st.scan = null;
+  void rp().network.scan().catch(() => []).then((list) => {
+    if (c.st.ui !== ui) return;
+    c.st.scan = list;
+    ui.scan = 'done';
+    c.render();
+    then?.();
+  });
 }
 
 export const footer = () => h('div', { class: 'footer' },

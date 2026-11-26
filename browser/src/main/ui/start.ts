@@ -16,6 +16,7 @@ import { ViewRegistry } from '../ipc-guard';
 import { RouterStore } from '../store/router-store';
 import type { SettingsStore } from '../store/settings-store';
 import { createNetworkReader } from '../net/network-info';
+import { readMac } from '../net/neighbor';
 import { DEFAULT_PORTS, parseTestPorts } from '../net/reach';
 import { loadIconCatalog } from '../validate';
 import { credits } from './credits';
@@ -110,6 +111,8 @@ export function startUi(o: StartOptions): UiApp {
     tuning: o.tuning,
     appInfo,
     network: trackedNetwork,
+    // test only: a fake neighbour table (loopback has no entry), read live so a test can change it
+    mac: (ip) => (testMode && process.env.ROUTERPAGE_TEST_MAC !== undefined ? Promise.resolve(process.env.ROUTERPAGE_TEST_MAC || undefined) : readMac(ip)),
     portsFor: (host) => test.ports.get(host) ?? DEFAULT_PORTS,
     injectShims: (wc) => attachShimInjector(wc, o.shimSource, { log: o.log }),
     checkSeparation: (uiPid, routerPid, where) => {

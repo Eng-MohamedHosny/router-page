@@ -38,7 +38,14 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - `overlay`: full-window for menus/dialogs; tight 360×56 toast / 380×56 find; detached when idle
 - **Contract:** `browser/src/shared/contract.ts` **v2.1**. `ROLE_API` is the per-view allowlist, enforced by `ipc-guard` + the mock.
 - Saved passwords: `safeStorage` only, never sent to renderers.
-- **Auto sign-in v1** (HG531 form + HTTP 401): TOFU cert binding, a one-shot main-frame `Runtime.evaluate`, 1 attempt per open, confirmSignIn on a cert change / `askBeforeSavedSignIn`. `signedInAutomatically` is shown only after verification. Model registry: `src/main/signin/models/`.
+- **Auto sign-in** (HG531 form, ZyXEL "Web-Based Configurator" SPA, HTTP 401):
+  - TOFU binding: certificate over https; router **MAC** (from `arp -a`) + network over plain http.
+  - Main frame only. Probes are credential-free `Runtime.evaluate`; credentials go only as `Runtime.callFunctionOn` arguments.
+  - The page is probed about every 150 ms (about 2.5 s; up to 20 s for a recognised app still starting). 1 attempt per open.
+  - Success is verified (a navigation for HG531, page state for SPAs) before `signedInAutomatically`.
+  - A password page that no model knows gets one "not supported" toast per open.
+  - Model registry: `src/main/signin/models/`. Manual tests: `docs/signin-manual-test.md`.
+  - Main router 192.168.1.1 = ZyXEL VMG3625-T50B (V550ABTL0b2z): https with its own http→https script redirect.
 - Docs:
   - `docs/browser-plan.md` (§11 binding)
   - `docs/platform-plan.md`
@@ -67,7 +74,8 @@ Single source of truth for picking work back up. Keep it updated after each mile
    - targets: Modern < 320, Legacy < 200
    - Needs a dedicated optimization pass with no visual change.
 3. **Electron 42 occasional cold-start hang** (seen in e2e; the harness retries once). It may be the Insider-build machine; investigate.
-4. **Real HG531 auto sign-in is untested:** the owner tests it once with the right password, then ONCE with a wrong one (the router locks after ~3 bad tries).
+4. **Owner's manual sign-in tests** (`docs/signin-manual-test.md`): ZyXEL right password once and ONE wrong one; repeat the HG531 success case (credential passing changed).
+   - Renderer follow-ups: the toast box cuts "…for this router yet" by 2 px (`.toast` padding 18px → 14px); show a note for the `unencrypted` flag on `SavedRouter` and the confirmSignIn request.
 5. **Real Windows 7 test is pending:** see `docs/win7-test.md`. The packaged legacy zip goes to the owner's 2 GB Pentium box.
 6. **Pending owner decisions:**
    - Ctrl+click: foreground tab (now) or background tab + toast (canvas)?

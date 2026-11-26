@@ -10,19 +10,18 @@ const FORM = `
   if (!u || !p || u.tagName !== 'INPUT' || p.tagName !== 'INPUT' || typeof window.SubmitFormWithChallange !== 'function') return 'dom';
 `;
 
-const guard = (origin: string) => `
-  if (window.top !== window || window.location.origin !== ${JSON.stringify(origin)}) return 'origin';
-`;
-
 export const hg531: SignInModel = {
   id: 'huawei-hg531',
-  probeScript: (origin) => `(function () {${guard(origin)}${FORM}  return 'ok';
+  probeScript: (origin) => `(function () {
+  if (window.top !== window || window.location.origin !== ${JSON.stringify(origin)}) return 'origin';
+${FORM}  return 'ok';
 })()`,
-  submitScript: (origin, user, password) => `(function () {${guard(origin)}${FORM}
-  u.value = ${JSON.stringify(user)};
-  p.value = ${JSON.stringify(password)};
+  submitFunction: `function (origin, user, password) {
+  if (window.top !== window || window.location.origin !== origin) return 'origin';
+${FORM}  u.value = user;
+  p.value = password;
   window.SubmitFormWithChallange(1);
   return 'ok';
-})()`,
+}`,
   loginFormShownScript: `!!document.getElementById('txt_Password')`,
 };

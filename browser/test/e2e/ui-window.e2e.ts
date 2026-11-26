@@ -271,7 +271,9 @@ test('tab strip: hover tints an inactive tab, a click activates, dragging reorde
   const plus = (await ui.chrome.locator('.tab-new').boundingBox())!;
   expect(Math.round(plus.x - (last.x + last.width))).toBe(4);
 
-  // back to the front
+  // back to the front (after the dropped tab has glided into its slot)
+  await until(() => ui.chrome.locator('.tab').evaluateAll((els) => els.every((e) => !(e as HTMLElement).style.transform || (e as HTMLElement).style.transform === 'none')), (ok) => ok);
+  await settle();
   const first = await centre(ui.chrome, b);
   await drag(ui.chrome, a, { x: first.x - 80, y: first.y });
   await until(titles, (t) => t.join() === [a, b, c].join());

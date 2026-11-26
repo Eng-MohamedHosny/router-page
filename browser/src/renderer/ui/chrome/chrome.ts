@@ -50,8 +50,11 @@ export async function startChrome(): Promise<void> {
     },
     detach: (id) => bridge.tabs.detach(id),
     preview: (id) => bridge.tabs.dragPreview(id),
-    done: () => { if (held) render(); },
+    done: (dragged) => { if (dragged || held) render(); },
   });
+  // main calls this when a drag cannot go on: Esc pressed while the keyboard is on the page, or the window
+  // lost the focus. Harmless when nothing is pressed.
+  (window as unknown as { rpCancelTabDrag(): void }).rpCancelTabDrag = () => drag.cancel();
 
   function render(): void {
     const pressed = drag.pressed();
@@ -136,7 +139,10 @@ export async function startChrome(): Promise<void> {
     if (pressed) {
       while (root.children.length > 1) root.lastElementChild!.remove();
       root.append(toolbar, ...(banner ? [banner] : []));
-    } else morph(root, [tabs, toolbar, banner]);
+    } else {
+      morph(root, [tabs, toolbar, banner]);
+      drag.glide(tabs);
+    }
     rendering = false;
   }
   ready = true;

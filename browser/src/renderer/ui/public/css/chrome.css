@@ -24,10 +24,12 @@
 .tab:not(.active):hover { background: var(--rp-hover); color: var(--rp-fg); }
 
 /* dragging: the dragged tab follows the pointer, the others slide to show where it will land */
-.tabs.reordering .tab, .tabs.reordering .tab-new { transition: transform .16s ease; }
+.tabs.reordering .tab { transition: transform .16s ease; }
 .tabs.reordering .tab:not(.active):hover { background: transparent; color: var(--rp-muted); }
 .tabs.reordering .tab.dragging { position: relative; z-index: 2; transition: none; background: var(--rp-dialog); box-shadow: 0 2px 12px var(--rp-cardShadow); }
 .tabs.reordering .tab.detaching { opacity: .55; }
+/* just released: on top while it glides back into its slot */
+.tab.settling { position: relative; z-index: 2; box-shadow: 0 2px 12px var(--rp-cardShadow); }
 
-.rp-lowres .tab, .rp-lowres .tab-new { transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .tab, .tab-new { transition: none !important; } }
+.rp-lowres .tab { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .tab { transition: none !important; } }

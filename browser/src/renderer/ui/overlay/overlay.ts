@@ -8,7 +8,7 @@ import { S } from '../lib/strings';
 
 const SWATCH: Record<ThemeId, [string, string]> = { sky: ['#0A7CC2', '#0F1115'], midnight: ['#0A7CC2', '#081120'], violet: ['#5B3DF5', '#0B0A18'] };
 
-interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; err: string; errField: string; allIcons: boolean }
+interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; unencrypted: boolean; err: string; errField: string; allIcons: boolean }
 
 /** outer width of the router menu: .menu.router (268) + its padding and border */
 const ROUTER_MENU_W = 282;
@@ -46,7 +46,7 @@ export async function startOverlay(): Promise<void> {
         const p = r.prefill ?? {};
         form = {
           id: ex?.id, name: p.name ?? ex?.name ?? '', ip: p.ip ?? ex?.ip ?? '', icon: p.icon ?? ex?.icon ?? 'white2c',
-          creds: p.rememberSignIn ?? !!ex?.creds, user: p.user ?? ex?.user ?? '', pass: '', hadCreds: !!ex?.creds, err: '', errField: '', allIcons: false,
+          creds: p.rememberSignIn ?? !!ex?.creds, user: p.user ?? ex?.user ?? '', pass: '', hadCreds: !!ex?.creds, unencrypted: !!ex?.unencrypted, err: '', errField: '', allIcons: false,
         };
       }
       if (r?.kind === 'diagnostics') { diag = null; void bridge.diagnostics.get().then((d) => { diag = d; render(); }); }
@@ -222,7 +222,7 @@ export async function startOverlay(): Promise<void> {
         h('div', { class: 'creds', style: { 'margin-top': '0' } },
           h('div', { class: 'creds-head' },
             h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
-            h('span', { class: 't' }, h('b', null, S.rememberSignIn), h('span', null, S.rememberSignInNote))),
+            h('span', { class: 't' }, h('b', null, S.rememberSignIn), h('span', null, S.rememberSignInNote), f.creds && f.unencrypted ? h('span', { class: 'http-note', 'data-testid': 'http-note' }, S.httpNote) : null)),
           f.creds ? h('div', { class: 'creds-fields' },
             inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
             inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
@@ -261,6 +261,7 @@ export async function startOverlay(): Promise<void> {
       h('div', { class: 'dialog narrow pop', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name) },
         h('div', { class: 'dlg-title-row' }, h('span', { class: ['dlg-ic', cert && 'warn'] }, icon(cert ? 'shield' : 'key', 22, 2)), h('h2', null, cert ? S.csCertTitle(r.name) : S.csAskTitle(r.name))),
         h('p', { class: 'dlg-text' }, cert ? S.csCertText(r.ip) : S.csAskText(r.user, r.ip)),
+        r.unencrypted ? h('p', { class: 'dlg-text http-note', 'data-testid': 'http-note' }, S.httpNote) : null,
         h('div', { class: 'dlg-actions' },
           h('span', { class: 'grow' }),
           h('button', { class: 'btn-ghost', onClick: () => ans('deny') }, cert ? S.csCertDeny : S.csAskDeny),

@@ -187,6 +187,7 @@ export const S = {
   more: 'More',
   less: 'Less',
   rememberSignIn: 'Remember sign-in',
+  httpNote: 'This router uses an unencrypted connection (HTTP).',
   rememberSignInNote: 'Encrypted on this PC with Windows. Router Page signs you in when you open it.',
   username: 'Username',
   usernamePh: 'Username, e.g. admin',

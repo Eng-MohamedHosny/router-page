@@ -33,7 +33,7 @@ export interface PageFacts {
 
 const VENDORS: [RegExp, string][] = [
   [/huawei|mediarouter\.home/i, 'Huawei'],
-  [/zyxel/i, 'Zyxel'],
+  [/zyxel|web-based configurator/i, 'Zyxel'],
   [/tp-?link/i, 'TP-Link'],
   [/d-?link/i, 'D-Link'],
   [/netgear/i, 'NETGEAR'],
@@ -48,13 +48,14 @@ const VENDORS: [RegExp, string][] = [
   [/ubiquiti|unifi/i, 'Ubiquiti'],
 ];
 
-const GENERIC_TITLE = /^(|login|log ?in|sign ?in|index|home|welcome|document|untitled|main|router|web ?ui|\d{3}\b.*|object moved|redirect.*)$/i;
+const GENERIC_TITLE = /^(|login|log ?in|sign ?in|index|home|welcome|document|untitled|main|router|web ?ui|\d{3}\b.*|object moved|redirect.*|welcome to the web-based configurator)$/i;
 
 const clean = (s: string | undefined) =>
   (s ?? '')
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
+    // decorations around a title, as in ".::Welcome to the Web-Based Configurator::."
+    .replace(/^[\s.:|*~=_-]+|[\s.:|*~=_-]+$/g, '')
     .slice(0, 60);
 
 /** Best-effort human label, e.g. "Huawei HG531"; null when the page says nothing useful. */

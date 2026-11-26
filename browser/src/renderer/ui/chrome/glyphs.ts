@@ -12,8 +12,9 @@ function node<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string
 export type Caption = 'minimize' | 'maximize' | 'restore' | 'close';
 
 /**
- * A 10px window-button glyph in DEVICE pixels: the viewBox has one unit per device pixel and lines are a
- * whole number of them, so it stays sharp at 100%, 125% and 150%.
+ * A 10px window-button glyph in DEVICE pixels, drawn like Windows 11's: thin strokes, softly rounded corners.
+ * The viewBox has one unit per device pixel and lines are a whole number of them with their centre half a line
+ * in, so every straight edge fills whole pixels at any scale; only the corners (and the cross) are antialiased.
  */
 export function captionGlyph(kind: Caption, ratio: number = window.devicePixelRatio || 1): SVGSVGElement {
   const n = Math.round(10 * ratio);
@@ -22,15 +23,23 @@ export function captionGlyph(kind: Caption, ratio: number = window.devicePixelRa
   const svg = node('svg', { viewBox: `0 0 ${n} ${n}`, fill: 'none', stroke: 'currentColor', 'stroke-width': t, 'aria-hidden': 'true', class: 'cap-glyph' });
   svg.style.setProperty('width', `${n / ratio}px`);
   svg.style.setProperty('height', `${n / ratio}px`);
-  svg.setAttribute('shape-rendering', kind === 'close' ? 'geometricPrecision' : 'crispEdges');
+  svg.setAttribute('shape-rendering', kind === 'minimize' ? 'crispEdges' : 'geometricPrecision');
   const path = (d: string) => svg.appendChild(node('path', { d }));
+  // corner radius of the stroke's centre line: 2px on the outside at 100%
+  const r = 1.5 * ratio;
   if (kind === 'minimize') path(`M0 ${Math.floor(n / 2) + h}H${n}`);
-  else if (kind === 'maximize') path(`M${h} ${h}H${n - h}V${n - h}H${h}Z`);
-  else if (kind === 'close') path(`M0 0L${n} ${n}M${n} 0L0 ${n}`);
-  else {
+  else if (kind === 'maximize') svg.appendChild(node('rect', { x: h, y: h, width: n - t, height: n - t, rx: r }));
+  else if (kind === 'close') {
+    svg.setAttribute('stroke-linecap', 'round');
+    path(`M${h} ${h}L${n - h} ${n - h}M${n - h} ${h}L${h} ${n - h}`);
+  } else {
     const o = Math.round(2 * ratio); // how far the back window peeks out
-    path(`M${h} ${o + h}H${n - o - h}V${n - h}H${h}Z`);
-    path(`M${o + h} ${o}V${h}H${n - h}V${n - o - h}H${n - o}`);
+    const R = r + ratio; // the back window's outer corner is the rounder one, as on Windows
+    const arc = (radius: number, x: number, y: number) => `A${radius} ${radius} 0 0 1 ${x} ${y}`;
+    svg.appendChild(node('rect', { x: h, y: o + h, width: n - o - t, height: n - o - t, rx: r }));
+    path(
+      `M${o + h} ${o}${arc(r, o + h + r, h)}H${n - h - R}${arc(R, n - h, h + R)}V${n - o - h - r}${arc(r, n - h - r, n - o - h)}H${n - o}`,
+    );
   }
   return svg;
 }

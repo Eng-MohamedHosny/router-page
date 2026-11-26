@@ -124,7 +124,7 @@ export const S = {
   generalSub: 'Replay the short tour that explains what Router Page does.',
   showTour: 'Show the welcome tour',
   zoomTitle: 'Page zoom',
-  zoomSub: 'Router pages open at this size.',
+  zoomSub: 'Router pages and Router Page’s own screens use this size. Ctrl with + − 0, or Ctrl with the mouse wheel.',
   routersCardTitle: 'Your saved routers',
   routersCardSub: (n: number) => `${n} saved. Open, edit, or remove them in My routers.`,
   openMyRouters: 'Open My routers',
@@ -151,6 +151,8 @@ export const S = {
   ob2Code: 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH',
   ob2Ok: 'Connected to 192.168.1.1',
   ob2OkSub: 'Legacy TLS 1.0 · allowed only on your local network',
+  addFound: 'Add router',
+  addFoundAt: (ip: string) => `Add router ${ip}`,
   ob3Title: "Let's find your router",
   ob3Lead: 'We looked on your Wi-Fi and Ethernet. Pick yours, or type its address.',
   ob3Type: 'Or type an IP',
@@ -238,4 +240,5 @@ export const S = {
 // ---- chrome: tab strip (kept as its own block so parallel string edits do not collide)
 export const SC = {
   home: 'Home (start page)',
+  drag: { newWindow: 'Move to new window', thisWindow: 'Move to this window', move: 'Move window here' },
 } as const;

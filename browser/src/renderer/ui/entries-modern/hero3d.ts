@@ -142,6 +142,12 @@ const api: Hero3DApi = {
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     resize();
+    // zooming the screen changes the pixel ratio, not the canvas's CSS size: render at the new one
+    const rescale = () => {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      resize();
+    };
+    window.addEventListener('resize', rescale);
 
     const clock = new THREE.Timer();
     clock.connect(document);
@@ -183,7 +189,7 @@ const api: Hero3DApi = {
     return {
       hop() { hopT = 0; spinBoost = 6; },
       dispose() {
-        disposed = true; visible = false; cancelAnimationFrame(raf); clock.dispose(); io.disconnect(); ro.disconnect(); controls.dispose();
+        disposed = true; visible = false; cancelAnimationFrame(raf); clock.dispose(); io.disconnect(); ro.disconnect(); window.removeEventListener('resize', rescale); controls.dispose();
         canvas.removeEventListener('pointerenter', onEnter); canvas.removeEventListener('pointerleave', onLeave);
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointerup', onUp);
         pmrem.dispose(); renderer.dispose();

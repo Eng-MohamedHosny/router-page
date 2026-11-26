@@ -5,7 +5,7 @@ import { iconSrc } from '../lib/catalog';
 import { quickChips } from '../lib/chips';
 import { h, icon } from '../lib/dom';
 import { S } from '../lib/strings';
-import { anchorFrom, type Ctx, footer, runScan, statusOf, viewTop } from './ctx';
+import { addFound, anchorFrom, type Ctx, footer, runScan, savedFor, statusOf, toWindow } from './ctx';
 
 function openFromEvent(r: SavedRouter, e: MouseEvent): void {
   rp().nav.openRouter(r.id, e.ctrlKey || e.metaKey || e.button === 1 ? 'newTab' : e.shiftKey ? 'newWindow' : 'current');
@@ -20,8 +20,8 @@ function routerMenu(r: SavedRouter, e: MouseEvent, fromButton: boolean): void {
 }
 function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
   if (e.key === 'F2') { e.preventDefault(); rp().overlay.open({ kind: 'routerDialog', routerId: r.id }); }
-  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left, y: rr.bottom + viewTop(), width: 0, height: 0 } }); }
-  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: { x: rr.left + 20, y: rr.top + 20 + viewTop(), width: 0, height: 0 } }); }
+  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(rr.left, rr.bottom) }); }
+  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(rr.left + 20, rr.top + 20) }); }
 }
 
 /** "Find my router" results: the same rows as onboarding step 3, and a click opens the device. */
@@ -35,15 +35,17 @@ function scanPanel(c: Ctx): Node | null {
     : !found.length ? h('div', { class: 'found-note' }, S.scanEmpty)
     : [h('span', { class: 'lbl' }, S.foundOnNetwork),
       found.map((f) => {
-        const saved = f.savedId ? st.routers.find((r) => r.id === f.savedId) : undefined;
+        const saved = savedFor(st, f);
         const name = saved?.name ?? f.label ?? '';
-        return h('button', { class: 'found-row', 'aria-label': S.openAt(name || S.routerTabFallback, f.ip), 'data-k': 'found-' + f.ip,
-          onClick: (e: MouseEvent) => {
-            const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
-            if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
-          } },
-          icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
-          f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4));
+        return h('div', { class: 'found-item' },
+          h('button', { class: 'found-row', 'aria-label': S.openAt(name || S.routerTabFallback, f.ip), 'data-k': 'found-' + f.ip,
+            onClick: (e: MouseEvent) => {
+              const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
+              if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
+            } },
+            icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
+            f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4)),
+          saved ? null : addFound(f));
       })]);
 }
 
@@ -118,7 +120,7 @@ export function routersScreen(c: Ctx): Node[] {
   });
   const add = () => bridge.overlay.open({ kind: 'routerDialog', routerId: null });
   return [
-    h('div', { class: 'routers' },
+    h('div', { class: 'routers', 'data-scroll': 'routers-page' },
       h('div', { class: 'routers-head' },
         h('div', { class: 't' }, h('h1', null, S.myRouters), h('p', null, S.routersLead(st.routers.length))),
         h('div', { class: 'search' }, icon('search', 15, 2),

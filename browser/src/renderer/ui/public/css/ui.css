@@ -494,3 +494,119 @@ html[data-mode="light"] { --rp-chipStrong: rgba(255,255,255,.85); }
 html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 .th-art { position: relative; width: 100%; height: 100%; }
 .diag:focus { outline: none; }
+
+/* ------------------------------------------------------------------ page: found devices (start, onboarding) */
+.found-item { display: flex; align-items: stretch; gap: 8px; flex: none; }
+.found-item > .found-row { flex: 1; min-width: 0; }
+.found-row .ip { flex: none; }
+.found-row .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found-row .bd { flex: none; white-space: nowrap; }
+.add-found { flex: none; padding: 0 14px; border-radius: 14px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-accent); display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.add-found:hover { background: var(--rp-hover); border-color: var(--rp-accent); }
+.add-found svg { flex: none; }
+
+/* ------------------------------------------------------------------ page: zoomed (and very small) viewports
+   Zoom shrinks the page view's CSS viewport: 200% in a default window is about 640 x 350. The breakpoints
+   below are under the smallest window at 100% (820 x 466), so the canvas layout is untouched there. Screens
+   scroll; nothing may overlap or need a horizontal scroll. */
+/* the window background is drawn in window pixels by every view: undo the zoom so the seam stays invisible */
+.view-page .bgfx { zoom: var(--rp-unzoom, 1); }
+.start, .error, .onb, .loading { overflow-x: hidden; }
+.why-t { min-width: 0; overflow-wrap: anywhere; }
+.onb-card { height: auto; min-height: 520px; }
+
+/* the footer is a reminder, not content: it goes before it can cover any */
+@media (max-width: 760px), (max-height: 420px) {
+  .view-page .footer { display: none; }
+  .start, .onb { height: 100%; }
+}
+
+@media (max-height: 420px) {
+  /* My routers: the heading scrolls away with the grid instead of squeezing it */
+  .routers { display: block; overflow-y: auto; padding-top: 18px; }
+  .routers .grid { overflow: visible; padding-bottom: 24px; }
+}
+
+@media (max-width: 760px) {
+  .start { padding-top: 80px; }
+  .hero-card { padding: 120px 20px 22px; }
+  .start h1 { font-size: 30px; }
+  .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .routers { padding-inline: 20px; }
+  .routers-head { flex-wrap: wrap; }
+  .routers-head .t { flex: 1 1 100%; }
+  .routers-head h1 { font-size: 28px; }
+  .search { flex: 1 1 180px; width: auto; }
+  .grid { margin-inline: -12px; padding-inline: 12px; }
+
+  .settings { flex-direction: column; gap: 14px; padding: 16px 16px 0; overflow-y: auto; }
+  .set-nav { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .set-nav h1 { flex-basis: 100%; margin: 0 0 6px 4px; font-size: 24px; }
+  .set-body { flex: none; overflow: visible; }
+  .card-head { flex-wrap: wrap; gap: 4px 12px; }
+  .set-row .t, .signin .t { min-width: 0; overflow-wrap: anywhere; }
+  .hero-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .seg { flex-wrap: wrap; }
+
+  .onb-card { padding-inline: 24px; }
+  .onb-body h1, .onb-body h1.big { font-size: 28px; }
+  .save-row { flex-wrap: wrap; }
+  .save-row label { flex: 1 1 100%; }
+  .icon-row { flex-wrap: wrap; }
+
+  .loading { padding-inline: 12px; }
+  .loading h1 { font-size: 24px; text-align: center; }
+  .stages { box-sizing: border-box; max-width: 100%; }
+
+  .error h1 { font-size: 26px; }
+  .err-card { padding-inline: 20px; }
+  .tip { flex-wrap: wrap; }
+  .tip .t { flex: 1 1 200px; min-width: 0; }
+  .err-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 620px) {
+  .feats, .why { grid-template-columns: minmax(0, 1fr); }
+  .type-row { flex-wrap: wrap; }
+  .creds-fields { flex-wrap: wrap; }
+  .creds-fields .field { flex: 1 1 180px; width: auto; }
+  .theme-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .add-found span { display: none; }
+  .found-row { gap: 8px; padding: 0 10px; }
+  .found-row .ip { width: auto; }
+  .found-list .found-row, .scan-panel .found-row { height: auto; min-height: 46px; flex-wrap: wrap; row-gap: 2px; padding-block: 6px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ipfield { padding-inline-start: 12px; gap: 8px; }
+  .ipfield > svg { display: none; }
+  .loading-art { width: 100%; }
+}
+
+@media (max-width: 440px) {
+  .hero-slot, .onb-hero { inset-inline-start: 0; margin-inline-start: 0; width: 100%; }
+  .hero-card { padding-inline: 14px; }
+  .minis, .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------ scrollbars: every scroll box of every view
+   webkit pseudo-elements only (never scrollbar-color / scrollbar-width: from Chromium 121 they would override
+   these, and Legacy's 108 lacks them). A pill in a 12px lane, 6px wide and 8px under the pointer; the colours
+   are --rp-muted of each theme at low alpha. Chromium does not animate these, in any mode. */
+html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"] { --rp-scroll: rgba(75,91,110,.34); --rp-scrollHover: rgba(75,91,110,.56); --rp-scrollActive: rgba(75,91,110,.72); }
+html[data-theme="sky"][data-mode="dark"] { --rp-scroll: rgba(154,163,175,.38); --rp-scrollHover: rgba(154,163,175,.6); --rp-scrollActive: rgba(154,163,175,.78); }
+html[data-theme="midnight"][data-mode="dark"] { --rp-scroll: rgba(147,163,189,.38); --rp-scrollHover: rgba(147,163,189,.6); --rp-scrollActive: rgba(147,163,189,.78); }
+html[data-theme="violet"][data-mode="light"] { --rp-scroll: rgba(78,74,104,.34); --rp-scrollHover: rgba(78,74,104,.56); --rp-scrollActive: rgba(78,74,104,.72); }
+html[data-theme="violet"][data-mode="dark"] { --rp-scroll: rgba(167,161,200,.38); --rp-scrollHover: rgba(167,161,200,.6); --rp-scrollActive: rgba(167,161,200,.78); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background-color: var(--rp-scroll); background-clip: padding-box; border: 3px solid transparent; border-radius: 6px; min-height: 40px; min-width: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--rp-scrollHover); border-width: 2px; }
+::-webkit-scrollbar-thumb:active { background-color: var(--rp-scrollActive); border-width: 2px; }
+/* rounded boxes: keep the lane clear of the corners */
+.dialog::-webkit-scrollbar-track { margin-block: 18px; }
+.menu::-webkit-scrollbar-track, .set-body::-webkit-scrollbar-track { margin-block: 8px; }

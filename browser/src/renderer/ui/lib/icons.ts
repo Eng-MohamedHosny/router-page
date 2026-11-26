@@ -42,6 +42,8 @@ export const ICONS: Record<string, { d: string; fill?: boolean }> = {
   copy: { d: '<path d="M9 9h10v10H9zM5 15V5h10"/>' },
   tab: { d: '<path d="M3 7h8l2 3h8v9H3zM3 7v12"/>' },
   window: { d: '<path d="M4 5h16v14H4zM4 9h16"/>' },
+  windowOut: { d: '<path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 9h18M14 20l7-7M15 13h6v6"/>' },
+  windowIn: { d: '<path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 9h18M21 13l-7 7M14 14v6h6"/>' },
   palette: { d: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>' },
   fullscreen: { d: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>' },
   pc: { d: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>' },

@@ -1,8 +1,12 @@
 /**
- * UI <-> main-process contract (v2.2; v2 was frozen after debate round 6). THE single source of truth shared by:
+ * UI <-> main-process contract (v2.3; v2 was frozen after debate round 6). THE single source of truth shared by:
  *   - the UI implementer   (src/renderer/**): builds every screen against `RpBridge`, first with a mock
  *   - the core implementer (src/main/**, src/preload/**): implements `RpBridge` over IPC
  * Changing this file needs the planner's sign-off: both sides depend on it.
+ *
+ * v2.3 (tear-off preview):
+ *   - chrome: tabs.dragPreview (the dragged tab left / came back to its strip). Main draws a floating card that
+ *     follows the cursor and decides what it says; the renderer still never names or learns a window.
  *
  * v2.2 (tab dragging):
  *   - chrome: tabs.move (reorder in its window) and tabs.detach (dropped outside its strip; main decides
@@ -333,6 +337,11 @@ export interface RpBridge {
     move(id: string, index: number): void;
     /** the tab was dragged out of the strip and dropped: another window's strip, or a new window */
     detach(id: string): void;
+    /**
+     * While a tab of this window is dragged: its id once the pointer is far enough from the strip to take it
+     * out (a preview card follows the cursor), null when it is back or the press is over.
+     */
+    dragPreview(id: string | null): void;
     onChange(cb: (tabs: TabInfo[]) => void): Unsubscribe;
   };
   /** pushes for the content screens of the ACTIVE tab */
@@ -401,7 +410,7 @@ export type UiRole = 'chrome' | 'page' | 'overlay';
 export const ROLE_API: Record<UiRole, readonly string[]> = {
   chrome: [
     'app.info', 'settings.get', 'settings.set:appearance', 'settings.onChange',
-    'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.move', 'tabs.detach', 'tabs.onChange',
+    'tabs.newTab', 'tabs.close', 'tabs.activate', 'tabs.move', 'tabs.detach', 'tabs.dragPreview', 'tabs.onChange',
     'nav.open', 'nav.back', 'nav.forward', 'nav.reload', 'nav.home', 'nav.showPage',
     'screen.getCurrent', 'screen.onBanner',
     'overlay.open:mainMenu', 'overlay.open:diagnostics', 'overlay.onOpenChange',

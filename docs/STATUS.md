@@ -105,3 +105,13 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - no Ctrl+1..9
   - zooming the app's own screens: owner decision
   - Electron 42 cold-start hang (the harness retries)
+
+## Round 3 (2026-11-26): owner's feedback, on the task branch, not merged yet
+- Done:
+  - Windows 11 style caption glyphs (`chrome/glyphs.ts`).
+  - Zoom also applies to the app's own screens (page view only; chrome and overlay stay at 100%). Screens reflow under 760px wide / 420px high.
+  - A floating card while a tab is held outside its strip (`main/ui/drag-preview.ts`, `drag.html`). Contract **v2.3** (`tabs.dragPreview`). Opaque card without a GPU or before Windows 10, so Legacy always gets the opaque one. The only tab says "Move window here".
+  - "Add router" on unsaved scan results (start page, onboarding step 3).
+  - Themed scrollbars: `ui.css` for the app views, `main/ui/scrollbars.ts` for router pages (`insertCSS`, plus an adopted style sheet in sub-frames).
+- Gate on the branch: Modern 367 unit / 95 e2e; Legacy 367 unit / 95 e2e (1 skipped, Modern only). hg531:modern 3/3.
+- Not checked: a real Windows 7 PC (card fallback), real multi-DPI monitors (scale was forced), a hand drag by the owner.

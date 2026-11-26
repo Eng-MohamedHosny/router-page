@@ -24,6 +24,8 @@ export interface TestOptions {
   network?: () => NetworkInfo | undefined;
   /** fake mouse position in screen DIPs (so dropping a dragged tab is testable) */
   cursor?: () => { x: number; y: number } | undefined;
+  /** draw the tab drag preview as on a PC without transparent windows */
+  solidPreview?: boolean;
 }
 
 export interface Services {

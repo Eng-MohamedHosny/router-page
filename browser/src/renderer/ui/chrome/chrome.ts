@@ -49,6 +49,7 @@ export async function startChrome(): Promise<void> {
       bridge.tabs.move(id, index);
     },
     detach: (id) => bridge.tabs.detach(id),
+    preview: (id) => bridge.tabs.dragPreview(id),
     done: () => { if (held) render(); },
   });
 

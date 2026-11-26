@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createCompat, type ElectronLike } from '../../src/main/compat.ts';
 import { sideButton, watchSideButtons, WM_XBUTTONUP, type SideButton } from '../../src/main/ui/mouse-nav.ts';
-import { dropIndex, resolveDrop, tabWidth, tearOffPosition } from '../../src/main/ui/tab-drag.ts';
+import { dragAction, dropIndex, previewPosition, resolveDrop, tabWidth, tearOffPosition } from '../../src/main/ui/tab-drag.ts';
 
 describe('tab strip geometry', () => {
   it('tabs are 230px and shrink when they do not all fit', () => {
@@ -133,5 +133,27 @@ describe('compat.moveView', () => {
     closed = true;
     expect(await again).toBe(false);
     expect(log).toEqual(['remove', 'add', 'remove']);
+  });
+});
+
+describe('the preview of a torn-out tab', () => {
+  it('says what letting go would do, and nothing over its own strip', () => {
+    const strip = (window: string) => ({ kind: 'strip', window, index: 0 }) as const;
+    expect(dragAction(strip('a'), 'a', 3, false)).toBeNull();
+    expect(dragAction(strip('b'), 'a', 3, false)).toBe('thisWindow');
+    expect(dragAction(strip('b'), 'a', 1, false)).toBe('thisWindow');
+    expect(dragAction({ kind: 'outside' }, 'a', 3, false)).toBe('newWindow');
+    // the only tab moves its own window; a full-screen window stays put
+    expect(dragAction({ kind: 'outside' }, 'a', 1, false)).toBe('move');
+    expect(dragAction({ kind: 'outside' }, 'a', 1, true)).toBeNull();
+  });
+
+  it('hangs beside the cursor and flips at the screen edges', () => {
+    const work = { x: 0, y: 0, width: 1920, height: 1040 };
+    const card = { width: 248, height: 66 };
+    expect(previewPosition({ x: 500, y: 300 }, card, work)).toEqual({ x: 514, y: 318 });
+    expect(previewPosition({ x: 1900, y: 1030 }, card, work)).toEqual({ x: 1900 - 14 - 248, y: 1030 - 18 - 66 });
+    // a second screen to the left of the first
+    expect(previewPosition({ x: -1900, y: 10 }, card, { x: -1920, y: 0, width: 1920, height: 1040 })).toEqual({ x: -1886, y: 28 });
   });
 });

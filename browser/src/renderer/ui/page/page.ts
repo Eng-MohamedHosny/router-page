@@ -13,13 +13,20 @@ export async function startPage(): Promise<void> {
   document.documentElement.style.setProperty('--rp-view-top', '94px');
 
   let st: PageState;
+  // main zooms this view: anchors it sends and the window background must be scaled back
+  const applyZoom = (s: Settings) => {
+    const zoom = s.zoomPercent / 100;
+    document.documentElement.style.setProperty('--rp-zoom', String(zoom));
+    document.documentElement.style.setProperty('--rp-unzoom', String(1 / zoom));
+  };
   const dark = () => resolvedMode(st.settings) === 'dark';
   const arts = makeArtCache(dark);
   const used = new Set<string>();
 
   // the replayed settings can arrive before the state below exists (the app answers asynchronously)
   let latest: Settings | undefined;
-  const { info, settings } = await boot((s) => { latest = s; if (st) { st.settings = s; render(); } });
+  const { info, settings } = await boot((s) => { latest = s; applyZoom(s); if (st) { st.settings = s; render(); } });
+  applyZoom(latest ?? settings);
   if (info.webgl3d) {
     // Modern only: the 3D hero bundle. Legacy never loads it (and dist/legacy has no hero3d.js).
     const s = document.createElement('script');

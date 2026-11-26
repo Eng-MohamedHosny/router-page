@@ -5,7 +5,7 @@ import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
 import { S } from '../lib/strings';
-import { type Ctx, footer, runScan } from './ctx';
+import { addFound, type Ctx, footer, runScan, savedFor } from './ctx';
 
 // ------------------------------------------------------------------ loading
 export function loadingScreen(c: Ctx): Node[] {
@@ -159,7 +159,7 @@ export function settingsScreen(c: Ctx): Node[] {
     routers: () => [routersCard()],
     about,
   };
-  return [h('div', { class: 'settings' },
+  return [h('div', { class: 'settings', 'data-scroll': 'settings-page-' + section },
     h('nav', { class: 'set-nav', 'aria-label': S.settingsTitle },
       h('h1', null, S.settingsTitle),
       NAV.map((n) => h('button', { class: ['set-item', section === n.id && 'on'], 'aria-current': section === n.id ? 'page' : null, onClick: () => bridge.nav.showPage('settings', 'current', n.id) },
@@ -219,8 +219,13 @@ export function onboardingScreen(c: Ctx): Node[] {
     body = [h('h1', null, S.ob3Title), h('p', { class: 'lead' }, S.ob3Lead),
       h('div', { class: 'found-list', role: 'radiogroup', 'aria-label': S.ob3Title },
         scanning ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
-        : found.length ? found.map((f, i) => h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
-            h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null))
+        : found.length ? found.map((f, i) => {
+            const saved = savedFor(c.st, f);
+            return h('div', { class: 'found-item' },
+              h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
+                h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, saved?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null),
+              saved ? null : addFound(f));
+          })
         : h('div', { class: 'found-note' }, S.ob3None)),
       h('div', { class: 'type-row' }, h('label', { for: 'ob-ip' }, S.ob3Type),
         h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip', onInput: (e: Event) => { ui.obIp = (e.target as HTMLInputElement).value; } }),

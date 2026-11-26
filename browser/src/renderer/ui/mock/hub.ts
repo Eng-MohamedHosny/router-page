@@ -379,6 +379,7 @@ export class Hub {
     },
     // the preview has one window: a tab dropped outside the strip stays
     'tabs.detach': () => this.pushTab(),
+    'tabs.dragPreview': () => undefined,
     'tabs.onChange': (cb: (t: TabInfo[]) => void) => { const off = this.on('tabs', cb as (v: unknown) => void); queueMicrotask(() => cb(clone(this.tabInfos()))); return off; },
     'screen.getCurrent': () => this.screenState(),
     // ScreenState has no route, so a freshly mounted page learns it from the first push (see FIDELITY.md)

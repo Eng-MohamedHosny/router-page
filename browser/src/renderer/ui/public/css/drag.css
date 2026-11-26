@@ -1,0 +1,12 @@
+/* The floating card of a torn-out tab (drag.html). Same surface as the app's toasts. The window around it
+   (main/ui/drag-preview.ts: PREVIEW_CARD, SHADOW) must match these sizes. Plain CSS that Chromium 108 renders. */
+.view-drag { background: transparent; }
+.dragcard { position: absolute; left: 14px; top: 14px; box-sizing: border-box; width: 248px; height: 66px; padding: 0 14px; border-radius: 14px; background: var(--rp-dialog); border: 1px solid var(--rp-glassLine); box-shadow: 0 4px 12px rgba(10,8,30,.28); display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.dragcard .row { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; font-weight: 700; }
+.dragcard .row svg { flex: none; color: var(--rp-accent); }
+.dragcard .row span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dragcard .row.act { font-size: 12.5px; font-weight: 600; color: var(--rp-muted); }
+
+/* no transparent window: the card IS the window (opaque, its corners cut by the window shape) */
+.view-drag.solid { background: var(--rp-bg); }
+.view-drag.solid .dragcard { left: 0; top: 0; box-shadow: none; border-color: var(--rp-accent); }

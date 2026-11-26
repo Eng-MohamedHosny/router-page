@@ -27,6 +27,8 @@ export async function startOverlay(): Promise<void> {
   let findTyped = '';
   let form: Form | null = null;
   let reqKey = '';
+  // the request whose panel is on screen (see show)
+  let shownKey = '';
 
   ({ settings } = await boot((s) => { settings = s; render(); }));
   routers = await bridge.routers.list();
@@ -105,19 +107,19 @@ export async function startOverlay(): Promise<void> {
   // ------------------------------------------------------------------ ⋮ main menu
   function mainMenu(r: Extract<OverlayRequest, { kind: 'mainMenu' }>): Node {
     const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
-      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', 'data-k': 'mi-' + ic, onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
     const sep = () => h('div', { class: 'sep', role: 'separator' });
     const set = (p: Partial<Settings>) => void bridge.settings.set(p);
     const zoomRow = h('div', { class: 'zoom-row-m' }, icon('search', 16, 2), h('span', { class: 'l' }, S.mm.zoom),
       h('span', { class: 'zoom-grp' },
-        h('button', { 'aria-label': S.mm.zoomOut, onClick: () => bridge.browser.zoom(-1) }, '−'),
+        h('button', { 'aria-label': S.mm.zoomOut, 'data-k': 'zoom-out', onClick: () => bridge.browser.zoom(-1) }, '−'),
         h('span', { 'aria-live': 'polite' }, settings.zoomPercent + '%'),
-        h('button', { 'aria-label': S.mm.zoomIn, onClick: () => bridge.browser.zoom(1) }, '+')),
-      h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
+        h('button', { 'aria-label': S.mm.zoomIn, 'data-k': 'zoom-in', onClick: () => bridge.browser.zoom(1) }, '+')),
+      h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, 'data-k': 'fullscreen', onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
     const themeRow = h('div', { class: 'theme-row' },
       h('span', { class: 'h' }, icon('palette', 16, 2), h('span', null, S.mm.theme)),
       h('span', { class: 'theme-opts', role: 'radiogroup', 'aria-label': S.mm.theme },
-        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), title: S.themeNames[t], onClick: () => set({ theme: t }) },
+        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), 'data-k': 'theme-' + t, title: S.themeNames[t], onClick: () => set({ theme: t }) },
           h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
     const W = window.innerWidth, H = window.innerHeight;
     const top = r.anchor.y + r.anchor.height + 4;
@@ -221,7 +223,7 @@ export async function startOverlay(): Promise<void> {
             : h('div', { class: 'row', role: 'radiogroup', 'aria-label': S.icon }, quick.map(pick), more)),
         h('div', { class: 'creds', style: { 'margin-top': '0' } },
           h('div', { class: 'creds-head' },
-            h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
+            h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'data-k': 'dlg-creds', 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
             h('span', { class: 't' }, h('b', null, S.rememberSignIn), h('span', null, S.rememberSignInNote), f.creds && f.unencrypted ? h('span', { class: 'http-note', 'data-testid': 'http-note' }, S.httpNote) : null)),
           f.creds ? h('div', { class: 'creds-fields' },
             inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
@@ -296,7 +298,31 @@ export async function startOverlay(): Promise<void> {
     else if (r.kind === 'confirmSignIn') n = confirm(r);
     else if (r.kind === 'find') n = findBar();
     else if (r.kind === 'toast') n = h('div', { class: ['toast', r.toast.tone === 'bad' && 'bad'], role: 'status' }, h('span', { class: 'dot' }), h('span', { class: 't' }, r.toast.text));
-    morph(root, n);
+    show(n);
+  }
+
+  /**
+   * A dialog or menu already on screen for this request keeps its backdrop and panel: only what is inside
+   * the panel is replaced, so the entry animation plays once and nothing flashes. (Their own listeners
+   * only ever close the overlay.)
+   */
+  // (a function, not a const: the first render happens before this line is reached)
+  function panelOf(el: Node | null): HTMLElement | null {
+    return el instanceof Element ? el.querySelector<HTMLElement>(':scope > .dialog, :scope > .menu, :scope > .diag') : null;
+  }
+  function show(n: Node | null): void {
+    const old = shownKey === reqKey ? panelOf(root.firstElementChild) : null;
+    const next = panelOf(n);
+    shownKey = reqKey;
+    if (!old || !next) return morph(root, n);
+    const top = old.scrollTop;
+    for (const name of ['class', 'aria-label']) {
+      const value = next.getAttribute(name);
+      if (value !== null && value !== old.getAttribute(name)) old.setAttribute(name, value);
+    }
+    old.style.cssText = next.style.cssText;
+    morph(old, [...next.childNodes]);
+    old.scrollTop = top;
   }
   // main sizes this view per request kind, possibly after the request arrives: lay out again on resize
   window.addEventListener('resize', () => render());

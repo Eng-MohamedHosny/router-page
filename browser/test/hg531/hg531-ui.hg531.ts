@@ -4,6 +4,7 @@
  * and runs the HG531 model's PROBE script (no credentials) against the real login page.
  */
 import { test, expect } from '@playwright/test';
+import { genericForm } from '../../src/main/signin/models/generic-form.ts';
 import { hg531 } from '../../src/main/signin/models/hg531.ts';
 import { packagedExe, until } from '../e2e/harness.ts';
 import { launchUi, type UiHarness } from '../e2e/ui-harness.ts';
@@ -31,6 +32,9 @@ test('HG531 through the new UI: pipeline, TLS badge, login form recognised by th
   expect(tab.badge.label).toMatch(/^TLS 1\.[01]$/);
   await until(() => ui!.router<boolean>('!!document.getElementById("txt_Username")'), Boolean, 20_000);
   expect(await ui!.router<string>(hg531.probeScript(`https://${HOST}`))).toBe('ok');
+  // the generic probe is read-only too. This page's Login is <a href="javascript:...">, which is not one
+  // of the generic model's submit controls (button, input, onclick): its own model is what signs in here
+  expect(await ui!.router(genericForm.probeScript(`https://${HOST}`))).toEqual({ verdict: 'dom' });
   expect(await ui!.router<string>('document.getElementById("txt_Password").value')).toBe('');
   const banner = await ui!.run<any>('page', 'window.rp.screen.getCurrent()');
   expect(banner.banner).toMatchObject({ signedInAutomatically: false, user: null });

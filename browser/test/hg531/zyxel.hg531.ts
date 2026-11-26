@@ -6,6 +6,7 @@
  * Skipped when no ZyXEL answers (ZYXEL_HOST, default 192.168.1.1).
  */
 import { test, expect } from '@playwright/test';
+import { genericForm } from '../../src/main/signin/models/generic-form.ts';
 import { hg531 } from '../../src/main/signin/models/hg531.ts';
 import { zyxelSpa } from '../../src/main/signin/models/zyxel-spa.ts';
 import { readMac } from '../../src/main/net/neighbor.ts';
@@ -46,6 +47,8 @@ test('ZyXEL: the rendered login form is recognised on https; nothing is filled',
   await until(() => ui!.router<string>(zyxelSpa.probeScript(origin)).catch(() => ''), (v) => v === 'ok', 40_000);
   console.log(`[zyxel] login form ready ${Date.now() - started} ms after the open started`);
   expect(await ui!.router<string>(hg531.probeScript(origin))).toBe('dom');
+  // its password boxes are plain text inputs: the generic model must not see a form here
+  expect(await ui!.router(genericForm.probeScript(origin))).toEqual({ verdict: 'dom' });
   expect(await ui!.router<string>(zyxelSpa.verifyStateScript!(origin))).toBe('login-form');
   expect(
     await ui!.router<string[]>('Array.from(document.querySelectorAll("#username, #userpassword"), (e) => e.value)'),

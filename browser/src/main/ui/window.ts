@@ -34,7 +34,7 @@ import type { NavigationDecision } from '../net-policy';
 import { tlsLabel } from '../net/format';
 import { codeForNetError, runOpen, type LoadResult } from '../open/pipeline';
 import { parseTarget, recentAddress, type Target } from '../open/target';
-import { FAILED_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
+import { CAPTCHA_TEXT, FAILED_TEXT, UNCERTAIN_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
 import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
 import { OverlayController, type OverlayHost } from './overlay';
@@ -1095,6 +1095,10 @@ export class AppWindow {
         onUnsupported: () => {
           if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: UNSUPPORTED_TEXT });
         },
+        onCaptcha: () => {
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: CAPTCHA_TEXT });
+        },
+        models: s.signInModels,
         confirm: (request) => tab.owner.confirmSignIn(tab, seq, request),
         pin:(ip, port, sha) => s.proxy.pin(ip, port, sha),
         onResult: (outcome, why) => tab.owner.signInResult(tab, seq, outcome, why),
@@ -1134,6 +1138,8 @@ export class AppWindow {
       if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
     } else if (outcome === 'failed') {
       this.toast({ tone: 'bad', text: FAILED_TEXT });
+    } else if (outcome === 'uncertain') {
+      this.toast({ tone: 'bad', text: UNCERTAIN_TEXT });
     } else if (outcome === 'skipped' && why !== 'no saved sign-in') {
       this.toast({ tone: 'bad', text: 'Saved sign-in not used — sign in manually' });
     }

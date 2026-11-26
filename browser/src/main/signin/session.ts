@@ -6,13 +6,16 @@
  *  - the decision (TOFU binding, cert change, ask) is signin/policy.ts;
  *  - `signedIn` becomes true only after success was VERIFIED;
  *  - a login form is looked for by bounded polling (single-page apps render it after load);
- *  - a page with a password box that no model knows is reported once (onUnsupported).
+ *  - a page with a password box that no model knows is reported once (onUnsupported);
+ *  - the generic model runs last, must see the same form twice, asks before a form it has not signed
+ *    in with, and may end 'uncertain' (nothing is remembered, the next open asks again).
  *
  * No Electron imports: the page is reached through `LoginPage`, so every rule is unit-testable.
  */
 import type { SignInAnswer } from '../../shared/contract';
 import type { RouterStore } from '../store/router-store';
-import { bindingAfterSuccess, decideSignIn, type NetworkId, type Scheme, type SignInFacts, type SignInTarget } from './policy';
+import { canonical, compareLooks, fingerprintOf, readFormProbe, readLook, type FormFingerprint, type FormProbe, type LookDiff, type PageLook } from './generic';
+import { bindingAfterSuccess, decideSignIn, genericQuestion, type NetworkId, type Scheme, type SignInFacts, type SignInTarget } from './policy';
 import { SIGN_IN_MODELS, type SignInModel } from './models';
 
 export interface PageNavigation {
@@ -34,14 +37,17 @@ export interface LoginPage {
   nextNavigation(timeoutMs: number): Promise<PageNavigation | null>;
 }
 
-export type SignInOutcome = 'success' | 'failed' | 'declined' | 'skipped';
+/** 'uncertain' = sent, and the page showed neither success nor failure in time */
+export type SignInOutcome = 'success' | 'failed' | 'uncertain' | 'declined' | 'skipped';
 
 export interface ConfirmRequest {
   routerId: string;
   name: string;
   ip: string;
   user: string;
-  reason: 'ask' | 'cert-changed';
+  reason: 'ask' | 'cert-changed' | 'generic-first-use' | 'generic-form-changed';
+  /** generic reasons only: the path of the page that holds the form */
+  path?: string;
   /** the password would travel over plain http */
   unencrypted?: boolean;
 }
@@ -67,6 +73,12 @@ export interface SignInDeps {
   settleMs?: number;
   /** a password box is on the page and nothing here can fill it (at most once per open) */
   onUnsupported?: () => void;
+  /** the login form also asks for a code (at most once per open; no attempt is used) */
+  onCaptcha?: () => void;
+  /** generic: how far apart the two looks that must agree are */
+  genericGapMs?: number;
+  /** generic: how long the password box may stay, with no reload, before the sign-in counts as failed */
+  stillThereMs?: number;
   /** how often the page is probed */
   probeIntervalMs?: number;
   /** how long one page may take to show a known login form */
@@ -87,8 +99,18 @@ interface Authorized {
   unpin: () => void;
 }
 
+type GenericFound = Extract<FormProbe, { verdict: 'ok' }>;
+
+interface Found {
+  model: SignInModel;
+  url: URL;
+  generic?: GenericFound;
+}
+
 export const FAILED_TEXT = 'Saved sign-in failed — sign in manually';
 export const UNSUPPORTED_TEXT = 'Auto sign-in isn’t supported for this router yet';
+export const UNCERTAIN_TEXT = "Couldn't confirm sign-in — check the page";
+export const CAPTCHA_TEXT = 'This router asks for a code — sign in manually';
 
 /** main frame only; hidden password boxes (settings pages keep some) do not count */
 const hasPasswordBox = (origin: string) => `(function () {
@@ -152,7 +174,7 @@ export class SignInSession {
   }
 
   /** policy + confirmation + certificate pin. Undefined = no attempt (the outcome is already set). */
-  private async authorize(target: SignInTarget): Promise<Authorized | undefined> {
+  private async authorize(target: SignInTarget, form?: FormFingerprint): Promise<Authorized | undefined> {
     const record = this.deps.store.get(this.router.id);
     if (!record?.secret) {
       this.finish('skipped', 'no saved sign-in');
@@ -173,21 +195,30 @@ export class SignInSession {
       this.finish('skipped', decision.why);
       return undefined;
     }
+    // the questions to put, in order: a changed certificate first; a form not agreed to before
+    // replaces the plain "sign in?"
+    const generic = form ? genericQuestion(record.genericForm, form) : undefined;
+    const reasons: ConfirmRequest['reason'][] = [];
+    if (decision.action === 'confirm' && (decision.reason === 'cert-changed' || !generic)) reasons.push(decision.reason);
+    if (generic) reasons.push(generic);
     let answer: Authorized['answer'];
-    if (decision.action === 'confirm') {
-      const a = await this.deps.confirm({
-        routerId: record.id,
-        name: record.name,
-        ip: target.ip,
-        user: record.user,
-        reason: decision.reason,
-        ...(https ? {} : { unencrypted: true }),
-      });
-      if (a === 'deny' || this.cancelled) {
-        this.finish('declined');
-        return undefined;
+    if (reasons.length) {
+      for (const reason of reasons) {
+        const a = await this.deps.confirm({
+          routerId: record.id,
+          name: record.name,
+          ip: target.ip,
+          user: record.user,
+          reason,
+          ...(form && reason === generic ? { path: form.frame } : {}),
+          ...(https ? {} : { unencrypted: true }),
+        });
+        if (a === 'deny' || this.cancelled) {
+          this.finish('declined');
+          return undefined;
+        }
+        answer ??= a;
       }
-      answer = a;
       // the dialog may have been open for minutes: the certificate must still be the one asked about
       if (https && this.deps.certSha256(target.ip, target.port) !== facts.certSha256) {
         this.finish('skipped', 'certificate changed again');
@@ -202,11 +233,12 @@ export class SignInSession {
     return { facts, answer, unpin };
   }
 
-  private succeed(auth: Authorized): void {
+  private succeed(auth: Authorized, form?: FormFingerprint): void {
     auth.unpin();
     const binding = bindingAfterSuccess(auth.facts, auth.answer);
     if (binding) this.deps.store.setBinding(this.router.id, binding);
     else this.deps.store.setSignInFailed(this.router.id, false);
+    if (form) this.deps.store.setGenericForm(this.router.id, form);
     this.finish('success');
   }
 
@@ -214,6 +246,13 @@ export class SignInSession {
     auth?.unpin();
     this.deps.store.setSignInFailed(this.router.id, true);
     this.finish('failed', why);
+  }
+
+  /** generic only: nothing is remembered, so the next open asks again */
+  private unsure(auth: Authorized): void {
+    auth.unpin();
+    this.deps.store.setGenericForm(this.router.id, undefined);
+    this.finish('uncertain', 'the page showed neither success nor failure');
   }
 
   // ---------------------------------------------------------------- form login
@@ -227,12 +266,18 @@ export class SignInSession {
     this.searched = true;
     const found = await this.findForm(page);
     if (!found || this.used) return 'none';
-    const { model, url } = found;
+    const { model, url, generic } = found;
     this.used = true;
     const origin = url.origin;
+    this.deps.log?.(`sign-in ${this.router.id}: login form found (${model.id})`);
+
+    // only the generic model knows what to do without a user name
+    const saved = this.deps.store.get(this.router.id);
+    if (!model.generic && saved?.secret && !saved.user) return this.finish('skipped', 'no username saved for this router');
 
     const target: SignInTarget = { ip: url.hostname, scheme: url.protocol.slice(0, -1) as Scheme, port: portOf(url) };
-    const auth = await this.authorize(target);
+    const form = generic ? fingerprintOf(generic.form) : undefined;
+    const auth = await this.authorize(target, form);
     if (!auth) return this.result!;
 
     const record = this.deps.store.get(this.router.id);
@@ -242,10 +287,19 @@ export class SignInSession {
       return this.result!;
     }
     const verifyMs = this.deps.verifyTimeoutMs ?? model.verifyTimeoutMs ?? 10_000;
-    const navigated = page.nextNavigation(verifyMs);
+    // generic: success and failure are measured against what all frames showed BEFORE the submit (a
+    // frameset often navigates a child frame only, so main-frame navigations say nothing)
+    const look = () => withTimeout(page.evaluate(model.observeScript!(origin)), 2000).then(readLook, () => undefined);
+    const before = generic ? await look() : undefined;
+    if (generic && !before) {
+      auth.unpin();
+      return this.finish('skipped', 'page changed (not readable)');
+    }
+    const navigated = generic ? Promise.resolve(null) : page.nextNavigation(verifyMs);
+    const args = [origin, creds.user, creds.password, ...(generic ? [canonical(generic.form)] : [])];
     let verdict: unknown;
     try {
-      verdict = await withTimeout(page.call(model.submitFunction, [origin, creds.user, creds.password]), verifyMs);
+      verdict = await withTimeout(page.call(model.submitFunction, args), verifyMs);
     } catch {
       verdict = 'ok'; // the submit navigated and took the script's context with it: verification decides
     }
@@ -253,6 +307,13 @@ export class SignInSession {
       // 'origin' / 'dom' / 'disabled': NOTHING was sent
       auth.unpin();
       this.finish('skipped', `page changed (${String(verdict)})`);
+      return this.result!;
+    }
+    if (generic) {
+      const seen = await this.verifyGeneric(look, (now) => compareLooks(before!, now, generic.form, generic.chain), verifyMs);
+      if (seen === 'success') this.succeed(auth, form);
+      else if (seen === 'failed') this.fail(auth, 'the router did not accept the sign-in');
+      else this.unsure(auth);
       return this.result!;
     }
     const ok = model.verifyStateScript
@@ -267,8 +328,11 @@ export class SignInSession {
    * Probes the page about every 150 ms until a model matches, for about 2.5 s. Once a model has
    * recognised its app still starting, it gets up to 20 s, across a move to another origin
    * (http -> https) too; such a move also starts the short window again. No probe carries a credential.
+   *
+   * The generic model is skipped while another model says 'wait', and must describe the same form on
+   * two looks about 300 ms apart.
    */
-  private async findForm(page: LoginPage): Promise<{ model: SignInModel; url: URL } | undefined> {
+  private async findForm(page: LoginPage): Promise<Found | undefined> {
     const interval = this.deps.probeIntervalMs ?? 150;
     const windowMs = this.deps.detectWindowMs ?? 2500;
     const maxMs = this.deps.detectMaxMs ?? 20_000;
@@ -276,6 +340,8 @@ export class SignInSession {
     let since = started;
     let origin = '';
     let starting = false;
+    const gapMs = this.deps.genericGapMs ?? 300;
+    let candidate: { key: string; at: number } | undefined;
     while (!this.used) {
       let url: URL;
       try {
@@ -287,16 +353,43 @@ export class SignInSession {
       if (url.origin !== origin) {
         origin = url.origin;
         since = Date.now();
+        candidate = undefined;
       }
+      let waiting = false;
       for (const model of this.deps.models ?? SIGN_IN_MODELS) {
-        const verdict = await withTimeout(page.evaluate(model.probeScript(origin)), 2000).catch(() => undefined);
+        if (model.generic) {
+          if (waiting) {
+            candidate = undefined;
+            continue;
+          }
+          if (candidate && Date.now() - candidate.at < gapMs) continue;
+        }
+        const value = await withTimeout(page.evaluate(model.probeScript(origin)), 2000).catch(() => undefined);
         if (this.used) return undefined;
-        if (verdict === 'ok') return { model, url };
-        if (verdict === 'signed-in') return undefined;
-        if (verdict === 'wait') starting = true;
+        if (model.generic) {
+          const seen = readFormProbe(value);
+          if (seen.verdict === 'captcha') {
+            this.deps.log?.(`sign-in ${this.router.id}: the login form asks for a code`);
+            this.deps.onCaptcha?.();
+            return undefined;
+          }
+          if (seen.verdict !== 'ok') {
+            candidate = undefined;
+            continue;
+          }
+          const key = `${seen.chain} ${canonical(seen.form)}`;
+          if (candidate?.key === key) return { model, url, generic: seen };
+          candidate = { key, at: Date.now() };
+          continue;
+        }
+        if (value === 'ok') return { model, url };
+        if (value === 'signed-in') return undefined;
+        if (value === 'wait') starting = waiting = true;
       }
       const now = Date.now();
-      if (now - started >= maxMs || (!starting && now - since >= windowMs)) break;
+      // a form seen once gets time for its second look (but one that keeps changing not forever)
+      const confirming = !!candidate && now - since < windowMs + 4 * gapMs;
+      if (now - started >= maxMs || (!starting && !confirming && now - since >= windowMs)) break;
       await sleep(interval);
     }
     if (this.used) return undefined;
@@ -366,6 +459,50 @@ export class SignInSession {
       if (Date.now() - loggedInSince >= settleMs) return true;
     }
     return false;
+  }
+
+  /**
+   * Generic logins, judged from all same-origin frames. 'failed': a new error text, or the password box
+   * back after a reload (or never leaving). 'success': the box gone AND a new document or a
+   * substantially different page, for the settle time. Anything else runs out as 'uncertain'.
+   */
+  private async verifyGeneric(
+    look: () => Promise<PageLook | undefined>,
+    diff: (now: PageLook) => LookDiff,
+    verifyMs: number,
+  ): Promise<'success' | 'failed' | 'uncertain'> {
+    const started = Date.now();
+    const settleMs = this.deps.settleMs ?? 1500;
+    const stillThereMs = this.deps.stillThereMs ?? 8000;
+    const interval = this.deps.probeIntervalMs ?? 150;
+    let gone: number | undefined;
+    let back: number | undefined;
+    while (!this.cancelled && Date.now() - started < verifyMs) {
+      await sleep(interval);
+      const now = await look();
+      const seen = now && diff(now);
+      if (seen?.newError) return 'failed';
+      if (!seen || seen.loading) {
+        gone = back = undefined;
+        continue;
+      }
+      if (seen.password) {
+        gone = undefined;
+        if (seen.formReloaded) {
+          back ??= Date.now();
+          if (Date.now() - back >= settleMs) return 'failed';
+        } else if (Date.now() - started >= stillThereMs) return 'failed';
+        continue;
+      }
+      back = undefined;
+      if (!seen.progressed) {
+        gone = undefined;
+        continue;
+      }
+      gone ??= Date.now();
+      if (Date.now() - gone >= settleMs) return 'success';
+    }
+    return 'uncertain';
   }
 
   // ---------------------------------------------------------------- HTTP Basic / Digest

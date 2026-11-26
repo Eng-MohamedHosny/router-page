@@ -10,6 +10,7 @@ import path from 'node:path';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
 import { SIGN_IN_MODELS } from '../../src/main/signin/models/index.ts';
 import { zyxelSpa } from '../../src/main/signin/models/zyxel-spa.ts';
+import { genericForm } from '../../src/main/signin/models/generic-form.ts';
 import { packagedExe, until } from './harness.ts';
 import { launchUi, portsEnv, type UiHarness } from './ui-harness.ts';
 
@@ -27,7 +28,8 @@ const page = (title: string, body: string) => `<!doctype html><html><head><meta 
 const FIELDS = '<input id="username"><input type="password" id="userpassword"><button id="loginBtn" type="button">Login</button>';
 const ZYXEL_TITLE = '.::Welcome to the Web-Based Configurator::.';
 const ZYXEL_SCRIPT = '<script src="./static/js/zyxel.js"></script>';
-const OTHER_ROUTER = page('TP-LINK', '<form><input id="username"><input type="password" id="userpassword"><button id="loginBtn">Log in</button></form>');
+// the domain list is what no model (the generic one included) knows what to do with
+const OTHER_ROUTER = page('TP-LINK', '<form><input id="username"><input type="password" id="userpassword"><select name="domain"><option>local</option></select><button id="loginBtn">Log in</button></form>');
 
 const PAGES: Record<string, string> = {
   '/snapshot': SNAPSHOT,
@@ -90,6 +92,9 @@ test('ZyXEL app: waits for the form, follows the app to https, signs in once and
   await ui.waitView('router');
   await until(banner, (b) => b?.signedInAutomatically === true);
   expect(spa.stats.logins).toBe(1);
+  // its own model: the generic one does not step in while this one says "wait"
+  expect(fs.readFileSync(ui.logFile, 'utf8')).toContain('login form found (zyxel-spa)');
+  expect(fs.readFileSync(ui.logFile, 'utf8')).not.toContain('(generic-form)');
   expect(spa.stats.lastLogin).toEqual({ user: 'admin', password: PASSWORD });
   expect(await ui.router<string>('location.protocol + location.pathname')).toBe('https:/');
   expect(stored(spaId)).toMatchObject({
@@ -176,7 +181,7 @@ test('detection: each model fires only on its own pages; the real ZyXEL login DO
       (s) => s === `${route} complete`,
     );
     const out: Record<string, string> = {};
-    for (const model of SIGN_IN_MODELS) out[model.id] = await ui.router<string>(model.probeScript(origin));
+    for (const model of SIGN_IN_MODELS.filter((m) => !m.generic)) out[model.id] = await ui.router<string>(model.probeScript(origin));
     return out;
   };
   expect(await probe('/snapshot')).toEqual({ 'huawei-hg531': 'dom', 'zyxel-spa': 'ok' });
@@ -184,6 +189,11 @@ test('detection: each model fires only on its own pages; the real ZyXEL login DO
   expect(await probe('/plain-variant')).toEqual({ 'huawei-hg531': 'dom', 'zyxel-spa': 'ok' });
   for (const route of ['/other-router', '/title-only', '/script-only', '/no-app', '/unknown-variant', '/mask-only', '/ping']) {
     expect(await probe(route), route).toEqual({ 'huawei-hg531': 'dom', 'zyxel-spa': 'dom' });
+  }
+  // the generic model (tried last) leaves alone what is not a plain login form
+  for (const route of ['/other-router', '/unknown-variant', '/mask-only', '/ping']) {
+    await probe(route);
+    expect(await ui.router(genericForm.probeScript(origin)), route).toEqual({ verdict: 'dom' });
   }
   // a script aimed at another origin does nothing at all
   expect(await ui.router<string>(zyxelSpa.probeScript('https://192.168.1.1'))).toBe('origin');

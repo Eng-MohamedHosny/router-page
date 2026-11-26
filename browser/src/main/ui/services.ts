@@ -12,6 +12,7 @@ import type { Ports } from '../net/reach';
 import type { Injector } from '../shim-injector';
 import type { Tuning } from '../tuning';
 import type { ViewRegistry } from '../ipc-guard';
+import type { SignInModel } from '../signin/models';
 
 export interface TestOptions {
   /** loopback -> mock router ports (ROUTERPAGE_TEST_PORTS) */
@@ -47,6 +48,8 @@ export interface Services {
   /** the MAC address answering at a LAN ip (OS neighbour table) */
   mac: (ip: string) => Promise<string | undefined>;
   portsFor: (host: string) => Ports;
+  /** the sign-in form models, in the order they are tried */
+  signInModels: readonly SignInModel[];
   injectShims: (wc: WebContents) => Injector;
   /** ui and router renderer processes must differ; false = the app is already stopping */
   checkSeparation: (uiPid: number, routerPid: number, where: string) => boolean;

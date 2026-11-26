@@ -11,6 +11,8 @@ import type { Resolver } from '../scope-policy';
 import type { SelfTestLog } from '../selftest';
 import type { Tuning } from '../tuning';
 import { enforceProcessSeparation } from '../process-separation';
+import { SIGN_IN_MODELS } from '../signin/models';
+import { genericForm } from '../signin/models/generic-form';
 import { attachShimInjector } from '../shim-injector';
 import { ViewRegistry } from '../ipc-guard';
 import { RouterStore } from '../store/router-store';
@@ -92,6 +94,10 @@ export function startUi(o: StartOptions): UiApp {
     credits: credits(o.channel),
   });
 
+  // dev only (never in a packaged build): try the generic sign-in on a router that has its own model
+  const forceGeneric = o.config.forceGenericSignIn && !app.isPackaged;
+  if (forceGeneric) o.log('sign-in: ROUTERPAGE_SIGNIN_FORCE_GENERIC is on, only generic-form is used');
+
   let separationLogged = false;
   const services: Services = {
     compat: o.compat,
@@ -114,6 +120,7 @@ export function startUi(o: StartOptions): UiApp {
     // test only: a fake neighbour table (loopback has no entry), read live so a test can change it
     mac: (ip) => (testMode && process.env.ROUTERPAGE_TEST_MAC !== undefined ? Promise.resolve(process.env.ROUTERPAGE_TEST_MAC || undefined) : readMac(ip)),
     portsFor: (host) => test.ports.get(host) ?? DEFAULT_PORTS,
+    signInModels: forceGeneric ? [genericForm] : SIGN_IN_MODELS,
     injectShims: (wc) => attachShimInjector(wc, o.shimSource, { log: o.log }),
     checkSeparation: (uiPid, routerPid, where) => {
       const ok = enforceProcessSeparation({ ui: uiPid, router: routerPid }, (reason) =>

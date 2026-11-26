@@ -7,6 +7,8 @@
  * subnet alone are no identity: most home networks are 192.168.1.1/24.
  */
 
+import { sameFingerprint, type FormFingerprint } from './generic';
+
 export interface NetworkId {
   subnet: string | null;
   gateway: string | null;
@@ -77,6 +79,17 @@ export function decideSignIn(f: SignInFacts): SignInDecision {
   }
   if (f.askBeforeSavedSignIn || f.lastSignInFailed) return { action: 'confirm', reason: 'ask' };
   return { action: 'go' };
+}
+
+export type GenericReason = 'generic-first-use' | 'generic-form-changed';
+
+/**
+ * The generic sign-in fills a form only after the user agreed to THAT form: `saved` is the one a
+ * verified sign-in used. Undefined = the same form, nothing to ask on its account.
+ */
+export function genericQuestion(saved: FormFingerprint | undefined, seen: FormFingerprint): GenericReason | undefined {
+  if (!saved) return 'generic-first-use';
+  return sameFingerprint(saved, seen) ? undefined : 'generic-form-changed';
 }
 
 /**

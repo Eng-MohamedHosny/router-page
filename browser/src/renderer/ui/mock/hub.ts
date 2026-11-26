@@ -282,7 +282,6 @@ export class Hub {
       if (!name) return { ok: false, field: 'name', message: 'Add a name and an IP.' };
       if (!isIPv4(ip)) return { ok: false, field: 'ip', message: "That IP doesn't look right." };
       if (!isPrivate(ip)) return { ok: false, field: 'ip', message: 'Only local addresses (like 192.168.x.x) can be saved.' };
-      if (d.rememberSignIn && !(d.user ?? '').trim()) return { ok: false, field: 'user', message: 'Add the username for the saved sign-in.' };
       const old = d.id ? this.routers.find((r) => r.id === d.id) : undefined;
       if (d.rememberSignIn && !old?.creds && !d.password) return { ok: false, field: 'password', message: 'Add the password to save the sign-in.' };
       const creds = d.rememberSignIn;

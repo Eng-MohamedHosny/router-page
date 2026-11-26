@@ -230,6 +230,7 @@ export class AppWindow {
         this.host.visibilityChanged();
       });
     }
+    this.window.on('blur', () => this.cancelTabDrag());
     this.window.once('closed', () => this.dispose());
     watchSideButtons(this.window, (button, source) => this.sideButton(button, source));
 
@@ -1412,7 +1413,16 @@ export class AppWindow {
 
   // ---------------------------------------------------------------- keyboard
 
+  /** A tab held in the strip goes back to its slot (nothing happens when none is held). */
+  private cancelTabDrag(): void {
+    if (this.disposed) return;
+    const wc = this.chrome.webContents;
+    if (!wc.isDestroyed()) void wc.executeJavaScript('window.rpCancelTabDrag?.()').catch(() => {});
+  }
+
   private onKey(event: Event, input: Input, from: WebContents): void {
+    // dragging a tab shows its page, which takes the keyboard: Esc there must still reach the strip
+    if (input.type === 'keyDown' && input.key === 'Escape' && from !== this.chrome.webContents) this.cancelTabDrag();
     const shortcut = matchShortcut(input);
     if (!shortcut) return;
     // a dialog or the sign-in question owns the keyboard

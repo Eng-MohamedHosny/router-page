@@ -102,10 +102,11 @@ input:focus-visible { outline: none; }
 .field.sm { height: 40px; }
 .field.err { border-color: var(--rp-bad); }
 .lbl { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rp-muted); }
-.chip { height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-fg); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; transition: transform .15s ease, background .15s ease; }
-.chip:hover { transform: translateY(-1px); }
-.chip svg { color: var(--rp-accent); }
-.chip.find-btn { margin-inline-start: auto; color: var(--rp-accent); font-weight: 700; }
+.chip, .add-found { height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-fg); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; transition: transform .15s ease, background .15s ease; }
+.chip:hover, .add-found:hover { transform: translateY(-1px); }
+.chip svg, .add-found svg { flex: none; color: var(--rp-accent); }
+.chip.find-btn, .add-found { color: var(--rp-accent); font-weight: 700; }
+.chip.find-btn { margin-inline-start: auto; }
 .switch { width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; justify-content: flex-start; background: var(--rp-track); transition: background .2s; }
 .switch[aria-checked="true"] { background: var(--rp-accent); justify-content: flex-end; }
 .switch span { width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
@@ -315,10 +316,14 @@ input:focus-visible { outline: none; }
 .found-row .nm { flex: 1; font-size: 13.5px; color: var(--rp-muted); }
 .found-row .bd { font-size: 11.5px; font-weight: 600; padding: 4px 8px; border-radius: 8px; background: var(--rp-soft); color: var(--rp-accent); }
 .found-note { height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 13.5px; color: var(--rp-muted); }
-.type-row { margin-top: 10px; align-self: stretch; display: flex; align-items: center; gap: 10px; }
-.type-row label { font-size: 13px; font-weight: 600; color: var(--rp-muted); white-space: nowrap; }
-.type-row .rescan { height: 40px; padding: 0 14px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.type-row .rescan:disabled { cursor: default; }
+/* "Or type your router's IP": label (and "Scan again") on one line, the full-width field under it */
+.type-ip { margin-top: 12px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; text-align: start; }
+.type-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.type-head .rescan { white-space: nowrap; }
+.type-head .rescan:disabled { cursor: default; }
+.onb-next { max-width: 62%; min-width: 0; }
+.onb-next .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.onb-next svg { flex: none; }
 .save-row { margin-top: 16px; align-self: stretch; display: flex; gap: 14px; align-items: flex-end; }
 .save-row label { flex: 1; display: flex; flex-direction: column; gap: 6px; }
 .ip-pill { height: 46px; padding: 0 14px; border-radius: 13px; background: var(--rp-soft); color: var(--rp-accent); font-size: 14px; font-weight: 700; display: flex; align-items: center; flex: none; }
@@ -410,6 +415,7 @@ input:focus-visible { outline: none; }
 .dlg-actions .grow { flex: 1; }
 
 /* ------------------------------------------------------------------ overlay: diagnostics popover */
+.dup-note { margin-top: -7px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; font-weight: 600; color: var(--rp-bad); }
 .diag { position: absolute; z-index: 20; width: 360px; padding: 16px 18px; border-radius: 16px; background: var(--rp-dialog); border: 1px solid var(--rp-glassLine); box-shadow: 0 24px 60px rgba(10,8,30,.28); font-size: 13px; }
 .diag-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
 .diag-title svg { color: var(--rp-accent); }
@@ -486,7 +492,7 @@ input:focus-visible { outline: none; }
 .rp-lowres .p-boot i, .rp-lowres .p-traffic i { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   *:not(.spin) { animation: none !important; transition: none !important; }
-  .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover { transform: none; }
+  .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover { transform: none; }
 }
 
 /* chipStrong is used by two canvas boards (onboarding) but is not in tokens.json: same values as the canvas */
@@ -501,9 +507,7 @@ html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 .found-row .ip { flex: none; }
 .found-row .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .found-row .bd { flex: none; white-space: nowrap; }
-.add-found { flex: none; padding: 0 14px; border-radius: 14px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-accent); display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
-.add-found:hover { background: var(--rp-hover); border-color: var(--rp-accent); }
-.add-found svg { flex: none; }
+.add-found { flex: none; align-self: center; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ page: zoomed (and very small) viewports
    Zoom shrinks the page view's CSS viewport: 200% in a default window is about 640 x 350. The breakpoints
@@ -568,7 +572,6 @@ html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 
 @media (max-width: 620px) {
   .feats, .why { grid-template-columns: minmax(0, 1fr); }
-  .type-row { flex-wrap: wrap; }
   .creds-fields { flex-wrap: wrap; }
   .creds-fields .field { flex: 1 1 180px; width: auto; }
   .theme-cards { grid-template-columns: minmax(0, 1fr); }

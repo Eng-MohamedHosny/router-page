@@ -27,6 +27,8 @@ export async function startOverlay(): Promise<void> {
   let findTyped = '';
   let form: Form | null = null;
   let reqKey = '';
+  // the request whose panel is on screen (see show)
+  let shownKey = '';
 
   ({ settings } = await boot((s) => { settings = s; render(); }));
   routers = await bridge.routers.list();
@@ -105,19 +107,19 @@ export async function startOverlay(): Promise<void> {
   // ------------------------------------------------------------------ ⋮ main menu
   function mainMenu(r: Extract<OverlayRequest, { kind: 'mainMenu' }>): Node {
     const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
-      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', 'data-k': 'mi-' + ic, onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
     const sep = () => h('div', { class: 'sep', role: 'separator' });
     const set = (p: Partial<Settings>) => void bridge.settings.set(p);
     const zoomRow = h('div', { class: 'zoom-row-m' }, icon('search', 16, 2), h('span', { class: 'l' }, S.mm.zoom),
       h('span', { class: 'zoom-grp' },
-        h('button', { 'aria-label': S.mm.zoomOut, onClick: () => bridge.browser.zoom(-1) }, '−'),
+        h('button', { 'aria-label': S.mm.zoomOut, 'data-k': 'zoom-out', onClick: () => bridge.browser.zoom(-1) }, '−'),
         h('span', { 'aria-live': 'polite' }, settings.zoomPercent + '%'),
-        h('button', { 'aria-label': S.mm.zoomIn, onClick: () => bridge.browser.zoom(1) }, '+')),
-      h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
+        h('button', { 'aria-label': S.mm.zoomIn, 'data-k': 'zoom-in', onClick: () => bridge.browser.zoom(1) }, '+')),
+      h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, 'data-k': 'fullscreen', onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
     const themeRow = h('div', { class: 'theme-row' },
       h('span', { class: 'h' }, icon('palette', 16, 2), h('span', null, S.mm.theme)),
       h('span', { class: 'theme-opts', role: 'radiogroup', 'aria-label': S.mm.theme },
-        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), title: S.themeNames[t], onClick: () => set({ theme: t }) },
+        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-opt', role: 'radio', 'aria-checked': String(settings.theme === t), 'data-k': 'theme-' + t, title: S.themeNames[t], onClick: () => set({ theme: t }) },
           h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
     const W = window.innerWidth, H = window.innerHeight;
     const top = r.anchor.y + r.anchor.height + 4;
@@ -207,6 +209,12 @@ export async function startOverlay(): Promise<void> {
       render();
       root.querySelector('.icon-grid [aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
     };
+    // the address is another saved router's: say so under the fields, and offer to edit that one
+    const twin = f.errField === 'ip' && f.err ? routers.find((x) => x.ip === f.ip.trim() && x.id !== f.id) : undefined;
+    const editTwin = () => bridge.overlay.open({
+      kind: 'routerDialog', routerId: twin!.id,
+      ...(f.creds ? { prefill: { rememberSignIn: true, ...(f.user.trim() ? { user: f.user.trim() } : {}) } } : {}),
+    });
     const more = h('button', { class: 'dlg-icon more', 'aria-label': f.allIcons ? S.fewerIcons : S.moreIcons, title: f.allIcons ? S.fewerIcons : S.moreIcons, 'aria-expanded': String(f.allIcons), 'data-k': 'icon-more', onClick: toggleIcons },
       icon(f.allIcons ? 'chevronUp' : 'chevronDown', 16, 2.4), h('span', null, f.allIcons ? S.less : S.more));
     return h('div', { class: 'scrim', onMousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) close(); } },
@@ -215,20 +223,22 @@ export async function startOverlay(): Promise<void> {
         h('div', { class: 'dlg-row' },
           h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
           h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { placeholder: S.ipPh }))),
+        twin ? h('div', { class: 'dup-note', role: 'alert' }, h('span', null, f.err),
+          h('button', { class: 'link', 'data-k': 'dlg-edit-twin', onClick: editTwin }, S.editInstead)) : null,
         h('div', { class: 'dlg-icons' }, h('span', { class: 'lbl' }, S.icon),
           f.allIcons
             ? h('div', { class: 'icon-grid', role: 'radiogroup', 'aria-label': S.icon, 'data-scroll': 'dlg-icons' }, ICON_IDS.map(pick), more)
             : h('div', { class: 'row', role: 'radiogroup', 'aria-label': S.icon }, quick.map(pick), more)),
         h('div', { class: 'creds', style: { 'margin-top': '0' } },
           h('div', { class: 'creds-head' },
-            h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
+            h('button', { class: 'switch', role: 'switch', 'aria-checked': String(f.creds), 'data-k': 'dlg-creds', 'aria-label': S.rememberSignIn, onClick: () => { f.creds = !f.creds; render(); } }, h('span')),
             h('span', { class: 't' }, h('b', null, S.rememberSignIn), h('span', null, S.rememberSignInNote), f.creds && f.unencrypted ? h('span', { class: 'http-note', 'data-testid': 'http-note' }, S.httpNote) : null)),
           f.creds ? h('div', { class: 'creds-fields' },
             inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
             inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
         h('div', { class: 'dlg-actions' },
           isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(S.tRemoved(n), 'bad'); }); } }, S.remove) : null,
-          h('span', { class: 'err', role: 'alert' }, f.err),
+          h('span', { class: 'err', role: 'alert' }, twin ? '' : f.err),
           h('button', { class: 'btn-ghost', onClick: close }, S.cancel),
           h('button', { class: 'btn-primary', onClick: () => void save() }, isEdit ? S.saveChanges : S.addRouter))));
   }
@@ -296,7 +306,31 @@ export async function startOverlay(): Promise<void> {
     else if (r.kind === 'confirmSignIn') n = confirm(r);
     else if (r.kind === 'find') n = findBar();
     else if (r.kind === 'toast') n = h('div', { class: ['toast', r.toast.tone === 'bad' && 'bad'], role: 'status' }, h('span', { class: 'dot' }), h('span', { class: 't' }, r.toast.text));
-    morph(root, n);
+    show(n);
+  }
+
+  /**
+   * A dialog or menu already on screen for this request keeps its backdrop and panel: only what is inside
+   * the panel is replaced, so the entry animation plays once and nothing flashes. (Their own listeners
+   * only ever close the overlay.)
+   */
+  // (a function, not a const: the first render happens before this line is reached)
+  function panelOf(el: Node | null): HTMLElement | null {
+    return el instanceof Element ? el.querySelector<HTMLElement>(':scope > .dialog, :scope > .menu, :scope > .diag') : null;
+  }
+  function show(n: Node | null): void {
+    const old = shownKey === reqKey ? panelOf(root.firstElementChild) : null;
+    const next = panelOf(n);
+    shownKey = reqKey;
+    if (!old || !next) return morph(root, n);
+    const top = old.scrollTop;
+    for (const name of ['class', 'aria-label']) {
+      const value = next.getAttribute(name);
+      if (value !== null && value !== old.getAttribute(name)) old.setAttribute(name, value);
+    }
+    old.style.cssText = next.style.cssText;
+    morph(old, [...next.childNodes]);
+    old.scrollTop = top;
   }
   // main sizes this view per request kind, possibly after the request arrives: lay out again on resize
   window.addEventListener('resize', () => render());

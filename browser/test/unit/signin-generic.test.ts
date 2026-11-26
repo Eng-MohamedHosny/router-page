@@ -412,7 +412,7 @@ describe('the generic sign-in session', () => {
 
   it('password only: an empty user name is saved, filled as empty; other models are not used without one', async () => {
     expect(store.save(draft({ id: routerId, user: '' }))).toMatchObject({ ok: true, router: { creds: true, user: '' } });
-    expect(store.save({ ...draft({ user: undefined }), name: 'No user field' })).toMatchObject({ ok: true, router: { user: '' } });
+    expect(store.save({ ...draft({ user: undefined }), name: 'No user field', ip: '192.168.1.9' })).toMatchObject({ ok: true, router: { user: '' } });
     const p = page();
     expect(await run(p).outcome).toBe('success');
     expect(p.calls[0]!.slice(1, 3)).toEqual(['', 'pw']);

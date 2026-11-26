@@ -1,12 +1,18 @@
 // Dragging a tab with the pointer: reorder inside the strip, or drop it outside to move it to another
 // window. The renderer only moves elements and reports the result; main owns the tab order and decides
 // where a dropped-out tab goes (it never learns a window from here).
+//
+// The offsets only exist while the pointer is down. However a drag ends (drop, Esc, lost capture, a drop
+// main refuses), the strip is redrawn from its tab list, so no tab can stay out of its slot; the way back
+// is an animation on the freshly drawn tabs that leaves nothing behind.
 import { TAB_STRIP_HEIGHT } from '../../../main/ui/layout';
 
 /** movement before a press becomes a drag */
 const START = 5;
 /** how far beyond the strip (above, below or past the window) the pointer takes the tab out */
 const TEAR = 28;
+/** how long a released tab takes to glide into its slot */
+const SETTLE = 160;
 
 export interface DragActions {
   /** the dragged tab becomes the active one, as in every browser */
@@ -15,8 +21,8 @@ export interface DragActions {
   detach(id: string): void;
   /** the dragged tab left the strip (its id) or came back / was let go (null): main shows the preview */
   preview(id: string | null): void;
-  /** the press is over: render what was held back */
-  done(): void;
+  /** the press is over: render what was held back. `dragged`: the strip must be redrawn in any case */
+  done(dragged: boolean): void;
 }
 
 interface Press {
@@ -34,21 +40,39 @@ interface Press {
   to: number;
 }
 
+/** where each tab (by id) and the "+" button ('+') were on screen when the drag ended */
+interface Settling {
+  id: string;
+  left: Map<string, number>;
+  at: number;
+}
+
+const slots = (strip: ParentNode) => [...strip.querySelectorAll<HTMLElement>('.tab, .tab-new')];
+const keyOf = (el: HTMLElement) => el.getAttribute('data-tab') ?? '+';
+/** low-resource PCs and "reduce motion" get the final position at once */
+const still = () => document.documentElement.classList.contains('rp-lowres') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function createTabDrag(actions: DragActions) {
   let press: Press | null = null;
+  let settling: Settling | null = null;
 
-  const shift = (el: Element | null | undefined, x: number, y = 0) => {
-    (el as HTMLElement | null)?.style.setProperty('transform', x || y ? `translate(${x}px, ${y}px)` : 'none');
+  const shift = (el: Element, x: number) => {
+    (el as HTMLElement).style.setProperty('transform', x ? `translate(${x}px, 0px)` : 'none');
   };
 
   function start(p: Press): void {
     p.moved = true;
+    settling = null;
     try {
       p.el.setPointerCapture(p.pointerId);
+      // the system took the pointer away (Alt+Tab, a dialog): the release will never be reported
+      p.el.addEventListener('lostpointercapture', onCancel);
     } catch {
       /* the pointer is already gone: pointerup / pointercancel ends the drag */
     }
     p.tabs = [...p.strip.querySelectorAll<HTMLElement>('.tab')];
+    // a tab still gliding home is measured at home
+    for (const el of slots(p.strip)) for (const a of el.getAnimations()) a.cancel();
     p.boxes = p.tabs.map((t) => t.getBoundingClientRect()).map((r) => ({ left: r.left, width: r.width }));
     p.from = p.to = p.tabs.indexOf(p.el);
     for (const t of p.tabs) t.classList.toggle('active', t === p.el);
@@ -63,27 +87,26 @@ export function createTabDrag(actions: DragActions) {
     const out = e.clientY < -TEAR || e.clientY > TAB_STRIP_HEIGHT + TEAR || e.clientX < -TEAR || e.clientX > window.innerWidth + TEAR;
     if (out !== p.out) actions.preview(out ? p.id : null);
     p.out = out;
-    p.el.classList.toggle('detaching', p.out);
+    p.el.classList.toggle('detaching', out);
     const first = p.boxes[0]!;
     const last = p.boxes[p.boxes.length - 1]!;
-    const dx = Math.max(first.left - own.left, Math.min(e.clientX - p.x, last.left + last.width - own.width - own.left));
+    // held outside, the tab waits in its own slot: nothing in the strip moves until the drop
+    const dx = out ? 0 : Math.max(first.left - own.left, Math.min(e.clientX - p.x, last.left + last.width - own.width - own.left));
     const left = own.left + dx;
     // a neighbour gives way once the dragged tab's leading edge passes its middle
     let to = p.from;
-    p.boxes.forEach((b, i) => {
-      const middle = b.left + b.width / 2;
-      if (i > p.from && left + own.width > middle) to++;
-      else if (i < p.from && left < middle) to--;
-    });
+    if (!out) {
+      p.boxes.forEach((b, i) => {
+        const middle = b.left + b.width / 2;
+        if (i > p.from && left + own.width > middle) to++;
+        else if (i < p.from && left < middle) to--;
+      });
+    }
     p.to = to;
     p.tabs.forEach((t, i) => {
-      if (i === p.from) return;
-      if (p.out) return shift(t, i > p.from ? -own.width : 0);
-      shift(t, i > p.from && i <= to ? -own.width : i < p.from && i >= to ? own.width : 0);
+      if (i !== p.from) shift(t, i > p.from && i <= to ? -own.width : i < p.from && i >= to ? own.width : 0);
     });
-    // the "+" button follows the last tab, so it closes the gap with them
-    shift(p.strip.querySelector('.tab-new'), p.out ? -own.width : 0);
-    shift(p.el, dx, p.out ? 4 : 0);
+    shift(p.el, dx);
   }
 
   function end(commit: boolean): void {
@@ -94,12 +117,14 @@ export function createTabDrag(actions: DragActions) {
     window.removeEventListener('pointerup', onUp, true);
     window.removeEventListener('pointercancel', onCancel, true);
     window.removeEventListener('keydown', onKey, true);
+    p.el.removeEventListener('lostpointercapture', onCancel);
     // a plain click: its click event is still to come, so the DOM must not be replaced yet
-    if (!p.moved) return void setTimeout(actions.done, 0);
+    if (!p.moved) return void setTimeout(() => actions.done(false), 0);
     if (p.out) actions.preview(null);
+    settling = { id: p.id, left: new Map(slots(p.strip).map((el) => [keyOf(el), el.getBoundingClientRect().left])), at: performance.now() };
     if (commit && p.out) actions.detach(p.id);
     else if (commit && p.to !== p.from) actions.move(p.id, p.to);
-    actions.done();
+    actions.done(true);
   }
 
   const onMove = (e: PointerEvent) => {
@@ -126,6 +151,27 @@ export function createTabDrag(actions: DragActions) {
     /** the id of the tab under the pointer: while there is one, the chrome must not re-render */
     pressed: (): string | null => press?.id ?? null,
     cancel: () => end(false),
+    /**
+     * Call after the strip was redrawn: tabs just released glide from where they were let go into their
+     * slots. A redraw during the glide (main confirming the new order) carries it on.
+     */
+    glide(strip: HTMLElement): void {
+      if (!settling) return;
+      const elapsed = performance.now() - settling.at;
+      if (elapsed >= SETTLE || still()) {
+        settling = null;
+        return;
+      }
+      for (const el of slots(strip)) {
+        const was = settling.left.get(keyOf(el));
+        const dx = was === undefined ? 0 : was - el.getBoundingClientRect().left;
+        if (Math.abs(dx) < 1) continue;
+        if (keyOf(el) === settling.id) el.classList.add('settling');
+        const glide = el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }], { duration: SETTLE, easing: 'ease' });
+        glide.currentTime = elapsed;
+        glide.onfinish = () => el.classList.remove('settling');
+      }
+    },
     /** pointerdown on a tab (not on its close button) */
     down(e: PointerEvent, id: string): void {
       if (e.button !== 0 || (e.target as Element).closest('.tab-close')) return;

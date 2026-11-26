@@ -3,11 +3,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { RouterStore, type SecretBox } from '../../src/main/store/router-store.ts';
+import { mergeDuplicates, RouterStore, type SecretBox } from '../../src/main/store/router-store.ts';
 import { SettingsStore } from '../../src/main/store/settings-store.ts';
-import { HERO_IDS, iconId, loadIconCatalog, routerDraft, routerIp, settingsPatch, overlayRequest, toast } from '../../src/main/validate.ts';
+import { addressOwner, HERO_IDS, iconId, loadIconCatalog, routerDraft, routerIp, settingsPatch, overlayRequest, toast } from '../../src/main/validate.ts';
 import { CATALOG, currentArtId, DEFAULT_HERO, DIALOG_ICONS, ICON_IDS, RETIRED_ICONS } from '../../src/renderer/ui/lib/catalog.ts';
-import { quickChips } from '../../src/renderer/ui/lib/chips.ts';
+import { oncePerIp, quickChips } from '../../src/renderer/ui/lib/chips.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -135,9 +135,90 @@ describe('RouterStore', () => {
     expect(s.save(draft({ id: 'rdoesnotexist' }))).toMatchObject({ ok: false, field: 'general' });
     const seen: number[] = [];
     s.onChange((l) => seen.push(l.length));
-    for (let i = 0; i < 100; i++) expect(s.save(draft({ rememberSignIn: false })).ok).toBe(true);
-    expect(s.save(draft({ rememberSignIn: false }))).toMatchObject({ ok: false, field: 'general' });
+    for (let i = 0; i < 100; i++) expect(s.save(draft({ ip: `192.168.2.${i + 1}`, rememberSignIn: false })).ok).toBe(true);
+    expect(s.save(draft({ ip: '192.168.3.1', rememberSignIn: false }))).toMatchObject({ ok: false, field: 'general' });
     expect(seen).toHaveLength(100);
+  });
+
+  it('one router per address: a save, an edit or "use this IP" that takes another router’s is refused', () => {
+    const secrets = box();
+    const s = store(secrets);
+    const home = s.save(draft()) as { router: { id: string } };
+    const other = s.save(draft({ name: 'Other', ip: '192.168.1.1' })) as { router: { id: string } };
+    const written = onDisk();
+    const encrypted = secrets.calls;
+
+    const taken = { ok: false, field: 'ip', message: 'Already saved as Home' };
+    expect(s.save(draft({ name: 'Again' }))).toEqual(taken);
+    expect(s.save(draft({ name: 'Again', ip: ' 192.168.1.250 ' }))).toEqual(taken);
+    expect(s.save(draft({ id: other.router.id, name: 'Other' }))).toEqual(taken);
+    expect(s.updateIp(other.router.id, '192.168.1.250')).toBe(false);
+    // refused before anything happens: no write, no password encrypted
+    expect(onDisk()).toBe(written);
+    expect(secrets.calls).toBe(encrypted);
+
+    // its own address, and a free one, are fine
+    expect(s.save(draft({ id: home.router.id, name: 'Renamed' })).ok).toBe(true);
+    expect(s.save(draft({ id: other.router.id, name: 'Other', ip: '192.168.1.4' })).ok).toBe(true);
+    expect(s.updateIp(other.router.id, '192.168.1.4')).toBe(true);
+  });
+
+  it('duplicates saved earlier are merged once at load: the saved sign-in wins, and no secret is logged', () => {
+    const file = path.join(dir, 'routers.json');
+    const secret = box().encryptString('hunter2-secret').toString('base64');
+    const record = (id: string, ip: string, extra: object = {}) => ({ id, name: `Name ${id}`, ip, icon: 'white2c', user: '', ...extra });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        routers: [
+          record('r1', '192.168.1.1', { user: 'admin', secret }),
+          record('r2', '192.168.1.250'),
+          record('r3', '192.168.1.1', { updatedAt: 99 }),
+          record('r4', '192.168.1.250'),
+          record('r5', '192.168.1.3'),
+        ],
+      }),
+    );
+    const logged: string[] = [];
+    const load = () => store(box(), { log: (m) => logged.push(m) });
+    const s = load();
+    // .1: the one with the sign-in, although the other is newer; .250: neither has one, the later stays
+    expect(s.list().map((r) => r.id)).toEqual(['r1', 'r4', 'r5']);
+    expect(s.credentials('r1')).toEqual({ user: 'admin', password: 'hunter2-secret' });
+    expect(JSON.parse(onDisk()).routers.map((r: { id: string }) => r.id)).toEqual(['r1', 'r4', 'r5']);
+    expect(logged).toEqual(['routers.json: merged 2 duplicate router(s), one per address']);
+    expect(load().list()).toEqual(s.list());
+    expect(logged).toHaveLength(1);
+  });
+
+  it('merging keeps the most recently saved of equals, and a save records the time', () => {
+    const of = (id: string, updatedAt?: number, secret?: string) => ({ id, ip: '10.0.0.1', updatedAt, secret });
+    expect(mergeDuplicates([of('new', 20), of('old', 10)]).map((r) => r.id)).toEqual(['new']);
+    expect(mergeDuplicates([of('a', 30, 's'), of('b', 20, 's'), of('c', 40)]).map((r) => r.id)).toEqual(['a']);
+    expect(mergeDuplicates([of('timed', 1), of('untimed')]).map((r) => r.id)).toEqual(['timed']);
+    expect(mergeDuplicates([of('first'), of('last')]).map((r) => r.id)).toEqual(['last']);
+    const s = store();
+    const saved = s.save(draft()) as { router: { id: string } };
+    expect(s.get(saved.router.id)!.updatedAt).toEqual(expect.any(Number));
+  });
+
+  it('recent addresses and chips list an IP once, whatever the port', () => {
+    expect(oncePerIp(['192.168.1.1:8080', '192.168.1.1', '10.0.0.1', '10.0.0.1:81'])).toEqual(['192.168.1.1:8080', '10.0.0.1']);
+    expect(quickChips(['192.168.1.1:8080'])).toEqual([{ ip: '192.168.1.1:8080', recent: true }]);
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ version: 1, recentIps: ['10.0.0.1', '10.0.0.1:8080', '10.0.0.2'] }));
+    const settings = new SettingsStore(path.join(dir, 'settings.json'));
+    expect(settings.get().recentIps).toEqual(['10.0.0.1', '10.0.0.2']);
+    settings.addRecent('10.0.0.2:8443');
+    expect(settings.get().recentIps).toEqual(['10.0.0.2:8443', '10.0.0.1']);
+  });
+
+  it('addressOwner: the first other router at the address', () => {
+    const list = [{ id: 'a', ip: '10.0.0.1' }, { id: 'b', ip: '10.0.0.1' }, { id: 'c', ip: '10.0.0.2' }];
+    expect(addressOwner(list, '10.0.0.1')?.id).toBe('a');
+    expect(addressOwner(list, '10.0.0.1', 'a')?.id).toBe('b');
+    expect(addressOwner(list, '10.0.0.2', 'c')).toBeUndefined();
+    expect(addressOwner(list, '10.0.0.3')).toBeUndefined();
   });
 
   it('drops records with a non-private address and survives a corrupt file', () => {

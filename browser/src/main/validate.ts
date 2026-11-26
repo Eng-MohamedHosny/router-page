@@ -74,6 +74,16 @@ export function routerIp(v: unknown, testMode: boolean): string | null {
   return t;
 }
 
+/**
+ * The saved router that already has this address, other than `self`. One router per address: a save that
+ * takes another's is refused.
+ */
+export function addressOwner<T extends { id: string; ip: string }>(routers: readonly T[], ip: string, self?: string): T | undefined {
+  return routers.find((r) => r.ip === ip && r.id !== self);
+}
+
+export const addressTaken = (name: string): string => `Already saved as ${name}`;
+
 // ------------------------------------------------------------------ icons
 
 export const ICON_FALLBACK_PATTERN = /^[A-Za-z0-9-]{1,40}$/;

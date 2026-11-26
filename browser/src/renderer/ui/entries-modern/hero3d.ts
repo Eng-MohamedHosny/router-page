@@ -59,13 +59,19 @@ const api: Hero3DApi = {
     const dark = o.theme === 'dark';
     const exposure = dark ? (view.darkExposure ?? 1) : (view.exposure ?? 1);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = exposure * theme.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    // the reflections the materials are lit by, rendered on the GPU
+    const room = () => {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      pmrem.dispose();
+      return target;
+    };
+    let environment = room();
+    scene.environment = environment.texture;
     scene.environmentIntensity = theme.env;
     const key = new THREE.DirectionalLight(0xffffff, theme.key);
     key.position.set(-3, 5, 3);
@@ -132,22 +138,41 @@ const api: Hero3DApi = {
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointerup', onUp);
 
+    // the buffer follows the canvas's CSS size AND the pixel ratio (zooming the screen, or moving to another
+    // monitor, changes only the ratio). A new buffer is empty, so it is drawn at once.
     const resize = () => {
-      const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
-      if (!w || !h) return;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return; // not laid out right now: the observer reports the size when it is
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
     };
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     resize();
-    // zooming the screen changes the pixel ratio, not the canvas's CSS size: render at the new one
-    const rescale = () => {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    window.addEventListener('resize', resize);
+    let ratio: MediaQueryList | undefined;
+    const onRatio = () => { watchRatio(); resize(); };
+    const watchRatio = () => {
+      ratio?.removeEventListener('change', onRatio);
+      ratio = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      ratio.addEventListener('change', onRatio);
+    };
+    watchRatio();
+    // the view comes back on screen: draw before the next animation frame
+    const onVisible = () => { if (!document.hidden) resize(); };
+    document.addEventListener('visibilitychange', onVisible);
+    // the GPU was reset: three.js restores what it uploaded, but not what it had rendered on the GPU. Without
+    // new reflections the router stays flat black.
+    const onRestored = () => {
+      // the old one died with the context: nothing to free
+      environment = room();
+      scene.environment = environment.texture;
       resize();
     };
-    window.addEventListener('resize', rescale);
+    canvas.addEventListener('webglcontextrestored', onRestored);
 
     const clock = new THREE.Timer();
     clock.connect(document);
@@ -189,10 +214,11 @@ const api: Hero3DApi = {
     return {
       hop() { hopT = 0; spinBoost = 6; },
       dispose() {
-        disposed = true; visible = false; cancelAnimationFrame(raf); clock.dispose(); io.disconnect(); ro.disconnect(); window.removeEventListener('resize', rescale); controls.dispose();
+        disposed = true; visible = false; cancelAnimationFrame(raf); clock.dispose(); io.disconnect(); ro.disconnect(); window.removeEventListener('resize', resize); ratio?.removeEventListener('change', onRatio); document.removeEventListener('visibilitychange', onVisible); controls.dispose();
+        canvas.removeEventListener('webglcontextrestored', onRestored);
         canvas.removeEventListener('pointerenter', onEnter); canvas.removeEventListener('pointerleave', onLeave);
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointerup', onUp);
-        pmrem.dispose(); renderer.dispose();
+        environment.dispose(); renderer.dispose();
         renderer.forceContextLoss(); // the canvas is gone: free the GPU context now, not at the next GC
       },
     };

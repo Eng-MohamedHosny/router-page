@@ -283,6 +283,8 @@ export class Hub {
       if (!isIPv4(ip)) return { ok: false, field: 'ip', message: "That IP doesn't look right." };
       if (!isPrivate(ip)) return { ok: false, field: 'ip', message: 'Only local addresses (like 192.168.x.x) can be saved.' };
       const old = d.id ? this.routers.find((r) => r.id === d.id) : undefined;
+      const owner = this.routers.find((r) => r.ip === ip && r.id !== d.id);
+      if (owner) return { ok: false, field: 'ip', message: `Already saved as ${owner.name}` };
       if (d.rememberSignIn && !old?.creds && !d.password) return { ok: false, field: 'password', message: 'Add the password to save the sign-in.' };
       const creds = d.rememberSignIn;
       const r = old ?? { id: 'r' + this.seq++, up: UP_IPS.has(ip) } as SavedRouter & { up: boolean };

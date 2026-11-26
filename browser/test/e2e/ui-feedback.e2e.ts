@@ -260,7 +260,7 @@ const dialogFields = () =>
     title: document.querySelector('.dlg-head h2')?.textContent,
   }));
 
-test('scan results: only unsaved devices get "Add router", which opens the dialog filled in; welcome step 3 too', async () => {
+test('scan results: only unsaved devices get "Add router", which opens the dialog filled in; welcome step 3 has none', async () => {
   for (const t of (await ui.tabs()).slice(1)) await ui.chrome.evaluate((id) => window.rp.tabs.close(id), t.id);
   await ui.chrome.evaluate(() => window.rp.nav.showPage('start'));
   await ui.page.getByRole('button', { name: 'Find my router' }).click();
@@ -279,19 +279,26 @@ test('scan results: only unsaved devices get "Add router", which opens the dialo
   await ui.overlay.evaluate(() => window.rp.overlay.close());
   await ui.waitOverlay(null);
 
+  // the same glass button as "Scan again"
+  const look = (selector: string) =>
+    ui.page.locator(selector).evaluate((e) => {
+      const s = getComputedStyle(e);
+      return [s.height, s.borderRadius, s.backgroundColor, s.borderColor, s.color, s.fontSize, s.fontWeight, s.paddingLeft];
+    });
+  expect(await look('.scan-panel .add-found')).toEqual(await look('.chip.find-btn'));
+
+  await ui.page.getByRole('button', { name: 'Add router 127.0.0.2' }).click();
+  await ui.waitOverlay('routerDialog');
+  await ui.overlay.getByRole('dialog').getByRole('button', { name: 'Add router' }).click();
+  // saved now: it shows the saved name and the button is gone
+  await expect(ui.page.getByRole('button', { name: 'Add router 127.0.0.2' })).toHaveCount(0);
+  await expect(rows.nth(1).locator('.nm')).toHaveText(label);
+
   await ui.chrome.evaluate(() => window.rp.nav.showPage('onboarding'));
   for (let step = 1; step < 3; step++) await ui.page.locator('.onb-nav .btn-primary').click();
   await until(() => ui.page.locator('.found-list .found-row').count(), (n) => n === 2);
   await expect(ui.page.locator('.found-list .found-row').nth(0).locator('.nm')).toHaveText('Home router');
-  await expect(ui.page.getByRole('button', { name: 'Add router 127.0.0.1' })).toHaveCount(0);
-  await ui.page.getByRole('button', { name: 'Add router 127.0.0.2' }).click();
-  await ui.waitOverlay('routerDialog');
-  expect(await dialogFields()).toMatchObject({ name: label, ip: '127.0.0.2' });
-  await ui.overlay.getByRole('dialog').getByRole('button', { name: 'Add router' }).click();
-  await ui.waitOverlay('toast').catch(() => {});
-  // saved now: it shows the saved name and the button is gone
-  await expect(ui.page.getByRole('button', { name: 'Add router 127.0.0.2' })).toHaveCount(0);
-  await expect(ui.page.locator('.found-list .found-row').nth(1).locator('.nm')).toHaveText(label);
+  await expect(ui.page.locator('.found-list .add-found')).toHaveCount(0);
   expect(await ui.page.evaluate(() => window.rp.routers.list().then((l) => l.map((r) => r.ip)))).toEqual(['127.0.0.1', '127.0.0.2']);
   expect(ui.problems).toEqual([]);
 });

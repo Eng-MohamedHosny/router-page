@@ -29,6 +29,10 @@ export async function startChrome(): Promise<void> {
 
   // No keyboard shortcuts here: the app handles them for every view (main/ui/shortcuts.ts).
 
+  // re-rendering takes the focused address input out of the document, which fires its blur: that blur must
+  // not throw away what the user is typing
+  let rendering = false;
+
   function render(): void {
     const active = st.tabs.find((t) => t.active) ?? st.tabs[0];
     const dark = resolvedMode(st.settings) === 'dark';
@@ -63,7 +67,7 @@ export async function startChrome(): Promise<void> {
       type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': S.addressLabel, placeholder: S.addressPlaceholder, value: addrValue, 'data-k': 'addr',
       onInput: (e: Event) => { st.typing = (e.target as HTMLInputElement).value; },
       onFocus: (e: Event) => (e.target as HTMLInputElement).select(),
-      onBlur: () => { st.typing = null; },
+      onBlur: () => { if (!rendering) st.typing = null; },
       onKeydown: (e: KeyboardEvent) => {
         // an internal page's own routerpage:// address is not a router to open
         if (e.key === 'Enter') { const v = (e.target as HTMLInputElement).value.trim(); st.typing = null; if (v && !v.startsWith('routerpage://')) bridge.nav.open(v, e.altKey ? 'newTab' : 'current'); (e.target as HTMLInputElement).blur(); }
@@ -96,7 +100,9 @@ export async function startChrome(): Promise<void> {
       h('span', { class: 'grow' }),
       h('span', { class: 'right' }, S.bannerRight)) : null;
 
+    rendering = true;
     morph(root, [tabs, toolbar, banner]);
+    rendering = false;
   }
   ready = true;
   render();

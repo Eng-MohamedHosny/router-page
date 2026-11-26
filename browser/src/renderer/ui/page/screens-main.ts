@@ -14,8 +14,10 @@ function openFromEvent(r: SavedRouter, e: MouseEvent): void {
 function routerMenu(r: SavedRouter, e: MouseEvent, fromButton: boolean): void {
   e.preventDefault();
   e.stopPropagation();
+  // measure first: the highlight re-renders the screen, and a detached button measures 0 x 0
+  const anchor = anchorFrom(e, fromButton);
   window.dispatchEvent(new CustomEvent('rp-menu-for', { detail: r.id }));
-  rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: anchorFrom(e, fromButton) });
+  rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor });
 }
 function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
   if (e.key === 'F2') { e.preventDefault(); rp().overlay.open({ kind: 'routerDialog', routerId: r.id }); }

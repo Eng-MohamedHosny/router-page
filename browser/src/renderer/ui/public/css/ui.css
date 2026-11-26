@@ -107,22 +107,27 @@ input:focus-visible { outline: none; }
 .chip svg, .add-found svg { flex: none; color: var(--rp-accent); }
 .chip.find-btn, .add-found { color: var(--rp-accent); font-weight: 700; }
 .chip.find-btn { margin-inline-start: auto; }
-/* The scan chips ("Find my router" / "Scan again", "Add router") have a gradient edge: a conic gradient on a
-   pseudo-element, masked down to a 1.5px ring so the glass inside stays glass. It turns while hovered.
-   @property and mask-composite: both fine on Chromium 108. */
-@property --rp-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.chip.find-btn, .add-found { position: relative; border-color: transparent; }
-.chip.find-btn::before, .add-found::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
-  background: conic-gradient(from calc(var(--rp-turn) + 230deg), var(--rp-edgeA), var(--rp-edgeB) 22%, var(--rp-edgeC) 45%, var(--rp-edgeA) 60%, var(--rp-edgeB) 76%, var(--rp-edgeC) 90%, var(--rp-edgeA));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.chip.find-btn:hover:not(:disabled)::before, .add-found:hover:not(:disabled)::before { animation: rp-turn 4s linear infinite; }
-@keyframes rp-turn { to { --rp-turn: 360deg; } }
-/* edge colours per theme: the accent, a complementary tint, and a faint accent between them */
-html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"], html:not([data-theme]) { --rp-edgeA: #0A7CC2; --rp-edgeB: #14BFC4; --rp-edgeC: rgba(10,124,194,.22); }
-html[data-theme="sky"][data-mode="dark"] { --rp-edgeA: #5CC6FF; --rp-edgeB: #7CF2D8; --rp-edgeC: rgba(92,198,255,.20); }
-html[data-theme="midnight"][data-mode="dark"] { --rp-edgeA: #6CC4FF; --rp-edgeB: #46E0D2; --rp-edgeC: rgba(108,196,255,.20); }
-html[data-theme="violet"][data-mode="light"] { --rp-edgeA: #5B3DF5; --rp-edgeB: #16B3CE; --rp-edgeC: rgba(91,61,245,.22); }
-html[data-theme="violet"][data-mode="dark"] { --rp-edgeA: #9D8CFF; --rp-edgeB: #62DCEF; --rp-edgeC: rgba(157,140,255,.20); }
+/* The scan chips ("Find my router" / "Scan again", "Add router") keep the chip's glass edge and carry soft colour
+   clouds inside, like the start page's background: three feathered radial blobs on a pseudo-element under the
+   label, clipped to the rounded shape. They drift while hovered (paused otherwise, so they never jump back). */
+.chip.find-btn, .add-found { position: relative; overflow: hidden; isolation: isolate; }
+.chip.find-btn::before, .add-found::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(closest-side, var(--rp-cloudA), transparent), radial-gradient(closest-side, var(--rp-cloudB), transparent), radial-gradient(closest-side, var(--rp-cloudC), transparent);
+  background-repeat: no-repeat; background-size: 85% 230%, 80% 220%, 60% 190%; background-position: -45% 60%, 150% 30%, 55% 118%;
+  animation: rp-drift 7s ease-in-out infinite paused; }
+.chip.find-btn:hover:not(:disabled)::before, .add-found:hover:not(:disabled)::before { animation-play-state: running; }
+@keyframes rp-drift {
+  0%, 100% { background-position: -45% 60%, 150% 30%, 55% 118%; }
+  25% { background-position: 40% 30%, 120% 85%, -20% 20%; }
+  50% { background-position: 140% 45%, -30% 65%, 40% -20%; }
+  75% { background-position: 70% 85%, 20% 20%, 120% 60%; }
+}
+/* cloud colours per theme: the accent, the start page's light-blue / teal tint, and a third between them */
+html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"], html:not([data-theme]) { --rp-cloudA: rgba(10,124,194,.30); --rp-cloudB: rgba(0,196,204,.34); --rp-cloudC: rgba(110,120,255,.22); }
+html[data-theme="sky"][data-mode="dark"] { --rp-cloudA: rgba(92,198,255,.34); --rp-cloudB: rgba(60,225,200,.24); --rp-cloudC: rgba(140,130,255,.28); }
+html[data-theme="midnight"][data-mode="dark"] { --rp-cloudA: rgba(70,130,255,.46); --rp-cloudB: rgba(0,200,210,.30); --rp-cloudC: rgba(140,110,255,.28); }
+html[data-theme="violet"][data-mode="light"] { --rp-cloudA: rgba(91,61,245,.28); --rp-cloudB: rgba(64,170,235,.38); --rp-cloudC: rgba(190,90,230,.20); }
+html[data-theme="violet"][data-mode="dark"] { --rp-cloudA: rgba(140,110,255,.46); --rp-cloudB: rgba(64,190,235,.32); --rp-cloudC: rgba(200,100,235,.26); }
 .switch { width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; justify-content: flex-start; background: var(--rp-track); transition: background .2s; }
 .switch[aria-checked="true"] { background: var(--rp-accent); justify-content: flex-end; }
 .switch span { width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }

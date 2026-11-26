@@ -77,12 +77,19 @@ export function statusOf(st: PageState, id: string): RouterStatus['status'] {
 }
 
 /** Where this view starts in the window (it sits under the chrome): added to every anchor it sends. */
-export const viewTop = (): number =>
-  Number(getComputedStyle(document.documentElement).getPropertyValue('--rp-view-top').replace('px', '')) || 0;
+const viewTop = (): number => rootNumber('--rp-view-top', 0);
+const rootNumber = (name: string, fallback: number): number =>
+  Number(getComputedStyle(document.documentElement).getPropertyValue(name).replace('px', '')) || fallback;
+
+/** A rectangle of this view in window coordinates: the view is zoomed (--rp-zoom), the window is not. */
+export function toWindow(x: number, y: number, width = 0, height = 0) {
+  const zoom = rootNumber('--rp-zoom', 1);
+  return { x: x * zoom, y: y * zoom + viewTop(), width: width * zoom, height: height * zoom };
+}
 
 /** Right-click / ⋯ anchor in window coordinates. */
 export function anchorFrom(e: MouseEvent, fromButton: boolean) {
-  const top = viewTop();
-  if (fromButton) { const r = (e.currentTarget as Element).getBoundingClientRect(); return { x: r.left, y: r.top + top, width: r.width, height: r.height }; }
-  return { x: e.clientX, y: e.clientY + top, width: 0, height: 0 };
+  if (!fromButton) return toWindow(e.clientX, e.clientY);
+  const r = (e.currentTarget as Element).getBoundingClientRect();
+  return toWindow(r.left, r.top, r.width, r.height);
 }

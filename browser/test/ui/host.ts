@@ -32,13 +32,20 @@ const page = mk('page', base + 'page.html');
 const chrome = mk('chrome', base + 'chrome.html');
 const overlay = mk('overlay', base + 'overlay.html');
 
+// main zooms the page view: a smaller viewport scaled back up behaves the same (media queries included)
+const zoomPage = (x: number, y: number, w: number, height: number, show: boolean) => {
+  const z = hub.settings.zoomPercent / 100;
+  place(page, x, y, w / z, height / z, show);
+  page.style.transformOrigin = '0 0';
+  page.style.transform = z === 1 ? '' : `scale(${z})`;
+};
 const place = (f: HTMLIFrameElement, x: number, y: number, w: number, h: number, show = true) => {
   f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.width = w + 'px'; f.style.height = h + 'px';
   f.style.display = show ? 'block' : 'none';
 };
 function layout(l: Layout): void {
   place(chrome, 0, 0, W, l.chromeH);
-  place(page, 0, 94, W, H - 94, !l.showRouter);
+  zoomPage(0, 94, W, H - 94, !l.showRouter);
   place(router, 0, l.chromeH, W, H - l.chromeH, l.showRouter);
   const o = l.overlay;
   // main sizes the overlay view per request kind (contract OverlayRequest)
@@ -48,6 +55,8 @@ function layout(l: Layout): void {
   else place(overlay, 0, 0, W, H);
 }
 hub.onLayout(layout);
+// a zoom change resizes the page frame too
+hub.on('settings', () => layout(hub.layout()));
 
 // ---- controls
 const sel = (id: string) => document.getElementById(id) as HTMLSelectElement;

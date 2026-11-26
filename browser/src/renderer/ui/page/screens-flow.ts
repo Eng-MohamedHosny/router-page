@@ -159,7 +159,7 @@ export function settingsScreen(c: Ctx): Node[] {
     routers: () => [routersCard()],
     about,
   };
-  return [h('div', { class: 'settings' },
+  return [h('div', { class: 'settings', 'data-scroll': 'settings-page-' + section },
     h('nav', { class: 'set-nav', 'aria-label': S.settingsTitle },
       h('h1', null, S.settingsTitle),
       NAV.map((n) => h('button', { class: ['set-item', section === n.id && 'on'], 'aria-current': section === n.id ? 'page' : null, onClick: () => bridge.nav.showPage('settings', 'current', n.id) },

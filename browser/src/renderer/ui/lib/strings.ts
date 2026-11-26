@@ -124,7 +124,7 @@ export const S = {
   generalSub: 'Replay the short tour that explains what Router Page does.',
   showTour: 'Show the welcome tour',
   zoomTitle: 'Page zoom',
-  zoomSub: 'Router pages open at this size.',
+  zoomSub: 'Router pages and Router Page’s own screens use this size. Ctrl with + − 0, or Ctrl with the mouse wheel.',
   routersCardTitle: 'Your saved routers',
   routersCardSub: (n: number) => `${n} saved. Open, edit, or remove them in My routers.`,
   openMyRouters: 'Open My routers',

@@ -494,3 +494,91 @@ html[data-mode="light"] { --rp-chipStrong: rgba(255,255,255,.85); }
 html[data-mode="dark"] { --rp-chipStrong: rgba(255,255,255,.10); }
 .th-art { position: relative; width: 100%; height: 100%; }
 .diag:focus { outline: none; }
+
+/* ------------------------------------------------------------------ page: zoomed (and very small) viewports
+   Zoom shrinks the page view's CSS viewport: 200% in a default window is about 640 x 350. The breakpoints
+   below are under the smallest window at 100% (820 x 466), so the canvas layout is untouched there. Screens
+   scroll; nothing may overlap or need a horizontal scroll. */
+/* the window background is drawn in window pixels by every view: undo the zoom so the seam stays invisible */
+.view-page .bgfx { zoom: var(--rp-unzoom, 1); }
+.start, .error, .onb, .loading { overflow-x: hidden; }
+/* zoomed screens scroll: the scrollbars follow the dark theme */
+html[data-mode="dark"] .view-page { color-scheme: dark; }
+.why-t { min-width: 0; overflow-wrap: anywhere; }
+.onb-card { height: auto; min-height: 520px; }
+
+/* the footer is a reminder, not content: it goes before it can cover any */
+@media (max-width: 760px), (max-height: 420px) {
+  .view-page .footer { display: none; }
+  .start, .onb { height: 100%; }
+}
+
+@media (max-height: 420px) {
+  /* My routers: the heading scrolls away with the grid instead of squeezing it */
+  .routers { display: block; overflow-y: auto; padding-top: 18px; }
+  .routers .grid { overflow: visible; padding-bottom: 24px; }
+}
+
+@media (max-width: 760px) {
+  .start { padding-top: 80px; }
+  .hero-card { padding: 120px 20px 22px; }
+  .start h1 { font-size: 30px; }
+  .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .routers { padding-inline: 20px; }
+  .routers-head { flex-wrap: wrap; }
+  .routers-head .t { flex: 1 1 100%; }
+  .routers-head h1 { font-size: 28px; }
+  .search { flex: 1 1 180px; width: auto; }
+  .grid { margin-inline: -12px; padding-inline: 12px; }
+
+  .settings { flex-direction: column; gap: 14px; padding: 16px 16px 0; overflow-y: auto; }
+  .set-nav { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .set-nav h1 { flex-basis: 100%; margin: 0 0 6px 4px; font-size: 24px; }
+  .set-body { flex: none; overflow: visible; }
+  .card-head { flex-wrap: wrap; gap: 4px 12px; }
+  .set-row .t, .signin .t { min-width: 0; overflow-wrap: anywhere; }
+  .hero-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .seg { flex-wrap: wrap; }
+
+  .onb-card { padding-inline: 24px; }
+  .onb-body h1, .onb-body h1.big { font-size: 28px; }
+  .save-row { flex-wrap: wrap; }
+  .save-row label { flex: 1 1 100%; }
+  .icon-row { flex-wrap: wrap; }
+
+  .loading { padding-inline: 12px; }
+  .loading h1 { font-size: 24px; text-align: center; }
+  .stages { box-sizing: border-box; max-width: 100%; }
+
+  .error h1 { font-size: 26px; }
+  .err-card { padding-inline: 20px; }
+  .tip { flex-wrap: wrap; }
+  .tip .t { flex: 1 1 200px; min-width: 0; }
+  .err-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 620px) {
+  .feats, .why { grid-template-columns: minmax(0, 1fr); }
+  .type-row { flex-wrap: wrap; }
+  .creds-fields { flex-wrap: wrap; }
+  .creds-fields .field { flex: 1 1 180px; width: auto; }
+  .theme-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .found-row { gap: 8px; padding: 0 10px; }
+  .found-row .ip { width: auto; }
+  .found-list .found-row, .scan-panel .found-row { height: auto; min-height: 46px; flex-wrap: wrap; row-gap: 2px; padding-block: 6px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ipfield { padding-inline-start: 12px; gap: 8px; }
+  .ipfield > svg { display: none; }
+  .loading-art { width: 100%; }
+}
+
+@media (max-width: 440px) {
+  .hero-slot, .onb-hero { inset-inline-start: 0; margin-inline-start: 0; width: 100%; }
+  .hero-card { padding-inline: 14px; }
+  .minis, .grid { grid-template-columns: minmax(0, 1fr); }
+}

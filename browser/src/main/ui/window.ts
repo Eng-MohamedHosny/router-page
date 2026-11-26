@@ -179,6 +179,7 @@ export class AppWindow {
     this.ui = [chrome, page, overlay];
     s.compat.setViewBackground(this.overlayView, '#00000000');
     this.applyBackground();
+    this.wireZoom(this.pageView.webContents);
 
     const host_: OverlayHost = {
       send: (request) => {
@@ -982,15 +983,7 @@ export class AppWindow {
       if (/^https?:/i.test(url)) tab.owner.separatedFrom(wc, 'after navigation');
     });
     wc.on('dom-ready', () => this.applyZoom(wc));
-    // Ctrl + mouse wheel: Electron only reports it, the page does not zoom by itself. One notch is
-    // reported twice, so a repeat right away is the same notch.
-    let wheelAt = 0;
-    wc.on('zoom-changed', (_e: Event, direction: string) => {
-      const now = Date.now();
-      if (now - wheelAt < WHEEL_REPEAT_MS) return;
-      wheelAt = now;
-      tab.owner.zoom(direction === 'in' ? 1 : -1, 'input');
-    });
+    this.zoomOnWheel(wc, () => tab.owner);
     wc.on('did-navigate-in-page', (_e: Event, url: string, isMainFrame: boolean) => {
       if (isMainFrame) navigated(url);
     });
@@ -1002,7 +995,30 @@ export class AppWindow {
     wc.on('before-input-event', (e: Event, input: Input) => tab.owner.onKey(e, input, wc));
   }
 
-  /** The app-wide zoom applies to router pages. Needs no window: it is only the settings value. */
+  /**
+   * The app's own screens (the page view) follow the same zoom as router pages; the chrome and overlay views
+   * never do. Chromium keys the zoom of a file: URL by the whole URL, so zooming page.html leaves them alone.
+   */
+  private wireZoom(page: WebContents): void {
+    page.on('dom-ready', () => this.applyZoom(page));
+    this.zoomOnWheel(page, () => this);
+  }
+
+  /**
+   * Ctrl + mouse wheel: Electron only reports it, the page does not zoom by itself. One notch is reported
+   * twice, so a repeat right away is the same notch.
+   */
+  private zoomOnWheel(wc: WebContents, owner: () => AppWindow): void {
+    let wheelAt = 0;
+    wc.on('zoom-changed', (_e: Event, direction: string) => {
+      const now = Date.now();
+      if (now - wheelAt < WHEEL_REPEAT_MS) return;
+      wheelAt = now;
+      owner().zoom(direction === 'in' ? 1 : -1, 'input');
+    });
+  }
+
+  /** One app-wide zoom for router pages and the app's screens. Needs no window: it is only the settings value. */
   private applyZoom(wc: WebContents | undefined): void {
     if (wc && !wc.isDestroyed()) wc.setZoomFactor(this.s.settings.get().zoomPercent / 100);
   }
@@ -1276,18 +1292,15 @@ export class AppWindow {
   // ---------------------------------------------------------------- browser actions
 
   /**
-   * Zoom applies to router pages. The menu shows the value itself, so feedback is only needed for the
-   * keyboard and the wheel, and whenever there is no router page on screen to show the change.
+   * Zooms router pages and the app's own screens. The menu shows the value itself, so only the keyboard and
+   * the wheel say it in a toast.
    */
   zoom(delta: -1 | 0 | 1, source: 'menu' | 'input' = 'menu'): void {
     const current = this.s.settings.get().zoomPercent;
     const { zoomPercent } = this.s.settings.apply({ zoomPercent: delta === 0 ? 100 : current + delta * 10 });
-    const tab = this.active();
-    const onRouterPage = !!tab && this.kindOf(tab) === 'router';
     const open = this.overlay.kind;
-    if (open !== null && open !== 'toast' && open !== 'mainMenu') return; // never queue it behind a dialog or find
-    if (!onRouterPage) this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}% — for router pages` });
-    else if (source === 'input' && open !== 'mainMenu') this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}%` });
+    // never queue it behind a dialog or find; the open menu already shows the value
+    if (source === 'input' && (open === null || open === 'toast')) this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}%` });
   }
 
   fullscreen(): void {
@@ -1353,6 +1366,7 @@ export class AppWindow {
   /** App-wide settings changed. */
   onSettings(): void {
     this.applyBackground();
+    this.applyZoom(this.pageView.webContents);
     for (const t of this.tabs) this.applyZoom(this.routerContents(t));
     this.emit('settings.onChange', this.s.settings.get());
   }

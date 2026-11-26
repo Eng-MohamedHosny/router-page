@@ -203,5 +203,13 @@ export class RouterStore {
 }
 
 function toPublic(r: RouterRecord): SavedRouter {
-  return { id: r.id, name: r.name, ip: r.ip, icon: r.icon, creds: !!r.secret, user: r.secret ? r.user : '' };
+  return {
+    id: r.id,
+    name: r.name,
+    ip: r.ip,
+    icon: r.icon,
+    creds: !!r.secret,
+    user: r.secret ? r.user : '',
+    ...(r.secret && r.binding?.scheme === 'http' ? { unencrypted: true } : {}),
+  };
 }

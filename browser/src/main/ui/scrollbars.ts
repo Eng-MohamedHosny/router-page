@@ -44,7 +44,8 @@ export function styleRouterScrollbars(wc: WebContents, log: (m: string) => void)
   };
   const dark = (run: (code: string) => Promise<unknown>): Promise<boolean> => run(IS_DARK).then(Boolean, () => false);
   wc.on('dom-ready', () => {
-    void dark((code) => wc.executeJavaScript(code))
+    // mainFrame, not wc.executeJavaScript: that one waits for the whole page to stop loading
+    void dark((code) => wc.mainFrame.executeJavaScript(code))
       .then((isDark) => (wc.isDestroyed() ? undefined : wc.insertCSS(routerScrollbarCss(isDark), { cssOrigin: 'user' })))
       .catch(failed);
   });

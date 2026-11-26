@@ -51,6 +51,8 @@ export class DragPreview {
   /** the content the document shows (serialised), so a frame that changes nothing writes nothing */
   private written = '';
   private writing = false;
+  /** where the window was last put, so a still cursor moves nothing */
+  private placed = '';
   private data: (PreviewTab & { action: DragAction }) | undefined;
   /** the window whose tab is being dragged */
   owner: object | undefined;
@@ -101,6 +103,7 @@ export class DragPreview {
     this.loaded = false;
     this.written = '';
     this.writing = false;
+    this.placed = '';
     if (win && !win.isDestroyed()) win.destroy();
   }
 
@@ -189,6 +192,7 @@ export class DragPreview {
       this.loaded = false;
       this.written = '';
       this.writing = false;
+      this.placed = '';
       this.win = this.create();
     }
     const win = this.win;
@@ -196,8 +200,11 @@ export class DragPreview {
     const size = this.size;
     const at = previewPosition(f.cursor, PREVIEW_CARD, screen.getDisplayNearestPoint(f.cursor).workArea);
     const pad = this.solid ? 0 : SHADOW;
+    const bounds = { x: at.x - pad, y: at.y - pad, ...size };
+    const placed = JSON.stringify(bounds);
     // setBounds (not setPosition): across screens of different scale the size would otherwise drift
-    win.setBounds({ x: at.x - pad, y: at.y - pad, ...size });
+    if (placed !== this.placed) win.setBounds(bounds);
+    this.placed = placed;
     if (!this.loaded) return;
     const settings = this.s.settings.get();
     const content = JSON.stringify({
@@ -218,6 +225,11 @@ export class DragPreview {
       .then(() => {
         if (this.win === win && this.written === content) this.writing = false;
       })
-      .catch((e) => this.s.log(`drag preview: ${(e as Error).message}`));
+      .catch((e) => {
+        if (this.win !== win) return; // destroyed on the way: the drag is over
+        this.written = '';
+        this.writing = false;
+        this.s.log(`drag preview: ${(e as Error).message}`);
+      });
   }
 }

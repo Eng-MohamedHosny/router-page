@@ -5,7 +5,7 @@ import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
 import { S } from '../lib/strings';
-import { addFound, type Ctx, footer, runScan, savedFor } from './ctx';
+import { type Ctx, footer, runScan, savedFor } from './ctx';
 
 // ------------------------------------------------------------------ loading
 export function loadingScreen(c: Ctx): Node[] {
@@ -178,6 +178,12 @@ export function onboardingScreen(c: Ctx): Node[] {
   const found = (c.st.scan ?? []).slice(0, 3);
   const typed = (ui.obIp ?? '').trim();
   const chosenIp = typed || (found[ui.sel]?.ip ?? '');
+  const savedAt = (ip: string) => c.st.routers.find((r) => r.ip === ip);
+  // step 3 with a device that is saved already: there is nothing left to save, so it opens from here
+  const known = step === 3 ? savedAt(chosenIp) : undefined;
+  const leave = (open: () => void) => { void bridge.settings.set({ onboardingDone: true }); open(); };
+  // "Skip" leads to the saving step, so it goes nowhere near it when the chosen device is saved already
+  const skip = () => { if (savedAt(chosenIp)) leave(() => bridge.nav.showPage('start')); else go(4); };
   const go = (n: number) => { ui.step = n; ui.err = ''; c.render(); };
   if (step === 3 && !ui.scan) runScan(c);
   const scanning = ui.scan === 'busy';
@@ -198,7 +204,8 @@ export function onboardingScreen(c: Ctx): Node[] {
     window.setTimeout(() => { if (c.st.ui === ui && c.st.route.page === 'onboarding' && ui.step === 5) bridge.nav.openRouter(res.router.id); }, 2600);
   };
   const next = () => {
-    if (step < 4) go(step + 1);
+    if (known) leave(() => bridge.nav.openRouter(known.id));
+    else if (step < 4) go(step + 1);
     else if (step === 4) void finish();
     else if (ui.savedId) bridge.nav.openRouter(ui.savedId);
   };
@@ -219,18 +226,22 @@ export function onboardingScreen(c: Ctx): Node[] {
     body = [h('h1', null, S.ob3Title), h('p', { class: 'lead' }, S.ob3Lead),
       h('div', { class: 'found-list', role: 'radiogroup', 'aria-label': S.ob3Title },
         scanning ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
-        : found.length ? found.map((f, i) => {
-            const saved = savedFor(c.st, f);
-            return h('div', { class: 'found-item' },
-              h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
-                h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, saved?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null),
-              saved ? null : addFound(f));
-          })
+        : found.length ? found.map((f, i) =>
+            h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), 'data-k': 'ob-found-' + f.ip, onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
+              h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, savedFor(c.st, f)?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null))
         : h('div', { class: 'found-note' }, S.ob3None)),
-      h('div', { class: 'type-row' }, h('label', { for: 'ob-ip' }, S.ob3Type),
-        h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip', onInput: (e: Event) => { ui.obIp = (e.target as HTMLInputElement).value; } }),
-        h('button', { class: 'btn-secondary rescan', disabled: scanning, 'data-k': 'ob-rescan', onClick: rescan },
-          scanning ? icon('spinner', 13, 3, { class: 'spin' }) : icon('reload', 14, 2.4), scanning ? S.scanning : S.scanAgain))];
+      h('div', { class: 'type-ip' },
+        h('div', { class: 'type-head' },
+          h('label', { class: 'lbl', for: 'ob-ip' }, S.ob3Type),
+          h('button', { class: 'chip find-btn rescan', disabled: scanning, 'data-k': 'ob-rescan', onClick: rescan },
+            scanning ? icon('spinner', 13, 3, { class: 'spin' }) : icon('reload', 13, 2.4), scanning ? S.scanning : S.scanAgain)),
+        h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip',
+          onInput: (e: Event) => {
+            ui.obIp = (e.target as HTMLInputElement).value;
+            // redraw only when the typed text changes what is selected or what the main button does
+            const now = ui.obIp.trim();
+            if (!!now !== !!typed || savedAt(now || (found[ui.sel]?.ip ?? ''))?.id !== known?.id) c.render();
+          } }))];
   } else if (step === 4) {
     body = [h('h1', null, S.ob4Title), h('p', { class: 'lead', style: { 'margin-top': '8px' } }, S.ob4Lead),
       h('div', { class: 'save-row' },
@@ -253,11 +264,12 @@ export function onboardingScreen(c: Ctx): Node[] {
       h('div', { class: 'onb-glow', 'aria-hidden': 'true' }),
       c.art('hero', c.st.settings.hero, 'hero', 'onb-hero'),
       h('div', { class: 'onb-step' }, step <= 4 ? S.stepOf(step) : S.done),
-      h('button', { class: 'onb-skip', style: { visibility: step <= 3 ? 'visible' : 'hidden' }, onClick: () => go(4) }, S.skip),
+      h('button', { class: 'onb-skip', style: { visibility: step <= 3 ? 'visible' : 'hidden' }, onClick: skip }, S.skip),
       h('div', { class: 'onb-body', 'aria-live': 'polite' }, body),
       h('div', { class: 'onb-nav' },
         h('button', { class: ['btn-secondary', !(step > 1 && step < 5) && 'hidden'], onClick: () => go(Math.max(1, step - 1)) }, S.back),
         ui.err ? h('span', { class: 'dlg-actions' }, h('span', { class: 'err', role: 'alert' }, ui.err))
           : h('div', { class: 'dots', 'aria-hidden': 'true' }, [1, 2, 3, 4].map((n) => h('span', { class: [n <= step && 'reached', n === Math.min(step, 4) && 'now'] }))),
-        h('button', { class: 'btn-primary', onClick: next }, S.obNext[step - 1], icon('arrow', 16, 2.2))))), footer()];
+        h('button', { class: 'btn-primary onb-next', onClick: next },
+          h('span', { class: 't' }, known ? S.obOpenSaved(known.name) : S.obNext[step - 1]), icon('arrow', 16, 2.2))))), footer()];
 }

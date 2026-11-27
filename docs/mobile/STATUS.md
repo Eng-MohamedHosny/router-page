@@ -51,3 +51,16 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - 11/11 node tests pass; both `--check` runs are OK.
   - Note: the desktop `router-shims.ts` is now only a probe (no IE shims), so `ie-shims.js` (probe off) is currently a no-op. That's faithful to the desktop.
 - **Merged** Neon's platform research (`c36d242`), folded into plan §17. M0 was told: proxy-auth host is "127.0.0.1" with no port, wss rides the auth cache, webkit 1.18.0, no ACCESS_LOCAL_NETWORK while targetSdk is 36. **Owner action:** a Google Play Console account ($25 once) before January 2027, for developer verification.
+
+## Round 2: M0 merged, M1 started (2026-11-27)
+- **M0 merged** (`d8933f8`): all 7 gates PASS (`docs/mobile/m0-findings.md`).
+  - My gate after the merge: 30/30 JVM tests, the release APK at 1.65 MB, both tool `--check`s OK.
+  - I checked the real-router screenshots myself: the HG531 login on API 24 and the ZyXEL login on API 36 both render.
+- **API 24 note:** the stock API 24 image ships WebView 53, so testing used WebView 113 installed into the `rp-api24` AVD. The "WebView too old" screen is still untested.
+- **AVDs** live in `F:\DevCaches\rp-avd`. Only one emulator at a time (the PC has under 3 GB free RAM).
+- **Still open from M0:** the HG531 on the owner's own phone (read-only).
+- **M1 split:**
+  - **M1-A, Sonnet: the proxy core** (framing, network binding/VPN lockdown, typed `X-RouterPage-Error` codes, SignInPin, WS idle timeout, the mock suite). Thread `thread:delegated-task:command%3Amcp%3A4d474815-bc0d-449b-b569-3e4ca4b3d407%3Adelegate-task%3Aa880a7db-0fbb-495f-a9ae-16b08606f6d2`.
+  - **M1-B, Neon: the WebView layer** (`shouldInterceptRequest` pre-filter, external links, settings incl. autofill off, child windows, `onRenderProcessGone`, manifest/backups, release log redaction, error mapping). Thread `thread:delegated-task:command%3Amcp%3A4d474815-bc0d-449b-b569-3e4ca4b3d407%3Adelegate-task%3A25093888-b567-40ae-9ee0-438055f31037`.
+  - Afterwards I wire the A/B APIs into `App.kt`.
+  - The Play internal-track scan waits for the owner's Play Console account.

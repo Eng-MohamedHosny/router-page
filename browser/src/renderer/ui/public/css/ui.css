@@ -107,27 +107,9 @@ input:focus-visible { outline: none; }
 .chip svg, .add-found svg { flex: none; color: var(--rp-accent); }
 .chip.find-btn, .add-found { color: var(--rp-accent); font-weight: 700; }
 .chip.find-btn { margin-inline-start: auto; }
-/* The scan chips ("Find my router" / "Scan again", "Add router") keep the chip's glass edge and carry soft colour
-   clouds inside, like the start page's background: three feathered radial blobs on a pseudo-element under the
-   label, clipped to the rounded shape. They drift while hovered (paused otherwise, so they never jump back). */
-.chip.find-btn, .add-found { position: relative; overflow: hidden; isolation: isolate; }
-.chip.find-btn::before, .add-found::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: radial-gradient(closest-side, var(--rp-cloudA), transparent), radial-gradient(closest-side, var(--rp-cloudB), transparent), radial-gradient(closest-side, var(--rp-cloudC), transparent);
-  background-repeat: no-repeat; background-size: 85% 230%, 80% 220%, 60% 190%; background-position: -45% 60%, 150% 30%, 55% 118%;
-  animation: rp-drift 7s ease-in-out infinite paused; }
-.chip.find-btn:hover:not(:disabled)::before, .add-found:hover:not(:disabled)::before { animation-play-state: running; }
-@keyframes rp-drift {
-  0%, 100% { background-position: -45% 60%, 150% 30%, 55% 118%; }
-  25% { background-position: 40% 30%, 120% 85%, -20% 20%; }
-  50% { background-position: 140% 45%, -30% 65%, 40% -20%; }
-  75% { background-position: 70% 85%, 20% 20%, 120% 60%; }
-}
-/* cloud colours per theme: the accent, the start page's light-blue / teal tint, and a third between them */
-html[data-theme="sky"][data-mode="light"], html[data-theme="midnight"][data-mode="light"], html:not([data-theme]) { --rp-cloudA: rgba(10,124,194,.30); --rp-cloudB: rgba(0,196,204,.34); --rp-cloudC: rgba(110,120,255,.22); }
-html[data-theme="sky"][data-mode="dark"] { --rp-cloudA: rgba(92,198,255,.34); --rp-cloudB: rgba(60,225,200,.24); --rp-cloudC: rgba(140,130,255,.28); }
-html[data-theme="midnight"][data-mode="dark"] { --rp-cloudA: rgba(70,130,255,.46); --rp-cloudB: rgba(0,200,210,.30); --rp-cloudC: rgba(140,110,255,.28); }
-html[data-theme="violet"][data-mode="light"] { --rp-cloudA: rgba(91,61,245,.28); --rp-cloudB: rgba(64,170,235,.38); --rp-cloudC: rgba(190,90,230,.20); }
-html[data-theme="violet"][data-mode="dark"] { --rp-cloudA: rgba(140,110,255,.46); --rp-cloudB: rgba(64,190,235,.32); --rp-cloudC: rgba(200,100,235,.26); }
+/* "Add router" on a found device: the look of a selected row (accent edge on the soft accent tint) */
+.add-found { border-color: var(--rp-accent); background: var(--rp-soft); }
+.add-found:hover { background: var(--rp-hover); }
 .switch { width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; justify-content: flex-start; background: var(--rp-track); transition: background .2s; }
 .switch[aria-checked="true"] { background: var(--rp-accent); justify-content: flex-end; }
 .switch span { width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
@@ -511,11 +493,11 @@ html[data-theme="violet"][data-mode="dark"] { --rp-cloudA: rgba(140,110,255,.46)
 .rp-lowres .glass, .rp-lowres .mini, .rp-lowres .search, .rp-lowres .addr, .rp-lowres .tabs, .rp-lowres .toolbar, .rp-lowres .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .rp-lowres .glass, .rp-lowres .mini { background: var(--rp-dialog); }
 .rp-lowres .bgfx { display: none; }
-.rp-lowres *:not(.spin), .rp-lowres .chip::before, .rp-lowres .add-found::before { animation: none !important; }
+.rp-lowres *:not(.spin) { animation: none !important; }
 .rp-lowres .p-boot b, .rp-lowres .p-chase b, .rp-lowres .p-traffic b { opacity: .55; }
 .rp-lowres .p-boot i, .rp-lowres .p-traffic i { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  *:not(.spin), .chip::before, .add-found::before { animation: none !important; transition: none !important; }
+  *:not(.spin) { animation: none !important; transition: none !important; }
   .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover { transform: none; }
 }
 

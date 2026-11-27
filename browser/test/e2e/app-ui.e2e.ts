@@ -344,24 +344,10 @@ test('start page: "Find my router" scans and a result opens the device', async (
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('Home router 2');
   await expect(page.locator('.scan-panel .found-row').first()).toContainText('TLS 1.0');
   await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
-  // the colour clouds inside the chip drift under the pointer only, and are static in low-resource mode; the
-  // chip keeps the same glass edge as the other chips
-  const chip = page.getByRole('button', { name: 'Scan again' });
-  const clouds = () => chip.evaluate((el) => {
-    const s = getComputedStyle(el, '::before');
-    return { blobs: s.backgroundImage.split('radial-gradient').length - 1, animation: s.animationName, state: s.animationPlayState };
-  });
+  // the scan chip is a plain glass chip, the same edge as the other chips
   const border = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopColor);
   await page.mouse.move(2, 2);
   expect(await border('.chip.find-btn')).toBe(await border('.chip:not(.find-btn)'));
-  const lowres = await page.locator('html').evaluate((el) => el.classList.contains('rp-lowres'));
-  expect(await clouds()).toMatchObject({ blobs: 3, animation: lowres ? 'none' : 'rp-drift' });
-  if (!lowres) expect((await clouds()).state).toBe('paused');
-  await chip.hover();
-  if (!lowres) expect((await clouds()).state).toBe('running');
-  await page.locator('html').evaluate((el) => el.classList.add('rp-lowres'));
-  expect(await clouds()).toMatchObject({ blobs: 3, animation: 'none' });
-  await page.locator('html').evaluate((el, was) => el.classList.toggle('rp-lowres', was), lowres);
   await page.locator('.scan-panel .found-row').first().click();
   await ui.waitView('router');
 });

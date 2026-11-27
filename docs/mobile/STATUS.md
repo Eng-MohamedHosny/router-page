@@ -30,3 +30,9 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - start developer verification;
   - generate the release key.
 - Next: M0 spike (hard gates in §14).
+
+## Round 1: M0 spike (started 2026-11-27)
+- The owner said go. Delegated to Sonnet 5.5 (high) in a worktree: thread `thread:delegated-task:command%3Amcp%3Ab0308beb-6aea-4585-8127-7b30f42b1b0d%3Adelegate-task%3A76c7ce24-ec59-4871-8144-e749c4934dfc`.
+- The output goes to `docs/mobile/m0-findings.md`, one PASS/FAIL per gate.
+- The owner accepted Chrome-style mobile tabs (a tab-count button, a switcher grid, new tab = the start page, 4 tabs max, 2 on low-RAM phones). `docs/mobile/design-brief.md` went to Claude Design; screens are expected for M2.
+- Provisional applicationId: `io.github.engmohamedhosny.routerpage`. The owner still has to confirm it.

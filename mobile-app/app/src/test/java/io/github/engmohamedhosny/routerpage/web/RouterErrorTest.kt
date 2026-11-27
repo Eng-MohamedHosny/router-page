@@ -1,6 +1,7 @@
 package io.github.engmohamedhosny.routerpage.web
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,6 +20,7 @@ class RouterErrorTest {
             "pin-mismatch",
             "vpn-lockdown",
             "no-lan-network",
+            "bad-response",
         )
         for (code in codes) {
             val error = RouterError.fromProxyHeaders(mapOf("X-RouterPage-Error" to code))
@@ -59,5 +61,44 @@ class RouterErrorTest {
         assertEquals("timeout", RouterError.fromWebViewError(-8).code)
         assertEquals("tls-handshake", RouterError.fromWebViewError(-11).code)
         assertEquals("webview-error--99", RouterError.fromWebViewError(-99).code)
+    }
+
+    @Test
+    fun `main-frame load error prefers proxy errorFor lookup over generic WebView tunnel error`() {
+        val fromProxy = RouterError.resolveMainFrameLoadError(-6) { "vpn-lockdown" }
+        assertEquals("vpn-lockdown", fromProxy.code)
+        assertTrue(fromProxy.explanation.contains("VPN", ignoreCase = true))
+
+        val badResponse = RouterError.resolveMainFrameLoadError(-7) { "bad-response" }
+        assertEquals("bad-response", badResponse.code)
+
+        val fallback = RouterError.resolveMainFrameLoadError(-6) { null }
+        assertEquals("unreachable", fallback.code)
+    }
+
+    @Test
+    fun `main-frame HTTP error prefers header over errorFor and preserves ordinary router errors`() {
+        var lookupCalled = false
+        val fromHeader = RouterError.resolveMainFrameHttpError(mapOf("X-RouterPage-Error" to "bad-response")) {
+            lookupCalled = true
+            "timeout"
+        }
+        assertEquals("bad-response", fromHeader?.code)
+        assertFalse("errorFor should not be queried when header is present", lookupCalled)
+
+        val fromLookup = RouterError.resolveMainFrameHttpError(mapOf("Content-Type" to "text/plain")) { "no-lan-network" }
+        assertEquals("no-lan-network", fromLookup?.code)
+
+        val ordinaryRouter401 = RouterError.resolveMainFrameHttpError(mapOf("WWW-Authenticate" to "Basic")) { null }
+        assertNull(ordinaryRouter401)
+    }
+
+    @Test
+    fun `effectivePort defaults by scheme when port is unset`() {
+        assertEquals(80, RouterError.effectivePort("http", -1))
+        assertEquals(443, RouterError.effectivePort("https", -1))
+        assertEquals(443, RouterError.effectivePort("HTTPS", 0))
+        assertEquals(8443, RouterError.effectivePort("https", 8443))
+        assertEquals(18080, RouterError.effectivePort("http", 18080))
     }
 }

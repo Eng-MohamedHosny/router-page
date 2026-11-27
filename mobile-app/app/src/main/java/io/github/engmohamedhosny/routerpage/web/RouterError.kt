@@ -1,8 +1,9 @@
 package io.github.engmohamedhosny.routerpage.web
 
 /**
- * Maps proxy `X-RouterPage-Error` response headers and WebView main-frame load errors to a stable
- * error code + one-line English explanation. Full designed error screens arrive in M2.
+ * Maps proxy `X-RouterPage-Error` response headers, proxy `errorFor(host, port)` failure lookups,
+ * and WebView main-frame load errors to a stable error code + one-line English explanation. Full
+ * designed error screens arrive in M2.
  */
 data class RouterError(
     val code: String,
@@ -31,7 +32,14 @@ data class RouterError(
             "pin-mismatch" to "The router's certificate changed unexpectedly during sign-in.",
             "vpn-lockdown" to "Your VPN is blocking access to the local network.",
             "no-lan-network" to "No Wi-Fi or Ethernet connection is available to reach the router.",
+            "bad-response" to "The router sent a malformed response that could not be safely read.",
         )
+
+        /** Default port when `Uri.port` is unspecified (`-1`). */
+        fun effectivePort(scheme: String?, port: Int): Int {
+            if (port in 1..65535) return port
+            return if (scheme.equals("https", ignoreCase = true)) 443 else 80
+        }
 
         /**
          * Reads `X-RouterPage-Error` (case-insensitively) from HTTP response headers. Returns
@@ -49,6 +57,23 @@ data class RouterError(
                 ?: "The local proxy could not complete the request ($code)."
             return RouterError(code = code, explanation = explanation)
         }
+
+        /**
+         * Resolves a main-frame `onReceivedHttpError`: prefers the `X-RouterPage-Error` response
+         * header, falling back to [fallbackCode] (from the proxy's `errorFor(host, port)` lookup)
+         * when the header is absent. Returns `null` when neither is present so ordinary router
+         * 401/404 pages remain visible.
+         */
+        fun resolveMainFrameHttpError(headers: Map<String, String>?, fallbackCode: () -> String?): RouterError? =
+            fromProxyHeaders(headers) ?: fromProxyCode(fallbackCode())
+
+        /**
+         * Resolves a main-frame `onReceivedError`: prefers [fallbackCode] from the proxy's
+         * `errorFor(host, port)` lookup (because Chromium strips headers from failed `CONNECT`
+         * responses and reports them only as tunnel errors), falling back to WebView's error code.
+         */
+        fun resolveMainFrameLoadError(errorCode: Int, fallbackCode: () -> String?): RouterError =
+            fromProxyCode(fallbackCode()) ?: fromWebViewError(errorCode)
 
         fun fromWebViewError(errorCode: Int): RouterError = when (errorCode) {
             ERROR_HOST_LOOKUP -> RouterError("dns", PROXY_EXPLANATIONS.getValue("dns"))

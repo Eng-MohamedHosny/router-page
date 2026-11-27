@@ -25,6 +25,7 @@ class RouterClient(
     private val onMainFrameError: (WebView, String, RouterError) -> Unit = { _, _, _ -> },
     private val onRenderProcessGoneCallback: (WebView, Boolean) -> Unit = { _, _ -> },
     private val onPageStartedFallbackShims: (WebView) -> Unit = {},
+    private val errorFor: (host: String, port: Int) -> String? = { _, _ -> null },
 ) : WebViewClient() {
 
     @Volatile
@@ -130,20 +131,24 @@ class RouterClient(
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-        RpLog.event("load.error") {
-            "load error ${redacted(request.url.toString())} main=${request.isForMainFrame}: " +
-                "${error.errorCode} ${error.description}"
-        }
         if (request.isForMainFrame) {
-            val mapped = RouterError.fromWebViewError(error.errorCode)
+            val mapped = RouterError.resolveMainFrameLoadError(error.errorCode) { lookupProxyErrorCode(request.url) }
+            RpLog.event("load.error.${mapped.code}") {
+                "load error ${redacted(request.url.toString())} main=true code=${mapped.code}: " +
+                    "${error.errorCode} ${error.description}"
+            }
             onStatus("Error: ${mapped.code}")
             onMainFrameError(view, request.url.toString(), mapped)
+        } else {
+            RpLog.event("load.error") {
+                "load error ${redacted(request.url.toString())} main=false: ${error.errorCode} ${error.description}"
+            }
         }
     }
 
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
         val proxyError = if (request.isForMainFrame) {
-            RouterError.fromProxyHeaders(errorResponse.responseHeaders)
+            RouterError.resolveMainFrameHttpError(errorResponse.responseHeaders) { lookupProxyErrorCode(request.url) }
         } else {
             null
         }
@@ -167,6 +172,12 @@ class RouterClient(
         }
         onRenderProcessGoneCallback(view, detail.didCrash())
         return true
+    }
+
+    private fun lookupProxyErrorCode(uri: Uri): String? {
+        val host = uri.host?.let(IpLiteralClassifier::normalizeHost)?.takeIf { it.isNotEmpty() } ?: return null
+        val port = RouterError.effectivePort(uri.scheme, uri.port)
+        return errorFor(host, port)
     }
 
     private fun redacted(url: String): String = redactUrl(url)

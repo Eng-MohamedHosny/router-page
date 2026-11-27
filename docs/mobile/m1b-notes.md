@@ -30,8 +30,8 @@
    - Added `RpLog.event(code) { detail }` so release builds never invoke `detail` and emit only validated coarse event codes.
    - Added release redaction to `RpLog.i(message)` (used by `App.kt` → `ProxyServer` and `CredentialChannel.kt`): in release builds, known proxy/app/channel messages are reduced to fixed allowlisted coarse codes and any unrecognized freeform string is suppressed (`null`), guaranteeing hosts, IPs, ports, URLs, paths, cipher names, realms, and page titles never appear in release logcat. Debug builds keep full detail.
 8. **Error mapping (`web/RouterError.kt`, `web/RouterClient.kt`, `MainActivity.kt`, `ui/DebugScreen.kt`)**
-   - Reads `X-RouterPage-Error` (case-insensitively) on main-frame `onReceivedHttpError` and renders a plain error panel (`code` + one-line English explanation + Retry/Dismiss) for all 8 proxy error codes (`out-of-scope`, `dns`, `unreachable`, `timeout`, `tls-handshake`, `pin-mismatch`, `vpn-lockdown`, `no-lan-network`, plus unknown fallback). Normal router HTTP errors without the header (e.g. router 401/404) are not covered up.
-   - Main-frame `onReceivedError` maps `WebViewClient.ERROR_*` codes into the same panel.
+   - Reads `X-RouterPage-Error` (case-insensitively) on main-frame `onReceivedHttpError` and renders a plain error panel (`code` + one-line English explanation + Retry/Dismiss) for all 9 proxy error codes (`out-of-scope`, `dns`, `unreachable`, `timeout`, `tls-handshake`, `pin-mismatch`, `vpn-lockdown`, `no-lan-network`, `bad-response`, plus unknown fallback). Normal router HTTP errors without the header or a matching proxy failure (e.g. router 401/404) are not covered up.
+   - `RouterClient` accepts an injectable `errorFor: (host: String, port: Int) -> String?` lambda (default `{ _, _ -> null }`, no proxy import). Both main-frame `onReceivedError` (where Chromium hides failed `CONNECT` response headers) and main-frame `onReceivedHttpError` (when `X-RouterPage-Error` is missing) query `errorFor(normalizedHost, effectivePort)` before falling back to `WebViewClient.ERROR_*` mapping.
    - Tracks `pageErrorUrl` so Chromium's `onReceivedHttpError` → `onPageStarted` (same URL) sequence does not immediately wipe the error panel.
 
 ---
@@ -52,8 +52,7 @@ Even with every Android/WebView API above active **before** `WebView` constructi
 ---
 
 ## Needs from the proxy (M1-A)
-1. **`X-RouterPage-Error` header contract:** Emit `X-RouterPage-Error: <code>` with one of `out-of-scope | dns | unreachable | timeout | tls-handshake | pin-mismatch | vpn-lockdown | no-lan-network` on HTTP error responses (`403`/`502`/`504`, etc.) for main-frame requests.
-   - **Important note on `CONNECT` vs HTTPS main-frame errors:** When a `CONNECT` tunnel fails before downstream TLS (e.g. `tls-handshake`, `pin-mismatch`, `vpn-lockdown`, `unreachable`, `timeout`, `dns`, `out-of-scope`), Chromium surfaces a `CONNECT` non-200 response as `onReceivedError(ERROR_CONNECT / ERR_TUNNEL_CONNECTION_FAILED)` rather than `onReceivedHttpError` (Chromium strips custom headers from `CONNECT` error responses). If M1-A wants `onReceivedHttpError` to receive `X-RouterPage-Error` for HTTPS failures as well as HTTP failures, the proxy will need to either return the HTTP error response **inside** the downstream MITM TLS tunnel (which M0 already establishes before dialling the router!) OR expose a side-channel lookup on `RouterTransport` (e.g. `lastConnectError(host, port)`) that `RouterClient.onReceivedError` can consult in M2.
+1. **Wire `errorFor` on merge:** `RouterClient` accepts `errorFor: (host: String, port: Int) -> String?` (default `{ _, _ -> null }`). Wire it to `proxy.lastFailure(host, port)?.error` when merging M1-A and M1-B so failed `CONNECT` refusals (whose response headers Chromium hides from `onReceivedError`) and any headerless main-frame HTTP errors resolve to the exact proxy error code (including `bad-response`).
 2. **Release logging alignment:** `App.kt` currently passes `RpLog::i` to `ProxyServer`. `RpLog.i` now automatically maps known M0 proxy log formats to coarse event codes and suppresses unrecognized freeform strings in release builds. As M1-A adds new proxy log lines, either emit them via `RpLog.event(code) { detail }` or note any new `log(...)` prefixes that should appear in release logcat.
 3. **Optional noise reduction for `content-autofill.googleapis.com`:** Since WebView 134 cannot be stopped from issuing `CONNECT content-autofill.googleapis.com:443` on form pages, the proxy will keep refusing it (4 retries per form load); M1-A may optionally keep refusing it silently without warning-level diagnostics.
 
@@ -61,7 +60,7 @@ Even with every Android/WebView API above active **before** `WebView` constructi
 
 ## Verification
 - **JVM unit tests + R8 release build (`./gradlew testDebugUnitTest assembleRelease`):**
-  - **54 tests, 0 failed, 0 skipped** (24 new tests in `src/test/.../web/`: `RequestPreFilterTest` 7, `NavigationPolicyTest` 5, `RouterErrorTest` 5, `RpLogRedactionTest` 4, `RenderCrashRecoveryTest` 2, `ChildWindowRegistryTest` 1; plus existing 30 tests).
+  - **57 tests, 0 failed, 0 skipped** (27 new tests in `src/test/.../web/`: `RouterErrorTest` 8, `RequestPreFilterTest` 7, `NavigationPolicyTest` 5, `RpLogRedactionTest` 4, `RenderCrashRecoveryTest` 2, `ChildWindowRegistryTest` 1; plus existing 30 tests).
   - `lintVitalRelease` passed; R8 release APK assembled (`1,671,479` bytes).
 - **Emulator smoke-check on `rp-api36` (Android 16, WebView `134.0.6998.135`) against JVM mock (`10.0.2.2:18443`) and a temporary scratch HTTP server (`10.0.2.2:18099`):**
   - JVM mock HTTPS page loads cleanly (`RPTEST summary` all `ok`: script, other-port-script, css, xhr, wss, page-messages).

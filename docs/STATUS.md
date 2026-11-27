@@ -146,3 +146,23 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - App icon (`browser/build/`, `npm run icon`). electron-builder now edits the exe (`signExecutable: false`), so the package is named "Router Page", not "Electron".
 - Owner to check by hand: the viewer's print button and the print dialog's title (packaged build).
 - Seen once more: Playwright often cannot launch a *packaged* exe here ("Process failed to launch"), with and without the exe edit. Normal launches were fine 8/8.
+
+## Round 5 (2026-11-27), merged; shared with testers
+- WS7 `t3/df3bcc54`:
+  - settings dedupe, gear icon, tour in General, About with author;
+  - print preview tab (Modern; Legacy keeps the native dialog);
+  - glow chips; app icon `build/icon.ico`.
+- Light mode is the default (`3b3c16a`).
+- ZyXEL "Duplicated login" (one admin session at a time) counts as 'busy': a notice, not a failure (`682b6ab`).
+- Gate: Modern and Legacy each 407 unit, Modern 127 e2e and Legacy 126 e2e. hg531 3/3.
+- Portable builds: `H:\Side Projects\RouterPage-release\{modern,legacy}`, shared on Drive via the folder "Router Page – test builds".
+- **Next (desktop):**
+  - collect the colleagues' router feedback;
+  - optional auto-logout on tab close (owner to decide);
+  - hero spin vs sway (owner to decide);
+  - Legacy print preview (memory trade-off);
+  - RAM optimisation;
+  - Electron 42 cold-start hang;
+  - auto-update;
+  - final portable vs installer.
+- **Mobile:** not started (`mobile-app/`). Its own orchestrator thread; see docs/ORCHESTRATION.md.

@@ -45,3 +45,8 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - No gate results recorded yet (`m0-findings.md` doesn't exist).
 - **Resumed 2026-11-27 15:41:** the implementer thread is running again on Sonnet. It was told to restart its emulators and mock, and to build on WIP `553b9b7`.
 - **Parallel (Neon):** `tools/copy-assets` (desktop sign-in models → `assets/signin/models.json`, IE shims → `assets/compat/`, with a drift check) and `tools/tokens-to-kotlin` (→ `ui/theme/Tokens.kt`). Thread `thread:delegated-task:command%3Amcp%3Ae71f5b96-c623-422f-9caf-9363903830db%3Adelegate-task%3Aabe3a61e-bf23-4fd5-95a0-3e7d44e709b6`.
+- **Merged** Neon's tools (`b377ec5`):
+  - `tools/copy-assets.mjs` → `assets/signin/models.json` (hg531, zyxel-spa, generic-form; origin placeholder `"__RP_ORIGIN__"` including its quotes) + `assets/compat/ie-shims.js` + `SOURCE.json` drift hashes;
+  - `tools/tokens-to-kotlin.mjs` → `ui/theme/Tokens.kt`.
+  - 11/11 node tests pass; both `--check` runs are OK.
+  - Note: the desktop `router-shims.ts` is now only a probe (no IE shims), so `ie-shims.js` (probe off) is currently a no-op. That's faithful to the desktop.

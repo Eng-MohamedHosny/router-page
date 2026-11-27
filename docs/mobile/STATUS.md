@@ -69,3 +69,11 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - Not wired into `App.kt` yet (that waits for M1-B), and NetworkCallback is unverified on a device.
   - Open: the API 24 emulator may have no virtual Wi-Fi, so it may need `DirectDialer` in debug builds.
 - **M3-core started (Sonnet):** the signin engine (registry, orchestrator, credential channel, 401, Vault, TOFU binding, SavedRouter repo), behind `PageDriver`/`PinControl` interfaces. Thread `thread:delegated-task:command%3Amcp%3Ab813949a-9dc4-4b2c-82af-859df8a58bca%3Adelegate-task%3Ab631dbdb-9958-4dfe-912e-7bdf41fc33d1`.
+- **M1-B merged** (`37de037`): pre-filter, external-link confirm, hardened settings (autofill off), child windows, render-gone recovery, manifest/backups, release log redaction, error panel.
+- **Wired A+B myself** (`32ca929`): `RouterTransport(context)` uses `NetworkTracker` + `LanDialer` (switchable to `DirectDialer` in debug via `rp.directDial`), `errorFor` → `proxy.lastFailure`, `signInPin` exposed.
+- **M3-core merged** (`98107d1`): the signin engine, 87 tests. No password in any evaluated script (spot-checked).
+- **Gate after the merges:** 225/225 JVM tests, release APK 1,687,863 bytes.
+- Committed the owner's design-brief edits (`a9e1631`): style = the final desktop boards only, Sky blue (less purple), Plus Jakarta Sans, tabs confirmed.
+- **Running now:**
+  - **M3-wire (Sonnet):** the signin engine into the WebView + a debug saved-routers UI + emulator tests against HG531/ZyXEL-like mocks + `docs/mobile/signin-manual-test.md`. Thread `thread:delegated-task:command%3Amcp%3A3be42c4a-ec7a-4beb-85bf-6edd6d275990%3Adelegate-task%3A6d6fdb04-ef9f-4fa3-9f02-c07bf732c604`.
+  - **Discovery (Neon):** `discovery/` Gateways + Prober + Check connection. Thread `thread:delegated-task:command%3Amcp%3A3be42c4a-ec7a-4beb-85bf-6edd6d275990%3Adelegate-task%3A528f6f11-9f20-4d34-afcd-8a16731c5445`.

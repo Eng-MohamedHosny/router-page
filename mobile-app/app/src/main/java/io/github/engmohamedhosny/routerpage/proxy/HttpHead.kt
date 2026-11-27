@@ -59,7 +59,9 @@ class HttpHead(val startLine: String, val headers: List<Header>) {
                     if (b == '\n'.code) break
                     line.write(b)
                 }
+                // A bare CR or a NUL must not survive into a message we write again.
                 return String(line.toByteArray(), Charsets.ISO_8859_1).removeSuffix("\r")
+                    .replace('\r', ' ').replace('\u0000', ' ')
             }
 
             var startLine = readLine() ?: return null
@@ -77,7 +79,9 @@ class HttpHead(val startLine: String, val headers: List<Header>) {
                 }
                 val colon = line.indexOf(':')
                 if (colon <= 0) continue // junk line from a quirky server: drop it
-                headers += Header(line.substring(0, colon).trim(), line.substring(colon + 1).trim())
+                val name = line.substring(0, colon).trim()
+                if (name.isEmpty() || name.any { it < ' ' || it == '\u007f' }) continue
+                headers += Header(name, line.substring(colon + 1).trim())
             }
             return HttpHead(startLine, headers)
         }

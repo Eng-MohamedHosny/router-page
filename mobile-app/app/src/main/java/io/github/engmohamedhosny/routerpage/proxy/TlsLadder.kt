@@ -7,13 +7,13 @@ import org.bouncycastle.tls.TlsFatalAlertReceived
 import org.bouncycastle.tls.crypto.TlsCrypto
 import java.io.IOException
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 data class RungAttempt(val rung: Int, val ok: Boolean, val millis: Long, val error: String? = null)
 
@@ -33,7 +33,11 @@ class UpstreamConnection(
             "attempts=" + attempts.joinToString(",") { "${it.rung}:${if (it.ok) "ok" else it.error}/${it.millis}ms" }
 }
 
-class LadderException(message: String, val attempts: List<RungAttempt>) : IOException(message)
+class LadderException(
+    message: String,
+    val attempts: List<RungAttempt>,
+    val error: ProxyError = ProxyError.TLS_HANDSHAKE,
+) : IOException(message)
 
 /**
  * Connects to a router, stepping down the ladder until a handshake works (plan §3.4). Some routers
@@ -49,6 +53,7 @@ class TlsLadder(
     private val rungTimeoutMillis: Int = 3000,
     private val rungCapMillis: Int = 4 * rungTimeoutMillis,
     private val clock: () -> Long = System::nanoTime,
+    private val dialer: Dialer = DirectDialer,
 ) {
     private val cache = ConcurrentHashMap<String, Int>()
 
@@ -75,10 +80,10 @@ class TlsLadder(
             return try {
                 handshake(address, port, sni, Rung.byId(id), attempts, fromCache, ::elapsed)
                     .also { cache[key(address, port)] = id }
-            } catch (e: TcpConnectException) {
+            } catch (e: DialException) {
                 // The TCP connection itself failed: no TLS setting can change that.
                 attempts += RungAttempt(id, false, elapsed(), "tcp")
-                throw LadderException("cannot connect: ${e.cause?.message}", attempts.toList())
+                throw LadderException(e.message ?: "cannot connect", attempts.toList(), e.error)
             } catch (e: Exception) {
                 if (id == 1 && isProtocolVersionAlert(e)) protocolVersionAlert = true
                 attempts += RungAttempt(id, false, elapsed(), describeError(e))
@@ -100,10 +105,10 @@ class TlsLadder(
         throw LadderException(
             "all TLS rungs failed: " + attempts.joinToString { "${it.rung}:${it.error}" },
             attempts.toList(),
+            // Silence on every rung is a router that does not answer, not one that refused us.
+            if (attempts.all { it.error == "timeout" }) ProxyError.TIMEOUT else ProxyError.TLS_HANDSHAKE,
         )
     }
-
-    private class TcpConnectException(cause: Throwable) : IOException(cause)
 
     private class RungTimeoutException : IOException("timeout")
 
@@ -116,25 +121,21 @@ class TlsLadder(
         fromCache: Boolean,
         elapsed: () -> Long,
     ): UpstreamConnection {
-        // TODO(M1): create the socket from the bound Wi-Fi/Ethernet network (plan §3.5).
-        val socket = Socket()
+        val dialed = AtomicReference<Socket>()
         val timedOut = AtomicBoolean(false)
         // Closing the socket is the only reliable way to abort a blocking handshake.
         val watchdog = scheduler.schedule(
             {
                 timedOut.set(true)
-                socket.closeQuietly()
+                dialed.get()?.closeQuietly()
             },
             rungCapMillis.toLong(),
             TimeUnit.MILLISECONDS,
         )
         try {
-            try {
-                socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(address, port), rungTimeoutMillis)
-            } catch (e: IOException) {
-                throw TcpConnectException(e)
-            }
+            val socket = dialer.connect(address, port, rungTimeoutMillis, dialed::set)
+            dialed.set(socket)
+            socket.tcpNoDelay = true
             val client = LegacyTlsClient(crypto(), rung, sni)
             val protocol = TlsClientProtocol(socket.getInputStream(), socket.getOutputStream())
             socket.soTimeout = rungTimeoutMillis
@@ -154,9 +155,9 @@ class TlsLadder(
                 fromCache = fromCache,
             )
         } catch (e: Exception) {
-            socket.closeQuietly()
+            dialed.get()?.closeQuietly()
             val silent = generateSequence<Throwable>(e) { it.cause }.any { it is SocketTimeoutException }
-            if (e !is TcpConnectException && (timedOut.get() || silent)) throw RungTimeoutException()
+            if (e !is DialException && (timedOut.get() || silent)) throw RungTimeoutException()
             throw e
         } finally {
             watchdog.cancel(false)

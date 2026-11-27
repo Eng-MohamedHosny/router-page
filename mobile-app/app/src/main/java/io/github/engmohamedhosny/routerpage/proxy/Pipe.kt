@@ -24,6 +24,9 @@ class PipeEnd(
  * aborted by closing the underlying sockets, never by closing a TLS protocol from another thread
  * (plan §16.1). When one direction ends or fails, both sides are torn down together, so a hung
  * router cannot hold a pool thread for ever (plan §3.2).
+ *
+ * A pipe with no bytes in either direction is torn down too. Upgraded pipes (raw tunnels, and a
+ * tunnel whose router answers `101`) get [upgradedIdleTimeoutMillis], the rest [idleTimeoutMillis].
  */
 class Pipe(
     private val client: PipeEnd,
@@ -31,8 +34,12 @@ class Pipe(
     private val executor: ExecutorService,
     private val scheduler: ScheduledExecutorService,
     private val idleTimeoutMillis: Long = IDLE_TIMEOUT_MILLIS,
+    private val upgradedIdleTimeoutMillis: Long = UPGRADED_IDLE_TIMEOUT_MILLIS,
+    upgraded: Boolean = false,
 ) {
     private val aborted = AtomicBoolean(false)
+
+    @Volatile private var idleLimitMillis = if (upgraded) upgradedIdleTimeoutMillis else idleTimeoutMillis
 
     @Volatile private var lastActivity = System.nanoTime()
 
@@ -42,9 +49,10 @@ class Pipe(
         // judged across both directions instead.
         client.socket.soTimeout = 0
         server.socket.soTimeout = 0
+        val check = (minOf(idleTimeoutMillis, upgradedIdleTimeoutMillis) / 4).coerceIn(10, IDLE_CHECK_MILLIS)
         val watchdog = scheduler.scheduleWithFixedDelay(
-            { if ((System.nanoTime() - lastActivity) / 1_000_000 > idleTimeoutMillis) abort() },
-            IDLE_CHECK_MILLIS, IDLE_CHECK_MILLIS, TimeUnit.MILLISECONDS,
+            { if ((System.nanoTime() - lastActivity) / 1_000_000 > idleLimitMillis) abort() },
+            check, check, TimeUnit.MILLISECONDS,
         )
         val other = CountDownLatch(1)
         try {
@@ -65,12 +73,17 @@ class Pipe(
 
     private fun copy(from: PipeEnd, to: PipeEnd) {
         val buffer = ByteArray(BUFFER_BYTES)
+        var firstFromRouter = from === server
         try {
             while (true) {
                 val n = from.input.read(buffer)
                 if (n < 0) break
                 if (n == 0) continue
                 lastActivity = System.nanoTime()
+                if (firstFromRouter) {
+                    firstFromRouter = false
+                    if (isSwitchingProtocols(buffer, n)) idleLimitMillis = upgradedIdleTimeoutMillis
+                }
                 to.output.write(buffer, 0, n)
                 to.output.flush()
             }
@@ -85,6 +98,10 @@ class Pipe(
         }
     }
 
+    /** `HTTP/1.x 101`: a WebSocket (wss://) inside a TLS tunnel. */
+    private fun isSwitchingProtocols(bytes: ByteArray, length: Int): Boolean =
+        length >= 12 && String(bytes, 0, 12, Charsets.ISO_8859_1).let { it.startsWith("HTTP/1.") && it.endsWith(" 101") }
+
     private fun abort() {
         if (aborted.compareAndSet(false, true)) {
             client.socket.closeQuietly()
@@ -92,12 +109,12 @@ class Pipe(
         }
     }
 
-    private companion object {
-        const val BUFFER_BYTES = 64 * 1024
-        const val DRAIN_MILLIS = 3_000L
-        const val IDLE_CHECK_MILLIS = 10_000L
+    companion object {
+        private const val BUFFER_BYTES = 64 * 1024
+        private const val DRAIN_MILLIS = 3_000L
+        private const val IDLE_CHECK_MILLIS = 10_000L
 
-        // TODO(M1): distinguish upgraded (WebSocket) pipes, which may stay quiet for longer.
         const val IDLE_TIMEOUT_MILLIS = 5L * 60 * 1000
+        const val UPGRADED_IDLE_TIMEOUT_MILLIS = 120L * 1000
     }
 }

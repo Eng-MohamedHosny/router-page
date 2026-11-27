@@ -1,0 +1,111 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+}
+
+android {
+    namespace = "io.github.engmohamedhosny.routerpage"
+    compileSdk = 36
+
+    defaultConfig {
+        // Provisional: the owner may still change it before the first release.
+        applicationId = "io.github.engmohamedhosny.routerpage"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.0.1-m0"
+    }
+
+    buildTypes {
+        release {
+            // R8 full mode is the AGP default.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // M0 only: the debug key, so the release build can be installed and measured.
+            // The real release key is the owner's and never lives in the repo (plan §11).
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            // The four Bouncy Castle jars carry the same licence file: keep one copy.
+            pickFirsts += "META-INF/LICENSE.md"
+            excludes += setOf(
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                // Bouncy Castle data files for code R8 removes (post-quantum tables, cert path messages).
+                "org/bouncycastle/pqc/**",
+                "org/bouncycastle/pkix/CertPathReviewerMessages*.properties",
+                "org/bouncycastle/x509/CertPathReviewerMessages*.properties",
+            )
+        }
+    }
+
+    testOptions {
+        unitTests.all {
+            it.testLogging {
+                events("failed", "skipped")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.webkit)
+    implementation(libs.coroutines.android)
+    implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.pkix)
+    implementation(libs.bouncycastle.tls)
+
+    testImplementation(libs.junit)
+}
+
+// The JVM mock routers live in the test source set and can also be run on the dev PC, where the
+// emulator reaches them through 10.0.2.2:  ./gradlew mockRouter
+afterEvaluate {
+    val unitTest = tasks.named<Test>("testDebugUnitTest")
+    // The mocks run from copies of the jars: a running JVM locks its jars on Windows, which would
+    // otherwise break the next build.
+    val libs = layout.buildDirectory.dir("mock-router/lib")
+    val copyMockLibs = tasks.register("mockRouterLibs") {
+        dependsOn("compileDebugUnitTestSources")
+        val classpath = objects.fileCollection().from(unitTest.map { it.classpath })
+        val target = libs
+        val list = layout.buildDirectory.file("mock-router/classpath.txt")
+        inputs.files(classpath)
+        outputs.dir(target)
+        outputs.file(list)
+        doLast {
+            val dir = target.get().asFile.apply { mkdirs() }
+            val entries = classpath.files.filter { it.exists() && it.name != "R.jar" }.mapIndexed { index, file ->
+                if (file.isDirectory) file else file.copyTo(dir.resolve("$index-${file.name}"), overwrite = true)
+            }
+            list.get().asFile.writeText(entries.joinToString(File.pathSeparator))
+        }
+    }
+    tasks.register<JavaExec>("mockRouter") {
+        group = "verification"
+        description = "Runs the mock legacy routers on 127.0.0.1 until stopped."
+        dependsOn(copyMockLibs)
+        val list = layout.buildDirectory.file("mock-router/classpath.txt")
+        mainClass.set("io.github.engmohamedhosny.routerpage.mock.MockMainKt")
+        doFirst { classpath = files(list.get().asFile.readText().split(File.pathSeparator)) }
+    }
+}

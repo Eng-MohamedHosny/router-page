@@ -26,8 +26,12 @@ interface LanNetwork {
     /** The phone's own addresses on this network. APIPA (169.254) shows up here. */
     val addresses: List<IpPrefix>
 
-    /** Router candidates: the gateways of this network's routes. */
+    /** Router candidates: the gateways of this network's routes (default-route gateways first). */
     val gateways: List<InetAddress>
+
+    /** Gateways of this network's default routes, in route order and de-duplicated. */
+    val defaultGateways: List<InetAddress>
+        get() = emptyList()
 
     fun hasDefaultRoute(ipv6: Boolean): Boolean
 
@@ -44,4 +48,8 @@ interface LanNetworks {
 
     /** Whether any VPN network is up, which is what makes a refused bind a lockdown. */
     val vpnActive: Boolean
+
+    /** Whether any cellular (mobile data) network is up. */
+    val cellularActive: Boolean
+        get() = false
 }

@@ -35,6 +35,17 @@ class LanStoreTest {
     }
 
     @Test
+    fun `cellular is active while any cellular network is up`() {
+        assertFalse(store.cellularActive)
+        store.cellularUp("c1")
+        store.cellularUp("c2")
+        store.cellularDown("c1")
+        assertTrue(store.cellularActive)
+        store.cellularDown("c2")
+        assertFalse(store.cellularActive)
+    }
+
+    @Test
     fun `right after registration it waits for the first report`() {
         store.expectReports(5_000)
         thread {

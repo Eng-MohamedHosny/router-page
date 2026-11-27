@@ -52,6 +52,12 @@ class NetworkTracker private constructor(
         override fun onLost(network: Network) = store.vpnDown(network)
     }
 
+    private val cellularCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = store.cellularUp(network)
+
+        override fun onLost(network: Network) = store.cellularDown(network)
+    }
+
     private var started = false
 
     @Synchronized
@@ -67,6 +73,14 @@ class NetworkTracker private constructor(
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             .build()
         connectivity.registerNetworkCallback(vpn, vpnCallback)
+        // Cellular data (INTERNET capability avoids IMS/VoLTE/MMS signalling networks; VALIDATED
+        // is removed so an unvalidated SIM data network still registers as mobile data).
+        val cellular = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            .build()
+        connectivity.registerNetworkCallback(cellular, cellularCallback)
         // Either transport. A router that offers no internet access must still count; NOT_VPN
         // stays in the request, so a VPN never does.
         val lan = NetworkRequest.Builder()
@@ -84,6 +98,7 @@ class NetworkTracker private constructor(
         started = false
         connectivity.unregisterNetworkCallback(lanCallback)
         connectivity.unregisterNetworkCallback(vpnCallback)
+        connectivity.unregisterNetworkCallback(cellularCallback)
     }
 
     private fun publish(network: Network, properties: LinkProperties) {
@@ -98,8 +113,19 @@ class NetworkTracker private constructor(
         override val addresses: List<IpPrefix> =
             properties.linkAddresses.map { IpPrefix(it.address, it.prefixLength) }
 
-        override val gateways: List<InetAddress> =
-            properties.routes.mapNotNull { it.gateway }.filterNot { it.isAnyLocalAddress }.distinct()
+        override val defaultGateways: List<InetAddress> =
+            properties.routes
+                .filter { it.isDefaultRoute }
+                .mapNotNull { it.gateway }
+                .filterNot { it.isAnyLocalAddress }
+                .distinct()
+
+        override val gateways: List<InetAddress> = (
+            defaultGateways + properties.routes
+                .filterNot { it.isDefaultRoute }
+                .mapNotNull { it.gateway }
+                .filterNot { it.isAnyLocalAddress }
+            ).distinct()
 
         private val defaultFamilies: Set<Boolean> =
             properties.routes.filter { it.isDefaultRoute }.map { it.destination.address is Inet6Address }.toSet()

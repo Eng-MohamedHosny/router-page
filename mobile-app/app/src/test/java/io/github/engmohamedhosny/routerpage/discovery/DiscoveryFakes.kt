@@ -30,8 +30,9 @@ internal class FakeDiscoveryNetwork(
     override val name: String,
     override val addresses: List<IpPrefix> = emptyList(),
     override val gateways: List<InetAddress> = emptyList(),
-    private val defaultV4: Boolean = gateways.any { it.address.size == 4 },
-    private val defaultV6: Boolean = gateways.any { it.address.size == 16 },
+    override val defaultGateways: List<InetAddress> = emptyList(),
+    private val defaultV4: Boolean = (defaultGateways + gateways).any { it.address.size == 4 },
+    private val defaultV6: Boolean = (defaultGateways + gateways).any { it.address.size == 16 },
     private val dns: Map<String, List<InetAddress>> = emptyMap(),
     var bindFailure: IOException? = null,
 ) : LanNetwork {
@@ -54,6 +55,7 @@ internal class FakeDiscoveryNetwork(
 internal class FakeDiscoveryLan(
     var networks: List<LanNetwork> = emptyList(),
     override var vpnActive: Boolean = false,
+    override var cellularActive: Boolean = false,
 ) : LanNetworks {
     override fun current(): List<LanNetwork> = networks
 }

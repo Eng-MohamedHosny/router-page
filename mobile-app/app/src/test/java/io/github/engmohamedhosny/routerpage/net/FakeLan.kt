@@ -17,10 +17,11 @@ class FakeNetwork(
     private val defaultV6: Boolean = false,
     private val names: Map<String, String> = emptyMap(),
     var bindFailure: IOException? = null,
+    override val gateways: List<InetAddress> = emptyList(),
+    override val defaultGateways: List<InetAddress> = emptyList(),
 ) : LanNetwork {
     override val addresses: List<IpPrefix> =
         listOfNotNull(prefix?.let { IpPrefix(ip(it.substringBefore('/')), it.substringAfter('/').toInt()) })
-    override val gateways: List<InetAddress> = emptyList()
 
     val bound = CopyOnWriteArrayList<Socket>()
     val lookups = CopyOnWriteArrayList<String>()
@@ -41,6 +42,7 @@ class FakeNetwork(
 class FakeLan(
     var networks: List<LanNetwork> = emptyList(),
     override var vpnActive: Boolean = false,
+    override var cellularActive: Boolean = false,
 ) : LanNetworks {
     override fun current() = networks
 }

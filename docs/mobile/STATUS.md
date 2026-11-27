@@ -40,3 +40,4 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - Its partial M0 work (48 files: the proxy, bctls ladder/downstream, CA, cert policy, proxy auth gate, credential channel, JVM mock routers, unit tests, `tools/m0-gates.sh`) is saved as WIP commit `553b9b7` on branch `t3/a46f7d87`.
   - Its emulators (`rp-api24`, `rp-api36`) and the mock JVM were stopped.
   - No gate results recorded yet (`m0-findings.md` doesn't exist).
+- **Resumed 2026-11-27 15:41:** the implementer thread is running again on Sonnet. It was told to restart its emulators and mock, and to build on WIP `553b9b7`.

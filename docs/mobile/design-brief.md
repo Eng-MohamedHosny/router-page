@@ -3,13 +3,40 @@
 Make the mobile screens in the **same design system as the desktop canvas** (`docs/design-handoff/`: `tokens.json`, HANDOFF.md, the boards).
 - The same colours, glass cards, router art, wording and tone. Only adapt the layout to a phone.
 
+## Style: the same as the desktop final design (the owner's #1 rule)
+The phone must look like the same product as the **final desktop screens the owner chose**. Those are the canvas boards `00 Final` (start), `00b Onboarding`, `00c My routers`, `00d Linked flow` and `00e Loading`. They are exported in `docs/design-handoff/boards/` (`Final`, `Onboarding`, `Routers`, `Flow`, `Loading`).
+- Only those boards count. The older boards (01 Orbit, 02 Signal, 04 Glass, 09 Arabic-first, 10 Status Lights and the art galleries) are history. Don't copy them.
+- **Glass style:**
+  - A soft coloured background with the two large blurred blobs (`blobA`, `blobB`).
+  - Frosted glass panels: a semi-transparent fill, a 1px `glassLine` border and the backdrop blur.
+  - On low-end phones, the same solid `dialog` fallback the desktop uses.
+- **Theme:** `sky` is the default. Light is Sky (bg `#EDF3F9`, accent `#0A7CC2`), dark is Graphite (bg `#0F1115`, accent `#5CC6FF`). Midnight and Violet stay as options. Use less purple: the owner prefers the light blue.
+- **Type and icons:**
+  - Plus Jakarta Sans, 400–800, with the same weights per role as desktop.
+  - 2px-stroke line icons.
+  - Routers are always a **router icon**, never a grid.
+- **Router art:**
+  - The start-page hero is the 4-antenna gaming router (`glb:rezus`), like desktop.
+  - There's no purple glow behind routers on cards.
+- **Pieces that carry over, restyled only for size:**
+  - The address pill with its `TLS 1.0` / `LOCAL` badge.
+  - The 2px loading line on the bar's bottom edge, with its soft glow.
+  - The status dots, the IP chips and the tile layout (status, image, name, IP, sign-in footer, ⋯).
+  - The checklist and LED wake-up of loading idea 1.
+  - The error card and tips.
+  - The dialog fields.
+  - The Theme row in the ⋮ menu.
+- **Wording:** the same desktop copy, word for word, where the screen is the same, for example "Let's open your router" and "Opening {name}".
+- **Check:** put each phone screen next to its desktop board. Anyone should see they're the same app.
+
 **For every screen:**
 - light and dark;
 - English (LTR) and Arabic (RTL);
 - frame 360×800 (the baseline cheap phone); also check 320×640 for very small phones.
 - Android conventions: a system back gesture, a bottom sheet instead of a dropdown where it reads better, touch targets ≥ 48dp.
 
-## Tabs on mobile (proposal for the owner to confirm)
+## Tabs on mobile (confirmed by the owner, 2026-11-27)
+The tab switcher cards, the tab-count button and "+ New tab" use the same glass cards, tokens and router icons as the desktop final design (above).
 - **Like Chrome on Android, not like the desktop tab strip:**
   - The top bar has a **tab-count button** (a square with the number).
   - Tapping it opens the **tab switcher**: a 2-column grid of cards, each with a page thumbnail, the router icon, name and IP, and ✕. It has a "+ New tab" button.

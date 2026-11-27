@@ -77,3 +77,8 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Running now:**
   - **M3-wire (Sonnet):** the signin engine into the WebView + a debug saved-routers UI + emulator tests against HG531/ZyXEL-like mocks + `docs/mobile/signin-manual-test.md`. Thread `thread:delegated-task:command%3Amcp%3A3be42c4a-ec7a-4beb-85bf-6edd6d275990%3Adelegate-task%3A6d6fdb04-ef9f-4fa3-9f02-c07bf732c604`.
   - **Discovery (Neon):** `discovery/` Gateways + Prober + Check connection. Thread `thread:delegated-task:command%3Amcp%3A3be42c4a-ec7a-4beb-85bf-6edd6d275990%3Adelegate-task%3A528f6f11-9f20-4d34-afcd-8a16731c5445`.
+- **Discovery merged** (`dbe9766`): `discovery/` Gateways + Prober + checkConnection. 260/260 JVM tests.
+  - Real routers (read-only, GET / + one handshake):
+    - HG531: TLS 1.1 AES256-SHA, title "Login";
+    - ZyXEL: TLS 1.2 via BcTlsCrypto (the desktop JDK lacks RSA-PSS; Android is fine per M0).
+- **Running (Neon):** `downloads/` (proxy-path downloader, Content-Disposition, SAF helpers, opt-in blob channel, upload chooser mapping, a POST-download design) + the `net/` cellular/defaultGateways tweaks. Thread `thread:delegated-task:command%3Amcp%3A3b62b9c5-890f-43b2-8c69-174b20082adb%3Adelegate-task%3Acf5cb8bb-4e95-4aca-971f-c014834bd5b2`.

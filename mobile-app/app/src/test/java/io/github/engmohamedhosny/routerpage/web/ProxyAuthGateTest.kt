@@ -9,15 +9,15 @@ import org.junit.Test
 class ProxyAuthGateTest {
 
     private val credentials = ProxyCredentials.random()
-    private val gate = ProxyAuthGate(credentials, { 4321 })
+    private val gate = ProxyAuthGate(credentials)
 
     private fun supplies(host: String?, realm: String?) = gate.onChallenge(host, realm) is ProxyAuthGate.Decision.Supply
 
     @Test
     fun `only the loopback proxy with the secret realm gets the credential`() {
         assertTrue(supplies("127.0.0.1", credentials.realm))
-        assertTrue(supplies("127.0.0.1:4321", credentials.realm))
-        assertFalse(supplies("127.0.0.1:80", credentials.realm))
+        assertFalse("WebView appends no port", supplies("127.0.0.1:4321", credentials.realm))
+        assertFalse(supplies("localhost", credentials.realm))
         assertFalse(supplies("192.168.1.1", credentials.realm))
         assertFalse(supplies("127.0.0.1", "Mock Router"))
         assertFalse(supplies("127.0.0.1", null))

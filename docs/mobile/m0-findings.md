@@ -52,10 +52,12 @@ was not exercised on the stock WebView 53.
 - The **final release (R8)** APK, on API 24 and 36: `release-http`, `release-https`,
   `release-3des` all load, through TLS 1.0 without RFC 5746 and 3DES.
 - Final `./gradlew testDebugUnitTest assembleRelease`: **30 tests, 0 failures**, build successful.
+- Afterwards the auth gate was tightened to the exact host (gate 1). For that: `ProxyAuthGateTest`
+  (3 pass), `assembleRelease` (same size), and `release-http` + `release-https` on **API 36 only**.
 
 ## Gate 1: proxy auth (PASS)
 `onReceivedHttpAuthRequest` gets **`host = "127.0.0.1"`, with no port appended**, on WebView 113
-and 134. The app also accepts `127.0.0.1:<port>`.
+and 134 (matching `platform-research.md`). The app matches exactly that string plus the realm.
 
 ```
 CONNECT   407 for CONNECT (no credential)
@@ -99,6 +101,13 @@ a WebView without these features.
 | Script from another port, same host | ok | ok |
 | Frameset children (same port and other port) | ok | ok |
 | `wss://` from the main frame and from both frames | ok | ok |
+
+**`wss://` and proxy auth.** WebView WebSockets never call `onReceivedHttpAuthRequest`
+(`platform-research.md`); they depend on the HTTP auth cache being warm. Every `wss`/`ws` check here
+ran **after the main frame had loaded** through the proxy (on `load`, or from a frame of a loaded
+frameset), and passed on both API levels, through the release build too. No run showed a
+credential-less `CONNECT` for a socket. A socket on a cold cache was not tested; a page cannot open
+one before it has loaded.
 
 ```
 ssl error https://10.0.2.2:18443/ primary=3 der=457 (api 24) -> proceed
@@ -179,6 +188,9 @@ inside a page, nothing was submitted, no script was injected (no channel probe),
 6. **Packaging:** Bouncy Castle's data files are excluded; one copy of its `LICENSE.md` is kept.
 7. The release build is signed with the **debug key** and ignores the intent, so the gate script
    types into its field.
+8. **No `ACCESS_LOCAL_NETWORK`** in the manifest while targetSdk is 36 (`platform-research.md`;
+   the merged release manifest has only `INTERNET`, `ACCESS_NETWORK_STATE` and the AndroidX
+   receiver permission). `androidx.webkit` is pinned to 1.18.0.
 
 ## Other things found
 - **Blank framesets.** A WebView inside Compose's `AndroidView` needs explicit `MATCH_PARENT`;
@@ -189,8 +201,11 @@ inside a page, nothing was submitted, no script was injected (no channel probe),
   sometimes lose the last byte: plain `nc` from the emulator shell saw it in 7 of 320 fetches
   (none sequentially, none on the PC; 2000 parallel requests through the proxy on the JVM were all
   complete). On a gate run it shows as one `ERR_CONTENT_LENGTH_MISMATCH`. Not an app bug.
-- On a freshly booted API 36 image the first two scenarios ended on the launcher, and Gboard's
-  first appearance garbled one typed address. All three passed when re-run once.
+- **Freshly booted API 36 image (twice):** the first scenarios failed while the system was still
+  busy. The second time the log showed `ANR … failed to complete startup` for the app, and for
+  Photos and the Play Store, with the WebView update service timing out on its relro file. Both
+  passed on one re-run once load had dropped. Separately, Gboard's first appearance garbled one
+  typed address.
 - Debug screen only: on API 24 the keyboard stays up after Go.
 
 ## Left for M1
@@ -199,5 +214,7 @@ inside a page, nothing was submitted, no script was injected (no channel probe),
 - Network binding, VPN lockdown, local-network permission, the sign-in pin.
 - An error page when the router handshake fails (today the connection just closes).
 - A `shouldInterceptRequest` pre-filter, child windows, `onRenderProcessGone`.
+- WebView start-up runs on the main thread in `Application.onCreate` (the feature check loads the
+  provider). On a slow phone consider `WebViewCompat.startUpWebView`.
 - Release logging: hosts, ciphers and paths are still logged.
 - Idle timeout for upgraded (WebSocket) pipes.

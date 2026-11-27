@@ -315,3 +315,16 @@ mobile-app/
    - `javaScriptCanOpenWindowsAutomatically = true`.
    - The 401 path arms the https upstream pin and verifies with a clean `onPageFinished` (no main-frame error ≥ 400, no second challenge).
 5. **Proxy 407:** answer with `Connection: close`, and cap consecutive proxy-auth callbacks, so Chromium can't loop.
+
+## 17. Platform research corrections (`docs/mobile/platform-research.md`, 2026-11-27)
+- **§3.2:** WebView passes `host == "127.0.0.1"` with **no port**. WebSockets never call `onReceivedHttpAuthRequest`; they ride the HTTP auth cache warmed by the main frame. M0 checks ws/wss after the main frame.
+- **§3.5 / §5 / §13:**
+  - `ACCESS_LOCAL_NETWORK` (NEARBY_DEVICES group) is enforced only at targetSdk ≥ 37 (Android 17). **We don't declare or request it while targetSdk ≤ 36.** The runtime request and the Play declaration (due 2027-08-25) come with the move to targetSdk 37.
+  - A denial drops TCP silently, as assumed.
+  - The Android 16 `RESTRICT_LOCAL_NETWORK` test is replaced by an API 37 + targetSdk 37 test when we adopt 37.
+- **§6 / §9:** pin `androidx.webkit:1.18.0`. WebView 119 (the last for API 24/25) covers every feature we need; the highest requirement is DOCUMENT_START_SCRIPT at WebView 101. minSdk 24 stands.
+- **§3.6:** Play FAQ 7071387 explicitly accepts a conditional `proceed()` when the cert "meets your expectations". The M1 internal-track scan stays as a check.
+- **§7:** targeting API 37 needs a Play declaration for `ACCESS_FINE_LOCATION`. The BSSID opt-in may be left out of Play builds; decide at M3.
+- **§11:**
+  - Developer verification reaches Egypt and direct APK installs in the global rollout that starts January 2027 (API 26+ certified devices). adb installs are exempt.
+  - The free Limited Distribution account (50 devices) doesn't fit GitHub Releases. **The owner should open a Google Play Console account ($25 once)**, which registers both Play and off-Play apps.

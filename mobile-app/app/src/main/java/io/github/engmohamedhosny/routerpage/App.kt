@@ -31,7 +31,7 @@ class RouterTransport {
     val scope = Scope()
     val ca = EphemeralCa()
 
-    val authGate: ProxyAuthGate = ProxyAuthGate(credentials, { proxy.port })
+    val authGate = ProxyAuthGate(credentials)
 
     private val proxy: ProxyServer =
         ProxyServer(credentials, scope, ca, RpLog::i, onAuthenticated = { authGate.onAuthenticated() })

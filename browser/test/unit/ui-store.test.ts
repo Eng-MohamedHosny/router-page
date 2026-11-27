@@ -374,7 +374,7 @@ describe('SettingsStore', () => {
     const s = new SettingsStore(file(), () => true).get();
     expect(s).toEqual({
       theme: 'sky',
-      mode: 'system',
+      mode: 'light',
       systemDark: true,
       zoomPercent: 100,
       security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false, strictPublic: true },

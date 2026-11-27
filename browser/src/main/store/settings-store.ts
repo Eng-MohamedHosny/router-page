@@ -25,7 +25,7 @@ export function defaultDocument(): Document {
   return {
     version: 1,
     theme: 'sky',
-    mode: 'system',
+    mode: 'light',
     zoomPercent: 100,
     // askBeforeSavedSignIn is off by default, as on the design canvas (boards/Flow.dc.html).
     security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false },

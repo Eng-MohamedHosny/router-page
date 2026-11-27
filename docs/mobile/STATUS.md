@@ -10,6 +10,9 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - Debater: Gemini 4 Neon, thought_level high (provider `antigravity`). The ONE mobile debate thread:
   - `thread:delegated-task:command%3Amcp%3A5b0adc61-3294-4254-90ac-f30171bf1637%3Adelegate-task%3A4c2aa127-0fe8-4a5f-8179-06ddbbaf89cc`
 - Implementer: Claude Sonnet 5.5 at effort high (`claudeAgent_2`), in worktrees.
+- Second implementer (the owner's OK, 2026-11-27): Gemini 4 Neon, thought_level high, for parallel work that doesn't overlap, in its own worktree.
+  - It's always a NEW `delegate_task`, never the debate thread.
+  - Its commits end with `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`.
 
 ## Toolchain on the dev PC
 - Android SDK: `F:\Android\Sdk` (`ANDROID_HOME`); adb on PATH.
@@ -41,3 +44,4 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - Its emulators (`rp-api24`, `rp-api36`) and the mock JVM were stopped.
   - No gate results recorded yet (`m0-findings.md` doesn't exist).
 - **Resumed 2026-11-27 15:41:** the implementer thread is running again on Sonnet. It was told to restart its emulators and mock, and to build on WIP `553b9b7`.
+- **Parallel (Neon):** `tools/copy-assets` (desktop sign-in models → `assets/signin/models.json`, IE shims → `assets/compat/`, with a drift check) and `tools/tokens-to-kotlin` (→ `ui/theme/Tokens.kt`). Thread `thread:delegated-task:command%3Amcp%3Ae71f5b96-c623-422f-9caf-9363903830db%3Adelegate-task%3Aabe3a61e-bf23-4fd5-95a0-3e7d44e709b6`.

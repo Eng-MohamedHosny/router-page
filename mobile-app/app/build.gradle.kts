@@ -53,11 +53,21 @@ android {
     }
 
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.testLogging {
                 events("failed", "skipped")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             }
+            // M2 Roborazzi screenshot tests: verify snapshots by default; pass
+            // -Droborazzi.test.record=true to record/update snapshots.
+            val record = System.getProperty("roborazzi.test.record")
+            if (record != null) {
+                it.systemProperty("roborazzi.test.record", record)
+            } else {
+                it.systemProperty("roborazzi.test.verify", "true")
+            }
+            it.systemProperty("roborazzi.output.dir", file("src/test/snapshots").absolutePath)
         }
     }
 }
@@ -75,6 +85,17 @@ dependencies {
     implementation(libs.bouncycastle.tls)
 
     testImplementation(libs.junit)
+
+    // --- M2 UI preview & screenshot testing (kept separated for clean merges) ---
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
 }
 
 // The JVM mock routers live in the test source set and can also be run on the dev PC, where the

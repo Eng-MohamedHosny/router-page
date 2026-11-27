@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Router Page</string>
+
+    <!-- M2 design foundation component strings -->
+    <string name="rp_badge_local">LOCAL</string>
+    <string name="rp_badge_tls_legacy">TLS 1.0</string>
+    <string name="rp_address_placeholder">Router IP or address</string>
+    <string name="rp_status_online">Online</string>
+    <string name="rp_status_offline">Offline</string>
+    <string name="rp_status_checking">Checking…</string>
+    <string name="rp_tile_signs_in_as">Signs in as %1$s</string>
+    <string name="rp_tile_asks_for_sign_in">Asks for sign-in</string>
+    <string name="rp_tile_open_cd">Open %1$s at %2$s</string>
+    <string name="rp_tile_more_cd">More for %1$s</string>
+    <string name="rp_chip_opened_before">Opened before</string>
+    <string name="rp_tabs_count_cd">%1$d open tabs</string>
+    <string name="rp_theme_label">Theme</string>
+    <string name="rp_theme_graphite">Graphite</string>
+    <string name="rp_theme_midnight">Midnight</string>
+    <string name="rp_theme_violet">Violet</string>
 </resources>

@@ -36,3 +36,7 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - The output goes to `docs/mobile/m0-findings.md`, one PASS/FAIL per gate.
 - The owner accepted Chrome-style mobile tabs (a tab-count button, a switcher grid, new tab = the start page, 4 tabs max, 2 on low-RAM phones). `docs/mobile/design-brief.md` went to Claude Design; screens are expected for M2.
 - Provisional applicationId: `io.github.engmohamedhosny.routerpage`. The owner still has to confirm it.
+- **Paused 2026-11-27:** the Sonnet implementer hit the Claude weekly limit (it resets Dec 1, 00:00 Cairo).
+  - Its partial M0 work (48 files: the proxy, bctls ladder/downstream, CA, cert policy, proxy auth gate, credential channel, JVM mock routers, unit tests, `tools/m0-gates.sh`) is saved as WIP commit `553b9b7` on branch `t3/a46f7d87`.
+  - Its emulators (`rp-api24`, `rp-api36`) and the mock JVM were stopped.
+  - No gate results recorded yet (`m0-findings.md` doesn't exist).

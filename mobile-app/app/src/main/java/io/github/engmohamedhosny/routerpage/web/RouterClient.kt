@@ -15,6 +15,7 @@ import android.webkit.WebViewClient
 import androidx.annotation.RequiresApi
 import io.github.engmohamedhosny.routerpage.RouterTransport
 import io.github.engmohamedhosny.routerpage.RpLog
+import io.github.engmohamedhosny.routerpage.signin.PageEvent
 
 class RouterClient(
     private val transport: RouterTransport,
@@ -26,6 +27,13 @@ class RouterClient(
     private val onRenderProcessGoneCallback: (WebView, Boolean) -> Unit = { _, _ -> },
     private val onPageStartedFallbackShims: (WebView) -> Unit = {},
     private val errorFor: (host: String, port: Int) -> String? = { _, _ -> null },
+    /** This WebView's main frame: what it shows and loads. */
+    private val frame: MainFrameTracker = MainFrameTracker(),
+    /** Main-frame lifecycle only, for automatic sign-in. */
+    private val onPageEvent: (WebView, PageEvent) -> Unit = { _, _ -> },
+    /** A challenge that is not the proxy's. The callee must answer the handler. */
+    private val onRouterAuth: (WebView, HttpAuthHandler, host: String, realm: String) -> Unit =
+        { _, handler, _, _ -> handler.cancel() },
 ) : WebViewClient() {
 
     @Volatile
@@ -38,7 +46,10 @@ class RouterClient(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val uri = request.url
         return when (val decision = RequestPreFilter.evaluate(uri.scheme, uri.host)) {
-            RequestPreFilter.Decision.Pass -> null
+            RequestPreFilter.Decision.Pass -> {
+                if (request.isForMainFrame) frame.requested(uri.toString())
+                null
+            }
             is RequestPreFilter.Decision.Block -> {
                 RpLog.event("prefilter.blocked") {
                     "prefilter blocked (${decision.reason}) ${redacted(uri.toString())} main=${request.isForMainFrame}"
@@ -63,7 +74,11 @@ class RouterClient(
                 currentHost = currentHost,
             )
         ) {
-            NavigationPolicy.Decision.Allow -> false
+            NavigationPolicy.Decision.Allow -> {
+                // also the only word of a server redirect before its target may challenge
+                if (request.isForMainFrame) frame.requested(uri.toString())
+                false
+            }
             NavigationPolicy.Decision.ExternalLink -> {
                 RpLog.event("nav.external") { "external link ${redacted(uri.toString())}" }
                 onExternalLink(view, uri)
@@ -93,12 +108,14 @@ class RouterClient(
                 handler.cancel()
             }
             ProxyAuthGate.Decision.NotProxy -> {
-                // Router sign-in arrives in M3; until then every router challenge is cancelled.
-                RpLog.event("auth.router.cancel") {
-                    "auth challenge host='$host' proxyHost=${transport.authGate.isProxyHost(host)} " +
-                        "realmMatches=false: not the proxy, cancelled"
+                val proxyHost = transport.authGate.isProxyHost(host)
+                // never a prompt, and never a saved password, for something claiming to be the proxy
+                val refuse = proxyHost || host == null
+                RpLog.event(if (refuse) "auth.router.cancel" else "auth.router") {
+                    "auth challenge host='$host' proxyHost=$proxyHost realmMatches=false: not the proxy" +
+                        if (refuse) ", cancelled" else ""
                 }
-                handler.cancel()
+                if (host == null || proxyHost) handler.cancel() else onRouterAuth(view, handler, host, realm.orEmpty())
             }
         }
     }
@@ -116,18 +133,28 @@ class RouterClient(
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         currentHost = Uri.parse(url).host
+        frame.started(url)
         RpLog.event("page.started") { "page started ${redacted(url)}" }
         onStatus("Loading ${redacted(url)}")
         onMainFrameStarted(view, url)
         onPageStartedFallbackShims(view)
+        onPageEvent(view, PageEvent.Started(url))
     }
 
     override fun onPageFinished(view: WebView, url: String) {
         currentHost = Uri.parse(url).host ?: currentHost
+        frame.finished(url)
         RpLog.event("page.finished") { "page finished ${redacted(url)}" }
         RpLog.debug { "title='${view.title?.take(80)}'" }
         onStatus("Loaded ${redacted(url)}")
         onMainFrameFinished(view, url)
+        onPageEvent(view, PageEvent.Finished(url))
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        frame.historyChanged(url)
+        RpLog.debug { "history ${redacted(url)}" }
+        onPageEvent(view, PageEvent.HistoryChanged(url))
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -139,6 +166,8 @@ class RouterClient(
             }
             onStatus("Error: ${mapped.code}")
             onMainFrameError(view, request.url.toString(), mapped)
+            frame.failed(request.url.toString())
+            onPageEvent(view, PageEvent.LoadError(request.url.toString()))
         } else {
             RpLog.event("load.error") {
                 "load error ${redacted(request.url.toString())} main=false: ${error.errorCode} ${error.description}"
@@ -147,6 +176,9 @@ class RouterClient(
     }
 
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+        if (request.isForMainFrame) {
+            onPageEvent(view, PageEvent.HttpError(request.url.toString(), errorResponse.statusCode))
+        }
         val proxyError = if (request.isForMainFrame) {
             RouterError.resolveMainFrameHttpError(errorResponse.responseHeaders) { lookupProxyErrorCode(request.url) }
         } else {

@@ -16,8 +16,14 @@ import io.github.engmohamedhosny.routerpage.proxy.HostResolver
 import java.net.InetAddress
 import java.net.Socket
 import io.github.engmohamedhosny.routerpage.proxy.ProxyCredentials
+import io.github.engmohamedhosny.routerpage.proxy.ProxyListener
 import io.github.engmohamedhosny.routerpage.proxy.ProxyServer
 import io.github.engmohamedhosny.routerpage.proxy.Scope
+import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
+import io.github.engmohamedhosny.routerpage.signin.ModelRegistry
+import io.github.engmohamedhosny.routerpage.signin.PinControl
+import io.github.engmohamedhosny.routerpage.signin.SignInStorage
+import io.github.engmohamedhosny.routerpage.signin.UpstreamCertStore
 import io.github.engmohamedhosny.routerpage.web.ProxyAuthGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -26,6 +32,12 @@ class App : Application() {
     /** ProxyController is process-wide, so the proxy lives as long as the process (plan §3.1). */
     lateinit var transport: RouterTransport
         private set
+
+    /** The saved routers and their vault. */
+    val signInStorage: SignInStorage by lazy { SignInStorage.open(applicationContext) }
+
+    /** The sign-in scripts, generated from the desktop models. */
+    val signInModels: ModelRegistry by lazy { assets.open("signin/models.json").use(ModelRegistry::load) }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,10 +70,22 @@ class RouterTransport(context: Context) {
 
     val authGate = ProxyAuthGate(credentials)
 
+    /** The certificate of each router connection, as the proxy last saw it. */
+    val upstreamCerts = UpstreamCertStore()
+
+    /** Called on proxy threads; must not throw. */
+    private val listener = object : ProxyListener {
+        override fun onUpstreamTls(info: UpstreamTlsInfo) {
+            val ip = info.address.hostAddress ?: return
+            upstreamCerts.record(info.host, ip, info.port, info.certificateSha256)
+        }
+    }
+
     private val proxy: ProxyServer = ProxyServer(
         credentials, scope, ca, RpLog::i,
         onAuthenticated = { authGate.onAuthenticated() },
         dialer = dialer,
+        listener = listener,
     )
 
     /** Debug builds only: dial directly instead of through the bound LAN network. */
@@ -72,8 +96,12 @@ class RouterTransport(context: Context) {
     /** The typed error code of the proxy's last failure for this target, if any (for error pages). */
     fun errorFor(host: String, port: Int): String? = proxy.lastFailure(host, port)?.error?.code
 
-    /** Arm/disarm during an automatic sign-in (plan §3.4); used from M3. */
-    val signInPin get() = proxy.signInPin
+    /** Armed during an automatic sign-in (plan §3.4). */
+    val signInPin: PinControl = object : PinControl {
+        override fun arm(ip: String, port: Int, certSha256: ByteArray) = proxy.signInPin.arm(ip, port, certSha256)
+
+        override fun disarm(ip: String, port: Int) = proxy.signInPin.disarm(ip, port)
+    }
 
     private val overrideReady = CompletableDeferred<Boolean>()
 

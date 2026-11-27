@@ -88,3 +88,13 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Sonnet hit the 5-hour limit** (resets 22:40 Cairo) mid M3-wire. Its WIP is saved as `c34c50f` on `t3/30543b8d` (RouterSignIn, MainFrameTracker, BSSID source, sign-in mocks, androidTest harness). Resume it after the reset.
 - **Mobile design ready** (owner, Claude Design/Opus). Waiting for its export into `docs/mobile/design-handoff/`, then Neon implements the M2 screens on the foundation.
 - **M3-wire handed to Neon** (it merges Sonnet's WIP `t3/30543b8d` and finishes it). Thread `thread:delegated-task:command%3Amcp%3Aa981633b-c0d1-48b9-9bb9-3a3d1345e4a0%3Adelegate-task%3Ae9933e12-da2a-4694-837c-48b9994de3a4`. When Sonnet is back, don't resume its old M3-wire thread; give it the next task instead.
+
+## Round 3: mobile design arrived (2026-11-27)
+- I imported the owner's canvas (https://claude.ai/artifact/MG98ywK1oCtEuuZMWLRL16) into `docs/mobile/design-handoff/` (`cdeb7cf`): 13 boards, 8 router webp images, the Router3D bundle, and HANDOFF.md.
+- **Owner: English only for now** (no Arabic strings or screens; layouts stay RTL-safe).
+- **Owner picks pending:** the splash concept (D/E/F) and the light tab-count option (1/2/3). Both are built behind switches; defaults are D and 1.
+- **Running (all Neon):**
+  - M3-wire finish. Thread `thread:delegated-task:command%3Amcp%3Aa981633b-c0d1-48b9-9bb9-3a3d1345e4a0%3Adelegate-task%3Ae9933e12-da2a-4694-837c-48b9994de3a4`.
+  - M2 screens A (start/topbar/tabs/routers/addedit/loading/splash/icon, owns `ui/components`). Thread `thread:delegated-task:command%3Amcp%3Adcd3425a-617b-4afb-8fd1-9a8d647388f5%3Adelegate-task%3A0611d24b-eb26-4e91-85b7-815a86172ca6`.
+  - M2 screens B (onboarding/errors/sheets/settings/dialogs). Thread `thread:delegated-task:command%3Amcp%3Adcd3425a-617b-4afb-8fd1-9a8d647388f5%3Adelegate-task%3A790c7005-2a48-4741-b336-4788bfca3510`.
+- **Next:** wiring the stateless screens into real navigation (Sonnet, after 22:40), after M3-wire merges.

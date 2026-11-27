@@ -1,7 +1,10 @@
 package io.github.engmohamedhosny.routerpage.web
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Build
+import android.os.Message
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -16,15 +19,27 @@ import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.RpLog
+import java.io.ByteArrayInputStream
 
 /**
- * WebView settings for router pages (plan §5). There is deliberately no addJavascriptInterface
- * anywhere in the app.
+ * Hardened WebView settings for router pages (plan §5, §16.4).
  *
- * TODO(M3): multiple windows (window.open child views), downloads, uploads, IE shims.
+ * There is deliberately no `addJavascriptInterface` anywhere in the app.
  */
 object RouterWebView {
+
+    /**
+     * Creates a [HardenedWebView] inflated with `importantForAutofill="noExcludeDescendants"` and
+     * `importantForContentCapture="noExcludeDescendants"` already present in its attributes before
+     * `AwContents` initialises, then applies all hardened settings.
+     */
+    fun create(context: Context): WebView {
+        val webView = LayoutInflater.from(context).inflate(R.layout.router_web_view, null) as WebView
+        configure(webView)
+        return webView
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun configure(webView: WebView) {
@@ -45,6 +60,8 @@ object RouterWebView {
             @Suppress("DEPRECATION")
             allowUniversalAccessFromFileURLs = false
             setGeolocationEnabled(false)
+            @Suppress("DEPRECATION")
+            saveFormData = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             // Router pages are laid out for a desktop-width screen.
             useWideViewPort = true
@@ -52,23 +69,87 @@ object RouterWebView {
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
+            // Support router popups (plan §5, §16.4); onCreateWindow caps open children at 2.
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
-            WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, false)
-        }
-        // No autofill service may type into a router form.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        }
+        configureWebSettingsCompat(webView.settings)
+        disableAutofillAndContentCapture(webView)
         blockServiceWorkers()
+    }
+
+    /**
+     * Disables Android Autofill (API 26+) and Content Capture (API 30+) on [view] and all of its
+     * descendants. Call on the Activity's decorView before instantiating WebView as well as on
+     * every WebView instance so form-field classification / content-capture does not trigger.
+     */
+    fun disableAutofillAndContentCapture(view: View) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            view.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
+    }
+
+    /** Immediate empty 403 response for pre-filtered and service-worker requests. */
+    fun forbiddenResponse(errorCode: String = "out-of-scope"): WebResourceResponse =
+        WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            403,
+            "Forbidden",
+            mapOf(RouterError.HEADER_NAME to errorCode),
+            ByteArrayInputStream(ByteArray(0)),
+        )
+
+    /** Detaches [webView] from its parent and destroys it cleanly. */
+    fun destroySafely(webView: WebView) {
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.stopLoading()
+        webView.onPause()
+        webView.removeAllViews()
+        webView.destroy()
+    }
+
+    private fun configureWebSettingsCompat(settings: WebSettings) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            WebSettingsCompat.setSafeBrowsingEnabled(settings, false)
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ATTRIBUTION_REGISTRATION_BEHAVIOR)) {
+            WebSettingsCompat.setAttributionRegistrationBehavior(
+                settings,
+                WebSettingsCompat.ATTRIBUTION_BEHAVIOR_DISABLED,
+            )
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SPECULATIVE_LOADING)) {
+            WebSettingsCompat.setSpeculativeLoadingStatus(
+                settings,
+                WebSettingsCompat.SPECULATIVE_LOADING_DISABLED,
+            )
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PAYMENT_REQUEST)) {
+            WebSettingsCompat.setPaymentRequestEnabled(settings, false)
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+            WebSettingsCompat.setWebAuthenticationSupport(
+                settings,
+                WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_NONE,
+            )
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ENTERPRISE_AUTHENTICATION_APP_LINK_POLICY)) {
+            WebSettingsCompat.setEnterpriseAuthenticationAppLinkPolicyEnabled(settings, false)
+        }
     }
 
     private fun blockServiceWorkers() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) return
         val controller = ServiceWorkerControllerCompat.getInstance()
         controller.setServiceWorkerClient(object : ServiceWorkerClientCompat() {
-            override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse =
-                WebResourceResponse("text/plain", "utf-8", null)
+            override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse {
+                RpLog.event("sw.blocked") { "service worker blocked ${redactUrl(request.url.toString())}" }
+                return forbiddenResponse()
+            }
         })
         val settings = controller.serviceWorkerWebSettings
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BLOCK_NETWORK_LOADS)) {
@@ -82,12 +163,36 @@ object RouterWebView {
         }
     }
 
-    /** Denies every permission; mirrors the page console to logcat in debug builds only. */
-    class Chrome : WebChromeClient() {
+    /**
+     * Denies all permissions, handles `window.open` / `window.close` child windows, and mirrors
+     * the page console to logcat in debug builds only.
+     */
+    class Chrome(
+        private val onCreateChildWindow: () -> WebView? = { null },
+        private val onCloseChildWindow: (WebView) -> Unit = {},
+    ) : WebChromeClient() {
+
         override fun onPermissionRequest(request: PermissionRequest) = request.deny()
 
         override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback) =
             callback.invoke(origin, false, false)
+
+        override fun onCreateWindow(
+            view: WebView,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message?,
+        ): Boolean {
+            val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+            val child = onCreateChildWindow() ?: return false
+            transport.webView = child
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            onCloseChildWindow(window)
+        }
 
         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
             RpLog.debug { "console: ${consoleMessage.message().take(600)}" }

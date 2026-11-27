@@ -50,3 +50,4 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - `tools/tokens-to-kotlin.mjs` → `ui/theme/Tokens.kt`.
   - 11/11 node tests pass; both `--check` runs are OK.
   - Note: the desktop `router-shims.ts` is now only a probe (no IE shims), so `ie-shims.js` (probe off) is currently a no-op. That's faithful to the desktop.
+- **Merged** Neon's platform research (`c36d242`), folded into plan §17. M0 was told: proxy-auth host is "127.0.0.1" with no port, wss rides the auth cache, webkit 1.18.0, no ACCESS_LOCAL_NETWORK while targetSdk is 36. **Owner action:** a Google Play Console account ($25 once) before January 2027, for developer verification.

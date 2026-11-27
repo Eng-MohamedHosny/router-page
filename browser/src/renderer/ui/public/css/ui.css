@@ -107,9 +107,10 @@ input:focus-visible { outline: none; }
 .chip svg, .add-found svg { flex: none; color: var(--rp-accent); }
 .chip.find-btn, .add-found { color: var(--rp-accent); font-weight: 700; }
 .chip.find-btn { margin-inline-start: auto; }
-/* "Add router" on a found device: the look of a selected row (accent edge on the soft accent tint) */
-.add-found { border-color: var(--rp-accent); background: var(--rp-soft); }
-.add-found:hover { background: var(--rp-hover); }
+/* "Add router" on a found device: at rest like the found row beside it; on hover it lifts and takes the
+   accent edge, exactly as the row does */
+.add-found { transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+.add-found:hover { background: var(--rp-hover); border-color: var(--rp-accent); }
 .switch { width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; justify-content: flex-start; background: var(--rp-track); transition: background .2s; }
 .switch[aria-checked="true"] { background: var(--rp-accent); justify-content: flex-end; }
 .switch span { width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
@@ -316,6 +317,9 @@ input:focus-visible { outline: none; }
 .why-t span { font-size: 12.5px; color: var(--rp-muted); }
 .found-list { margin-top: 18px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 .found-row { height: 50px; border-radius: 14px; border: 1px solid var(--rp-glassLine); background: var(--rp-chip); color: var(--rp-fg); display: flex; align-items: center; gap: 12px; padding: 0 16px; text-align: start; }
+/* found rows lift on hover, at the same easy pace as the chips */
+.found-row { transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+.found-row:hover { transform: translateY(-1px); }
 .radio { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--rp-accent); display: flex; align-items: center; justify-content: center; }
 .found-row[aria-checked="true"] .radio::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--rp-accent); }
 .found-row .ip { font-size: 15px; font-weight: 700; width: 130px; }
@@ -498,7 +502,7 @@ input:focus-visible { outline: none; }
 .rp-lowres .p-boot i, .rp-lowres .p-traffic i { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   *:not(.spin) { animation: none !important; transition: none !important; }
-  .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover { transform: none; }
+  .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover, .found-row:hover { transform: none; }
 }
 
 /* chipStrong is used by two canvas boards (onboarding) but is not in tokens.json: same values as the canvas */

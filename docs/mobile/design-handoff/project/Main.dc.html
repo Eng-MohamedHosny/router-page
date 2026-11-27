@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start page and router view top bar — Router Page Android</title>
+<script src="./support.js"></script>
+<script src="/_blob/d1c4d77189120a2480ed9a6fdc96f63d"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+input::placeholder{color:inherit;opacity:.6}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+.chipBtn{transition:transform .15s ease}
+.chipBtn:active{transform:scale(.97)}
+.strip{scrollbar-width:none}
+</style>
+</helmet>
+<div style="width: 1576px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+
+<!-- ============ START PAGE (two phone sizes) ============ -->
+<sc-for list="{{p.starts}}" as="z" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: {{z.w}}; height: {{z.h}}; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 380px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<!-- top bar -->
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 4px 0 12px; padding-inline: 12px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box">
+<span style="height: 26px; flex: none; padding: 0 9px; border-radius: 13px; background: {{p.t.soft}}; color: {{p.t.accent}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 5px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>{{p.s.local}}</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; color: {{p.t.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.s.addr}}</span>
+</div>
+<button aria-label="{{p.s.tabsLabel}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; border-radius: 8px; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span></button>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+<!-- content -->
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding-top: {{z.top}}; box-sizing: border-box">
+<div style="position: relative; width: {{z.cardW}}; padding: {{z.cardPad}}; border-radius: 28px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); box-shadow: 0 30px 60px {{p.t.cardShadow}}; display: flex; flex-direction: column; align-items: center; box-sizing: border-box">
+<div style="position: absolute; top: -90px; left: 50%; margin-left: -170px; width: 340px; height: 220px; background: radial-gradient(closest-side, {{p.t.glow}}, transparent); pointer-events: none"></div>
+<div ref="{{z.router}}" role="img" aria-label="{{p.s.heroLabel}}" style="position: absolute; top: {{z.heroTop}}; left: 50%; margin-left: {{z.heroMl}}; width: {{z.heroW}}; height: {{z.heroH}}"></div>
+<h1 style="margin: 0; font-size: {{z.h1}}; font-weight: 800; letter-spacing: -0.03em; text-align: center; line-height: 1.15">{{p.s.title}}</h1>
+<p style="margin: 8px 0 0; font-size: {{z.sub}}; line-height: 1.55; color: {{p.t.muted}}; text-align: center">{{p.s.sub}}</p>
+<div style="align-self: stretch; margin-top: 18px; height: {{z.fieldH}}; border-radius: 16px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 10px 30px {{p.t.cardShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 5px; padding-inline: 14px 5px; box-sizing: border-box">
+<input aria-label="{{p.s.addrLabel}}" value="{{ip}}" onChange="{{onIp}}" inputmode="decimal" placeholder="{{p.s.ph}}" style="flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: {{p.t.fg}}; font: 500 15px 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif">
+<button style="height: {{z.btnH}}; flex: none; padding: 0 16px; border: 0; border-radius: 12px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px">{{p.s.open}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</div>
+<div class="strip" role="list" aria-label="{{p.s.chipsLabel}}" style="align-self: stretch; margin-top: 12px; margin-inline-end: {{z.bleed}}; display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; -webkit-mask-image: linear-gradient({{p.fadeDir}}, #000 78%, transparent); mask-image: linear-gradient({{p.fadeDir}}, #000 78%, transparent)">
+<sc-for list="{{z.chips}}" as="c" hint-placeholder-count="5">
+<button class="chipBtn" role="listitem" onClick="{{c.pick}}" title="{{c.title}}" style="flex: none; white-space: nowrap; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; color: {{p.t.fg}}; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px" dir="ltr"><sc-if value="{{c.recent}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="{{p.s.before}}"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if>{{c.ip}}</button>
+</sc-for>
+</div>
+</div>
+<!-- your routers strip -->
+<div style="margin-top: 18px; width: {{z.cardW}}; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{p.t.muted}}">{{p.s.yours}}</span>
+<button style="height: 40px; border: 0; background: transparent; color: {{p.t.accent}}; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 2px; padding: 0">{{p.s.seeAll}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+<div class="strip" style="width: 100%; display: flex; gap: 10px; overflow: hidden; padding: 0 16px; box-sizing: border-box">
+<sc-for list="{{p.minis}}" as="r" hint-placeholder-count="4">
+<button style="width: 156px; height: 62px; flex: none; border-radius: 16px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.glass}}; backdrop-filter: blur(20px); color: {{p.t.fg}}; display: flex; align-items: center; gap: 8px; padding: 0 10px; text-align: start">
+<img src="{{r.src}}" alt="" style="width: 40px; height: 40px; object-fit: contain; flex: none; opacity: {{r.op}}">
+<span style="min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span><span style="font-size: 11.5px; color: {{p.t.muted}}; display: flex; align-items: center; gap: 5px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{r.dot}}"></span><span dir="ltr">{{r.ip}}</span></span></span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="position: relative; height: 34px; flex: none; border-top: 1px solid {{p.t.glassLine}}; background: {{p.t.glassChrome}}; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; color: {{p.t.muted}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>{{p.s.foot}}</div>
+</div>
+</div>
+</sc-for>
+
+<!-- ============ ROUTER VIEW: loading line + legacy strip ============ -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{p.s.capView}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; gap: 0; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<span aria-hidden="true" style="position: absolute; inset-inline-start: 0; bottom: -1px; height: 2px; width: 64%; background: {{p.t.accent}}; box-shadow: 0 0 8px {{p.t.accent}}, 0 0 2px {{p.t.accent}}"></span>
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box">
+<span style="height: 26px; flex: none; padding: 0 9px; border-radius: 13px; background: {{p.t.warnSoft}}; color: {{p.t.warn}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 5px" dir="ltr"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>TLS 1.0</span>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start">192.168.1.250</span>
+</div>
+<button aria-label="{{p.s.tabsLabel}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; border-radius: 8px; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span></button>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+<div style="height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: {{p.t.okBar}}; border-bottom: 1px solid {{p.t.glassLine}}; font-size: 12px; font-weight: 600">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.ok}}" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+<span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.s.strip}}</span>
+<button aria-label="{{p.s.closeStrip}}" style="width: 32px; height: 32px; flex: none; border: 0; background: transparent; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div dir="ltr" style="flex: 1; overflow: hidden; position: relative; background: #E6EBF2">
+<div style="width: 760px; height: 1500px; transform: scale(.4737); transform-origin: 0 0; color: #1C2733; font-family: Tahoma, Verdana, sans-serif">
+<div style="height: 56px; display: flex; align-items: center; padding: 0 22px; background: linear-gradient(#2A62A8, #1B4A86); color: #FFFFFF; font-size: 18px; font-weight: bold">HUAWEI <span style="font-weight: normal; margin-left: 10px; font-size: 14px; opacity: .85">HG531 V1</span></div>
+<div style="display: flex">
+<div style="width: 170px; background: #D3DCE8; border-right: 1px solid #B8C4D4; padding: 12px 0; font-size: 13px; height: 1444px; box-sizing: border-box">
+<div style="padding: 8px 18px; background: #FFFFFF; font-weight: bold; color: #1B4A86">Status</div><div style="padding: 8px 18px">Basic</div><div style="padding: 8px 18px">Advanced</div><div style="padding: 8px 18px">WLAN</div><div style="padding: 8px 18px">Maintain</div>
+</div>
+<div style="flex: 1; padding: 22px 26px; font-size: 13px">
+<div style="font-size: 15px; font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 6px">Device Information</div>
+<table style="margin-top: 12px; border-collapse: collapse; width: 100%">
+<tr><td style="padding: 7px 10px; background: #F4F7FB; width: 190px">Device name</td><td style="padding: 7px 10px; background: #FFFFFF">HG531 V1</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Software version</td><td style="padding: 7px 10px; background: #FFFFFF">V100R001C00B012</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">LAN IP address</td><td style="padding: 7px 10px; background: #FFFFFF">192.168.1.250</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">ADSL status</td><td style="padding: 7px 10px; background: #FFFFFF">Showtime · 16 Mbps</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Uptime</td><td style="padding: 7px 10px; background: #FFFFFF">3 days 04:12:51</td></tr>
+</table>
+<div style="margin-top: 26px; font-size: 15px; font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 6px">WLAN</div>
+<table style="margin-top: 12px; border-collapse: collapse; width: 100%">
+<tr><td style="padding: 7px 10px; background: #F4F7FB; width: 190px">SSID</td><td style="padding: 7px 10px; background: #FFFFFF">Home-5G</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Security</td><td style="padding: 7px 10px; background: #FFFFFF">WPA2-PSK</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Channel</td><td style="padding: 7px 10px; background: #FFFFFF">Auto (6)</td></tr>
+</table>
+</div>
+</div>
+</div>
+<div style="position: absolute; right: 12px; bottom: 16px; height: 30px; padding: 0 10px; border-radius: 15px; background: rgba(15,27,42,.72); color: #FFFFFF; font: 600 12px 'Plus Jakarta Sans', sans-serif; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8 11h6M11 8v6"/></svg>{{p.s.pinch}}</div>
+</div>
+</div>
+</div>
+
+<!-- ============ ROUTER VIEW: scrolled, the bar hides ============ -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{p.s.capScroll}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: #E6EBF2; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div dir="ltr" style="flex: 1; overflow: hidden; position: relative">
+<div style="width: 760px; height: 1700px; transform: scale(.4737) translateY(-150px); transform-origin: 0 0; color: #1C2733; font-family: Tahoma, Verdana, sans-serif">
+<div style="display: flex">
+<div style="width: 170px; background: #D3DCE8; border-right: 1px solid #B8C4D4; height: 1700px"></div>
+<div style="flex: 1; padding: 22px 26px; font-size: 13px">
+<div style="font-size: 15px; font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 6px">Device Information</div>
+<table style="margin-top: 12px; border-collapse: collapse; width: 100%">
+<tr><td style="padding: 7px 10px; background: #F4F7FB; width: 190px">LAN IP address</td><td style="padding: 7px 10px; background: #FFFFFF">192.168.1.250</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">ADSL status</td><td style="padding: 7px 10px; background: #FFFFFF">Showtime · 16 Mbps</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Uptime</td><td style="padding: 7px 10px; background: #FFFFFF">3 days 04:12:51</td></tr>
+</table>
+<div style="margin-top: 26px; font-size: 15px; font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 6px">WLAN</div>
+<table style="margin-top: 12px; border-collapse: collapse; width: 100%">
+<tr><td style="padding: 7px 10px; background: #F4F7FB; width: 190px">SSID</td><td style="padding: 7px 10px; background: #FFFFFF">Home-5G</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Security</td><td style="padding: 7px 10px; background: #FFFFFF">WPA2-PSK</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Channel</td><td style="padding: 7px 10px; background: #FFFFFF">Auto (6)</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Connected devices</td><td style="padding: 7px 10px; background: #FFFFFF">7</td></tr>
+</table>
+<div style="margin-top: 26px; font-size: 15px; font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 6px">DHCP clients</div>
+<table style="margin-top: 12px; border-collapse: collapse; width: 100%">
+<tr><td style="padding: 7px 10px; background: #F4F7FB; width: 190px">Phone</td><td style="padding: 7px 10px; background: #FFFFFF">192.168.1.24</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">Laptop</td><td style="padding: 7px 10px; background: #FFFFFF">192.168.1.31</td></tr>
+<tr><td style="padding: 7px 10px; background: #F4F7FB">TV</td><td style="padding: 7px 10px; background: #FFFFFF">192.168.1.40</td></tr>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div style="position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); height: 36px; padding: 0 14px; border-radius: 18px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 12px 30px rgba(10,20,40,.18); display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>{{p.s.scrollHint}}</div>
+</div>
+</div>
+
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":1576,"height":1788}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { (this.slots || []).forEach((c) => c.dispose()); }
+  slotRef(opts) {
+    const sig = JSON.stringify(opts);
+    return (el) => {
+      if (!el || el.__rsSig === sig) return;
+      const go = () => {
+        if (!window.Router3D || !window.Router3D.slot) { setTimeout(go, 100); return; }
+        if (el.__rs) el.__rs.dispose();
+        el.__rs = window.Router3D.slot(el, opts); el.__rsSig = sig;
+        (this.slots = this.slots || []).push(el.__rs);
+      };
+      go();
+    };
+  }
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', cntBW:'1.5px', cntLine:'#0A7CC2', cntBg:'rgba(10,124,194,.10)', cntFg:'#0A7CC2', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', iconBg:'rgba(255,255,255,.8)', glow:'rgba(64,170,235,.18)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', tabBar:'rgba(255,255,255,.28)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassChrome:'rgba(255,255,255,.35)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', okBar:'#E6F6EE', bad:'#D33A4C', warn:'#B86E00', warnSoft:'rgba(214,140,0,.14)', dialog:'rgba(255,255,255,.97)', track:'rgba(15,27,42,.16)', floor:'rgba(15,30,50,.20)', hover:'rgba(10,124,194,.08)', off:'#8C9AAB', scrim:'rgba(15,30,50,.28)', badSoft:'rgba(211,58,76,.10)', chip:'rgba(255,255,255,.55)', chipStrong:'rgba(255,255,255,.85)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', cntBW:'1px', cntLine:'rgba(255,255,255,.20)', cntBg:'rgba(255,255,255,.07)', cntFg:'#E9EDF2', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', iconBg:'rgba(255,255,255,.07)', glow:'rgba(92,198,255,.13)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', tabBar:'rgba(255,255,255,.02)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassChrome:'rgba(255,255,255,.03)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', okBar:'#11231B', bad:'#FF6B7A', warn:'#FFB547', warnSoft:'rgba(255,181,71,.14)', dialog:'rgba(26,29,35,.98)', track:'rgba(255,255,255,.14)', floor:'rgba(0,0,0,.55)', hover:'rgba(92,198,255,.10)', off:'#6B7480', scrim:'rgba(0,0,0,.6)', badSoft:'rgba(255,107,122,.12)', chip:'rgba(255,255,255,.05)', chipStrong:'rgba(255,255,255,.10)' }
+    };
+    const IMG = { white2c:'/_blob/cbecfdde3fe3785cf0c34b68cd497438', black3c:'/_blob/f8e41e6da24a11c0ebd27082c0a6fc5d', setA3:'/_blob/c8b4c7e32f30c51e867b67c0ed77855f', setA6:'/_blob/a91439219b25dcf6561badc3bf1bdc8f' };
+    const S = {
+      en: { local:'LOCAL', addr:'Router IP or address', addrLabel:'Router address', tabsLabel:'3 open tabs', menu:'Menu', back:'Back', title:"Let's open your router", sub:'Built for old ISP routers that newer browsers block with security errors.', ph:'Enter the IP of your router — e.g. 192.168.1.1', open:'Open', before:'Opened before', chipsLabel:'Recent and common addresses', yours:'Your routers', seeAll:'See all 4', foot:'Legacy TLS 1.0 – 1.2 · Local addresses only', heroLabel:'Gaming router with four antennas, turning slowly', strip:'Opened with legacy TLS 1.0 · signed in as admin automatically', closeStrip:'Hide this note', pinch:'Pinch to zoom', scrollHint:'Scroll up to bring the bar back', capBig:'Start page = new tab · 360×800', capSmall:'Small phone · 320×640', capView:'Router view · loading line + legacy strip', capScroll:'Scrolling down hides the bar',
+        names:['Home router','Living room AP','Upstairs extender','WE modem'] },
+      ar: { local:'محلي', addr:'IP الراوتر أو عنوانه', addrLabel:'عنوان الراوتر', tabsLabel:'3 تبويبات مفتوحة', menu:'القائمة', back:'رجوع', title:'لنفتح صفحة الراوتر', sub:'مصمَّم لراوترات شركات الإنترنت القديمة التي ترفضها المتصفحات الحديثة بأخطاء أمان.', ph:'اكتب IP الراوتر', open:'افتح', before:'فتحته من قبل', chipsLabel:'عناوين حديثة وشائعة', yours:'راوتراتك', seeAll:'عرض الكل (4)', foot:'TLS 1.0 – 1.2 القديم · العناوين المحلية فقط', heroLabel:'راوتر ألعاب بأربعة هوائيات يدور ببطء', strip:'فُتح بـ TLS 1.0 القديم · تم الدخول تلقائيًا باسم admin', closeStrip:'إخفاء هذه الملاحظة', pinch:'كبّر بإصبعين', scrollHint:'اسحب لأعلى لإظهار الشريط', capBig:'Start page = new tab · 360×800', capSmall:'Small phone · 320×640', capView:'Router view · loading line + legacy strip', capScroll:'Scrolling down hides the bar',
+        names:['راوتر البيت','أكسس بوينت الصالة','مقوّي الدور العلوي','مودم WE'] }
+    };
+    const routers = [
+      { ip:'192.168.1.250', icon:'white2c', off:false }, { ip:'192.168.1.2', icon:'setA3', off:false },
+      { ip:'192.168.1.3', icon:'black3c', off:true }, { ip:'192.168.1.1', icon:'setA6', off:false }
+    ];
+    const setIp = (v) => this.setState({ ip: v });
+    const recent = ['192.168.1.250', '192.168.1.1'];
+    const chipList = (n, s) => recent.map((ip) => ({ ip, recent: true, title: s.before, pick: () => setIp(ip) }))
+      .concat(['192.168.0.1', '192.168.1.254', '10.0.0.1'].map((ip) => ({ ip, recent: false, title: '', pick: () => setIp(ip) }))).slice(0, n)
+      .map((c, k) => Object.assign({ key: 'c' + k }, c));
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      ip: this.state.ip || '',
+      onIp: (e) => setIp(e.target.value),
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const hero = (w, h) => this.slotRef({ id: 'glb:rezus', theme: r.mode, accent: t.accent, builtOpts: { lit: 8, litMask: [0, 1, 2, 3, 6], distance: 5.8, speed: 0.3 } });
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1', fadeDir: r.dir === 'rtl' ? 'to left' : 'to right',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          minis: routers.map((x, k) => ({ key: 'm' + k, name: s.names[k], ip: x.ip, src: IMG[x.icon], op: x.off ? 0.5 : 1, dot: x.off ? t.off : t.ok })),
+          starts: [
+            { key: 'big', caption: s.capBig, w: '360px', h: '800px', top: '96px', cardW: '328px', cardPad: '112px 18px 18px', heroTop: '-86px', heroMl: '-150px', heroW: '300px', heroH: '190px', h1: '28px', sub: '14px', fieldH: '56px', btnH: '44px', bleed: '-18px', chips: chipList(5, s), router: hero() },
+            { key: 'small', caption: s.capSmall, w: '320px', h: '640px', top: '70px', cardW: '296px', cardPad: '84px 14px 14px', heroTop: '-66px', heroMl: '-115px', heroW: '230px', heroH: '146px', h1: '23px', sub: '13px', fieldH: '52px', btnH: '42px', bleed: '-14px', chips: chipList(5, s), router: hero() }
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

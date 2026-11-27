@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab count options, light mode — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>body{margin:0}button{font:inherit}</style>
+</helmet>
+<div style="width: 1000px; height: 560px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 22px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #2A2E38">
+<div style="font-size: 15px; font-weight: 800">Tab count in Sky light: pick one (shown at 2× next to today's dark one)</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{o.label}}</div>
+<div style="width: 440px; height: 112px; border-radius: 20px; overflow: hidden; position: relative; background: {{o.bg}}">
+<div style="position: absolute; width: 300px; height: 200px; right: -80px; top: -90px; border-radius: 50%; background: {{o.blob}}; filter: blur(50px)"></div>
+<div style="position: absolute; left: 0; top: 0; width: 220px; height: 56px; transform: scale(2); transform-origin: 0 0; display: flex; align-items: center; gap: 2px; padding: 0 4px 0 8px; box-sizing: border-box; background: {{o.toolbar}}; border-bottom: 1px solid {{o.line}}">
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{o.pill}}; border: 1px solid {{o.pillLine}}; display: flex; align-items: center; padding: 0 6px; box-sizing: border-box">
+<span style="height: 26px; padding: 0 9px; border-radius: 13px; background: {{o.soft}}; color: {{o.accent}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center">{{o.local}}</span>
+</div>
+<span style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center"><span style="width: 24px; height: 24px; border-radius: 8px; box-sizing: border-box; border: {{o.cBorder}}; background: {{o.cBg}}; color: {{o.cFg}}; box-shadow: {{o.cShadow}}; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span></span>
+<span style="width: 28px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; color: {{o.fg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></span>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = { bg: '#EDF3F9', fg: '#0F1B2A', accent: '#0A7CC2', soft: 'rgba(10,124,194,.10)', toolbar: 'rgba(255,255,255,.62)', line: 'rgba(255,255,255,.85)', pill: 'rgba(255,255,255,.80)', pillLine: 'rgba(15,27,42,.11)', blob: 'rgba(0,196,204,.20)', local: 'LOCAL' };
+    const D = { bg: '#0F1115', fg: '#E9EDF2', accent: '#5CC6FF', soft: 'rgba(92,198,255,.12)', toolbar: 'rgba(255,255,255,.07)', line: 'rgba(255,255,255,.10)', pill: 'rgba(255,255,255,.05)', pillLine: 'rgba(255,255,255,.10)', blob: 'rgba(120,130,150,.18)', local: 'LOCAL' };
+    return {
+      opts: [
+        Object.assign({ key: 'ref', label: 'Today in Graphite dark (the one you like)', cBorder: '1px solid rgba(255,255,255,.20)', cBg: 'rgba(255,255,255,.07)', cFg: '#E9EDF2', cShadow: 'none' }, D),
+        Object.assign({ key: 'a', label: '1 · Mirror of dark: white glass like the address pill, thin grey edge, dark number', cBorder: '1px solid rgba(15,27,42,.14)', cBg: 'rgba(255,255,255,.85)', cFg: '#0F1B2A', cShadow: '0 1px 2px rgba(15,27,42,.08)' }, L),
+        Object.assign({ key: 'b', label: '2 · Soft tint: light blue fill, no edge, blue number', cBorder: '0', cBg: 'rgba(10,124,194,.12)', cFg: '#0A7CC2', cShadow: 'none' }, L),
+        Object.assign({ key: 'c', label: '3 · Quiet outline: no fill, 1.5px grey edge, grey number', cBorder: '1.5px solid #8C9AAB', cBg: 'transparent', cFg: '#4B5B6E', cShadow: 'none' }, L)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

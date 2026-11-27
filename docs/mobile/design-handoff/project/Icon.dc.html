@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App icon and splash — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1400px; height: 900px; box-sizing: border-box; padding: 40px; display: flex; gap: 48px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #2A2E38">
+
+<div style="display: flex; flex-direction: column; gap: 28px; width: 640px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 15px; font-weight: 800">Adaptive icon · layers (108 dp, safe zone 66 dp)</div>
+<div style="display: flex; gap: 22px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+<div style="width: 180px; height: 180px; border-radius: 12px; background: linear-gradient(160deg, #EAF6FF 0%, #CBE7FA 55%, #A9D8F5 100%); position: relative; overflow: hidden">
+<div style="position: absolute; width: 140px; height: 140px; left: -40px; bottom: -50px; border-radius: 50%; background: rgba(0,196,204,.25); filter: blur(24px)"></div>
+</div>
+<span style="font-size: 12px; font-weight: 700; color: #4A505C">Background</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+<div style="width: 180px; height: 180px; border-radius: 12px; background: repeating-conic-gradient(#C9CDD6 0% 25%, #E4E7EC 0% 50%) 0 0 / 20px 20px; position: relative; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 1.5px dashed #E8505B"></div>
+<svg width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="#0A7CC2" stroke-width="2" stroke-linecap="round" role="img" aria-label="Router with two Wi-Fi arcs"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/><path d="M7.5 18h.01M10.5 18h.01" stroke-width="2.4"/></svg>
+</div>
+<span style="font-size: 12px; font-weight: 700; color: #4A505C">Foreground (red ring = safe zone)</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 15px; font-weight: 800">Launcher masks</div>
+<div style="display: flex; gap: 26px; align-items: center">
+<sc-for list="{{masks}}" as="m" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+<div style="width: 112px; height: 112px; border-radius: {{m.r}}; background: linear-gradient(160deg, #EAF6FF 0%, #CBE7FA 55%, #A9D8F5 100%); box-shadow: 0 10px 24px rgba(20,50,90,.18); display: flex; align-items: center; justify-content: center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#0A7CC2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/><path d="M7.5 18h.01M10.5 18h.01" stroke-width="2.4"/></svg></div>
+<span style="font-size: 12px; font-weight: 700; color: #4A505C">{{m.label}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 15px; font-weight: 800">Monochrome (themed icons, Android 13+)</div>
+<div style="display: flex; gap: 18px">
+<sc-for list="{{mono}}" as="m" hint-placeholder-count="3">
+<div style="width: 190px; height: 120px; border-radius: 20px; background: {{m.wall}}; display: flex; align-items: center; justify-content: center; gap: 14px">
+<div style="width: 64px; height: 64px; border-radius: 50%; background: {{m.tile}}; display: flex; align-items: center; justify-content: center"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="{{m.ink}}" stroke-width="2" stroke-linecap="round" aria-label="Router Page themed icon"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg></div>
+<span style="font-size: 12px; font-weight: 700; color: {{m.label}}">Router Page</span>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 15px; font-weight: 800">Splash screen · light / dark</div>
+<div style="display: flex; gap: 28px">
+<sc-for list="{{splash}}" as="s" hint-placeholder-count="2">
+<div style="width: 320px; height: 712px; border-radius: 28px; overflow: hidden; position: relative; background: {{s.bg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22); display: flex; flex-direction: column; align-items: center; justify-content: center">
+<div style="position: absolute; width: 340px; height: 340px; left: -170px; top: 380px; border-radius: 50%; background: {{s.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 300px; height: 300px; right: -150px; top: -80px; border-radius: 50%; background: {{s.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; width: 120px; height: 120px; border-radius: 50%; background: {{s.tile}}; display: flex; align-items: center; justify-content: center; box-shadow: 0 16px 40px {{s.shadow}}"><svg width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="{{s.accent}}" stroke-width="2" stroke-linecap="round" role="img" aria-label="Router Page"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/><path d="M7.5 18h.01M10.5 18h.01" stroke-width="2.4"/></svg></div>
+<div style="position: absolute; bottom: 48px; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: {{s.fg}}">Router Page</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      masks: [['50%', 'Circle'], ['36%', 'Squircle'], ['24px', 'Rounded square'], ['50% 50% 50% 14%', 'Teardrop']].map((m, k) => ({ key: 'm' + k, r: m[0], label: m[1] })),
+      mono: [
+        { key: 'a', wall: '#E9EEF3', tile: '#CFE5F5', ink: '#0B3F5F', label: '#2A2E38' },
+        { key: 'b', wall: '#F3ECE4', tile: '#EBDCC8', ink: '#4D3618', label: '#2A2E38' },
+        { key: 'c', wall: '#14171C', tile: '#25313B', ink: '#BEE3FA', label: '#E9EDF2' }
+      ],
+      splash: [
+        { key: 'l', bg: '#EDF3F9', fg: '#0F1B2A', accent: '#0A7CC2', tile: 'rgba(255,255,255,.8)', shadow: 'rgba(20,50,90,.12)', blobA: 'rgba(64,170,235,.22)', blobB: 'rgba(0,196,204,.16)' },
+        { key: 'd', bg: '#0F1115', fg: '#E9EDF2', accent: '#5CC6FF', tile: 'rgba(255,255,255,.07)', shadow: 'rgba(0,0,0,.5)', blobA: 'rgba(70,150,210,.16)', blobB: 'rgba(120,130,150,.14)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

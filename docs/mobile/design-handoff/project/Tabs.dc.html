@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab switcher — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+button{font:inherit;cursor:pointer}
+.card{transition:transform .15s ease}
+.card:active{transform:scale(.98)}
+</style>
+</helmet>
+<div style="width: 1224px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+
+<!-- ============ SWITCHER (normal + at the limit) ============ -->
+<sc-for list="{{p.switchers}}" as="z" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding-inline: 4px 8px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<span style="width: 26px; height: 26px; flex: none; margin-inline-start: 2px; border-radius: 8px; box-sizing: border-box; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{z.count}}</span>
+<h1 style="margin: 0; flex: 1; margin-inline-start: 8px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em">{{p.s.tabsWord}}</h1>
+<button disabled="{{z.full}}" aria-label="{{p.s.newTab}}" title="{{p.s.newTab}}" style="width: 44px; height: 44px; flex: none; padding: 0; border: {{z.newLine}}; border-radius: 14px; background: {{z.newBg}}; color: {{z.newFg}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+<sc-if value="{{z.full}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; margin: 14px 16px 0; padding: 12px 14px; border-radius: 16px; background: {{p.t.warnBg}}; box-shadow: inset 0 0 0 1px {{p.t.warnLine}}; color: {{p.t.fg}}; display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; line-height: 1.45">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{p.t.warn}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v6M12 7.5h.01"/></svg>
+<span><b style="font-weight: 700">{{p.s.limitTitle}}</b> {{p.s.limitText}}</span>
+</div>
+</sc-if>
+<div style="position: relative; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{z.cards}}" as="c" hint-placeholder-count="3">
+<div class="card" style="position: relative; border-radius: 20px; background: {{p.t.glass}}; border: {{c.border}}; backdrop-filter: blur(30px); box-shadow: 0 16px 36px {{p.t.cardShadow}}; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 38px; display: flex; align-items: center; gap: 7px; padding-inline: 11px 0">
+<sc-if value="{{c.loading}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg></sc-if>
+<sc-if value="{{c.idle}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V7M17 13V7"/><path d="M7 16.5h.01M11 16.5h.01"/></svg></sc-if>
+<span style="flex: 1; min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span>
+<button aria-label="{{p.s.close}} {{c.name}}" style="width: 38px; height: 38px; flex: none; border: 0; background: transparent; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<!-- thumbnail -->
+<div style="position: relative; height: {{z.thumbH}}; margin: 0 6px 6px; border-radius: 14px; overflow: hidden; border: 1px solid {{p.t.divider}}">
+<sc-if value="{{c.isStart}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: {{p.t.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="position: absolute; width: 140px; height: 140px; left: -50px; bottom: -40px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(30px)"></div>
+<img src="/_blob/96ae587ff514ce6ef6c6852e8aee2592" alt="" style="position: relative; width: 92px; height: 60px; object-fit: contain">
+<div style="position: relative; width: 120px; padding: 8px; border-radius: 10px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; display: flex; flex-direction: column; gap: 5px; align-items: center">
+<span style="width: 80px; height: 6px; border-radius: 3px; background: {{p.t.fg}}; opacity: .8"></span>
+<span style="width: 100px; height: 14px; border-radius: 5px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}"></span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{c.isRouter}}" hint-placeholder-val="{{ true }}">
+<div dir="ltr" style="position: absolute; inset: 0; background: #E6EBF2; opacity: {{c.thumbOp}}">
+<div style="height: 18px; background: linear-gradient({{c.brand1}}, {{c.brand2}}); color: #FFFFFF; font: bold 8px Tahoma, sans-serif; display: flex; align-items: center; padding: 0 6px">{{c.brand}}</div>
+<div style="display: flex; height: 100%">
+<div style="width: 34px; background: #D3DCE8"></div>
+<div style="flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 3px">
+<span style="height: 4px; width: 60%; background: #2A62A8; border-radius: 2px"></span>
+<span style="height: 7px; background: #FFFFFF"></span><span style="height: 7px; background: #FFFFFF"></span><span style="height: 7px; background: #FFFFFF"></span><span style="height: 7px; background: #FFFFFF"></span>
+<span style="height: 4px; width: 40%; background: #2A62A8; border-radius: 2px; margin-top: 6px"></span>
+<span style="height: 7px; background: #FFFFFF"></span><span style="height: 7px; background: #FFFFFF"></span>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{c.paused}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 8px; right: 8px; bottom: 8px; height: 26px; border-radius: 13px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; font-weight: 700; color: {{p.t.muted}}; white-space: nowrap; overflow: hidden; padding: 0 6px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>{{p.s.paused}}</div>
+</sc-if>
+</div>
+<div style="height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 11px 6px; box-sizing: border-box">
+<span aria-hidden="true" style="width: 7px; height: 7px; flex: none; border-radius: 50%; background: {{c.dot}}"></span>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: {{p.t.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start">{{c.ip}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-for>
+
+<!-- ============ TAB CAME BACK: reloaded hint ============ -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{p.s.capReload}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<span aria-hidden="true" style="position: absolute; inset-inline-start: 0; bottom: -1px; height: 2px; width: 38%; background: {{p.t.accent}}; box-shadow: 0 0 8px {{p.t.accent}}, 0 0 2px {{p.t.accent}}"></span>
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box">
+<span style="height: 26px; flex: none; padding: 0 9px; border-radius: 13px; background: {{p.t.soft}}; color: {{p.t.accent}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 5px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>{{p.s.local}}</span>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; text-align: start">192.168.1.2</span>
+</div>
+<button aria-label="{{p.s.tabs4}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; border-radius: 8px; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">4</span></button>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+<div dir="ltr" style="flex: 1; position: relative; overflow: hidden; background: #F2F4F7">
+<div style="height: 30px; background: linear-gradient(#3A3F48, #23262C); color: #FFFFFF; font: bold 12px Tahoma, sans-serif; display: flex; align-items: center; padding: 0 12px">Access Point · Web Manager</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 8px; font: 12px Tahoma, sans-serif; color: #2A2E38">
+<div style="font-weight: bold; color: #23262C; border-bottom: 2px solid #3A3F48; padding-bottom: 4px">Wireless</div>
+<div style="height: 22px; background: #FFFFFF; border: 1px solid #D5D9E0"></div><div style="height: 22px; background: #FFFFFF; border: 1px solid #D5D9E0"></div><div style="height: 22px; background: #FFFFFF; border: 1px solid #D5D9E0"></div>
+</div>
+</div>
+<div role="status" style="position: absolute; top: 68px; left: 12px; right: 12px; padding: 10px 12px; border-radius: 14px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 16px 40px rgba(10,20,40,.2); display: flex; align-items: center; gap: 10px">
+<span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{p.t.soft}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13.5px; font-weight: 700">{{p.s.reloadTitle}}</span><span style="font-size: 12px; color: {{p.t.muted}}">{{p.s.reloadText}}</span></span>
+<button aria-label="{{p.s.dismiss}}" style="width: 36px; height: 36px; flex: none; border: 0; background: transparent; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":1224,"height":1788}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TK = {
+      light: { warnBg:'#FBF0DD', warnLine:'rgba(184,110,0,.22)', btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', cntBW:'1.5px', cntLine:'#0A7CC2', cntBg:'rgba(10,124,194,.10)', cntFg:'#0A7CC2', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', glow:'rgba(64,170,235,.18)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassChrome:'rgba(255,255,255,.35)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', okBar:'#E6F6EE', bad:'#D33A4C', warn:'#B86E00', warnSoft:'rgba(214,140,0,.14)', dialog:'rgba(255,255,255,.97)', track:'rgba(15,27,42,.16)', off:'#8C9AAB', scrim:'rgba(15,30,50,.28)', badSoft:'rgba(211,58,76,.10)', chip:'rgba(255,255,255,.55)' },
+      dark: { warnBg:'#26201A', warnLine:'rgba(255,181,71,.22)', btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', cntBW:'1px', cntLine:'rgba(255,255,255,.20)', cntBg:'rgba(255,255,255,.07)', cntFg:'#E9EDF2', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', glow:'rgba(92,198,255,.13)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassChrome:'rgba(255,255,255,.03)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', okBar:'#11231B', bad:'#FF6B7A', warn:'#FFB547', warnSoft:'rgba(255,181,71,.14)', dialog:'rgba(26,29,35,.98)', track:'rgba(255,255,255,.14)', off:'#6B7480', scrim:'rgba(0,0,0,.6)', badSoft:'rgba(255,107,122,.12)', chip:'rgba(255,255,255,.05)' }
+    };
+    const S = {
+      en: { back:'Back', menu:'Menu', close:'Close', newTab:'New tab', tabsWord:'Tabs', local:'LOCAL', tabs4:'4 open tabs', dismiss:'Dismiss', title3:'3 tabs', title4:'4 of 4 tabs', limitTitle:'Tab limit reached.', limitText:'This phone keeps up to 4 tabs open. Close one to open another.', paused:'Reloads on open', newTabName:'New tab', reloadTitle:'Reloaded', reloadText:'This tab was paused to save memory.', capA:'Tab switcher · 2 columns', capB:'At the limit (4 tabs, 2 on low-RAM phones)', capReload:'Coming back to a paused tab',
+        names:['Home router','Living room AP','Upstairs extender'] },
+      ar: { back:'رجوع', menu:'القائمة', close:'إغلاق', newTab:'تبويب جديد', tabsWord:'التبويبات', local:'محلي', tabs4:'4 تبويبات مفتوحة', dismiss:'إخفاء', title3:'3 تبويبات', title4:'4 من 4 تبويبات', limitTitle:'وصلت للحد الأقصى.', limitText:'هذا الهاتف يُبقي 4 تبويبات مفتوحة بحد أقصى. أغلق واحدًا لتفتح غيره.', paused:'يُحمَّل عند الفتح', newTabName:'تبويب جديد', reloadTitle:'أُعيد التحميل', reloadText:'أوقفنا هذا التبويب مؤقتًا لتوفير الذاكرة.', capA:'Tab switcher · 2 columns', capB:'At the limit (4 tabs, 2 on low-RAM phones)', capReload:'Coming back to a paused tab',
+        names:['راوتر البيت','أكسس بوينت الصالة','مقوّي الدور العلوي'] }
+    };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const card = (o, k) => Object.assign({ key: 'c' + k, isStart: false, isRouter: true, loading: false, idle: true, paused: false, legacy: false, thumbOp: 1, dot: t.ok, brand: 'HUAWEI', brand1: '#2A62A8', brand2: '#1B4A86', border: '1px solid ' + t.glassLine }, o);
+        const base = [
+          card({ name: s.names[0], ip: '192.168.1.250', legacy: true, border: '2px solid ' + t.accent }, 0),
+          card({ name: s.newTabName, ip: s.newTabName, isStart: true, isRouter: false, dot: t.accent }, 1),
+          card({ name: s.names[1], ip: '192.168.1.2', loading: true, idle: false, brand: 'Access Point', brand1: '#3A3F48', brand2: '#23262C' }, 2)
+        ];
+        const full = base.concat([card({ name: s.names[2], ip: '192.168.1.3', paused: true, thumbOp: .45, dot: t.off }, 3)]);
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          switchers: [
+            { key: 'a', caption: s.capA, title: s.title3, full: false, count: '3', thumbH: '172px', newBg: r.mode === 'dark' ? t.glass : t.accent, newFg: r.mode === 'dark' ? t.accent : t.onAccent, newLine: r.mode === 'dark' ? '1px solid ' + t.glassLine : '0', cards: base },
+            { key: 'b', caption: s.capB, title: s.title4, full: true, count: '4', thumbH: '172px', newBg: t.divider, newFg: t.muted, newLine: '0', cards: full }
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

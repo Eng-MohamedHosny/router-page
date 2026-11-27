@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding — Router Page Android</title>
+<script src="./support.js"></script>
+<script src="/_blob/d1c4d77189120a2480ed9a6fdc96f63d"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+input::placeholder{color:inherit;opacity:.6}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 2400px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.steps}}" as="z" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding-inline: 20px 6px">
+<span style="font-size: 12.5px; font-weight: 700; color: {{p.t.muted}}">{{z.stepLabel}}</span>
+<button style="height: 44px; padding: 0 14px; border: 0; background: transparent; color: {{p.t.muted}}; font-size: 13.5px; font-weight: 600; visibility: {{z.skipVis}}">{{p.s.skip}}</button>
+</div>
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; padding: 0 14px">
+<div style="position: relative; height: {{z.artH}}; flex: none; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; width: 300px; height: 190px; background: radial-gradient(closest-side, {{p.t.glow}}, transparent)"></div>
+<sc-if value="{{z.art3d}}" hint-placeholder-val="{{ false }}"><div ref="{{z.router}}" role="img" aria-label="{{p.s.heroLabel}}" style="position: relative; width: 280px; height: 180px"></div></sc-if>
+<sc-if value="{{z.artImg}}" hint-placeholder-val="{{ true }}"><img src="/_blob/96ae587ff514ce6ef6c6852e8aee2592" alt="" style="position: relative; width: 200px; height: 120px; object-fit: contain"></sc-if>
+<sc-if value="{{z.artPin}}" hint-placeholder-val="{{ false }}"><span style="position: relative; width: 104px; height: 104px; border-radius: 32px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(20px); box-shadow: 0 20px 40px {{p.t.cardShadow}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg></span></sc-if>
+<sc-if value="{{z.artOk}}" hint-placeholder-val="{{ false }}"><span style="position: relative; width: 72px; height: 72px; border-radius: 50%; background: {{p.t.okSoft}}; color: {{p.t.ok}}; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></sc-if>
+</div>
+<div style="position: relative; padding: 20px 16px 16px; border-radius: 28px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); box-shadow: 0 30px 60px {{p.t.cardShadow}}; display: flex; flex-direction: column; align-items: center">
+<h1 style="margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.03em; text-align: center; line-height: 1.15">{{z.title}}</h1>
+<p style="margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: {{p.t.muted}}; text-align: center">{{z.text}}</p>
+
+<sc-if value="{{z.s1}}" hint-placeholder-val="{{ true }}">
+<div style="margin-top: 14px; align-self: stretch; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{p.features}}" as="f" hint-placeholder-count="3">
+<div style="padding: 10px 12px; border-radius: 16px; background: {{p.t.chip}}; border: 1px solid {{p.t.glassLine}}; display: flex; align-items: center; gap: 12px">
+<span style="width: 34px; height: 34px; flex: none; border-radius: 10px; background: {{p.t.soft}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{f.d}}"/></svg></span>
+<span style="font-size: 14px; font-weight: 700">{{f.title}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{z.s2}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 14px; align-self: stretch; display: flex; flex-direction: column; gap: 10px">
+<div style="border-radius: 16px; background: {{p.t.chip}}; border: 1px solid {{p.t.glassLine}}; overflow: hidden">
+<div style="height: 32px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid {{p.t.glassLine}}; font-size: 12px; font-weight: 600; color: {{p.t.muted}}">Chrome</div>
+<div style="padding: 12px; display: flex; gap: 10px"><span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{p.t.badSoft}}; color: {{p.t.bad}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+<span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-size: 13.5px; font-weight: 700">{{p.s.cantSecure}}</span><span dir="ltr" style="font-size: 10.5px; font-family: ui-monospace, Consolas, monospace; color: {{p.t.bad}}; text-align: start; word-break: break-all">ERR_SSL_VERSION_OR_CIPHER_MISMATCH</span></span></div>
+</div>
+<div style="border-radius: 16px; background: {{p.t.chipStrong}}; border: 1px solid {{p.t.glassLine}}; overflow: hidden">
+<div style="height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid {{p.t.glassLine}}; font-size: 12px; font-weight: 700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg>Router Page</div>
+<div style="padding: 12px; display: flex; gap: 10px"><span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{p.t.okSoft}}; color: {{p.t.ok}}; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+<span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13.5px; font-weight: 700">{{p.s.connected}}</span><span style="font-size: 12px; color: {{p.t.muted}}">{{p.s.connectedSub}}</span></span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{z.sPerm}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 14px; align-self: stretch; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{p.perm}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45"><span style="width: 22px; height: 22px; flex: none; border-radius: 50%; background: {{f.bg}}; color: {{f.fg}}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{f.d}}"/></svg></span><span>{{f.text}}</span></div>
+</sc-for>
+<button style="margin-top: 6px; height: 50px; border: 0; border-radius: 14px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 15px; font-weight: 700">{{p.s.allow}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{z.s3}}" hint-placeholder-val="{{ false }}">
+<div role="radiogroup" style="margin-top: 14px; align-self: stretch; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{p.found}}" as="f" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{f.sel}}" style="min-height: 54px; border-radius: 14px; border: {{f.border}}; background: {{p.t.chip}}; color: {{p.t.fg}}; display: flex; align-items: center; gap: 12px; padding: 6px 14px; text-align: start">
+<span style="width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid {{p.t.accent}}; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><sc-if value="{{f.sel}}" hint-placeholder-val="{{ false }}"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.t.accent}}"></span></sc-if></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span dir="ltr" style="font-size: 14.5px; font-weight: 700; text-align: start">{{f.ip}}</span><span style="font-size: 12px; color: {{p.t.muted}}">{{f.name}}</span></span>
+<span style="font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 8px; background: {{p.t.soft}}; color: {{p.t.accent}}">{{f.badge}}</span>
+</button>
+</sc-for>
+<input aria-label="{{p.s.typeIp}}" placeholder="{{p.s.typeIp}}" style="height: 46px; border-radius: 13px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}; color: {{p.t.fg}}; padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif; box-sizing: border-box">
+</div>
+</sc-if>
+
+<sc-if value="{{z.s4}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 14px; align-self: stretch; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 8px">
+<input aria-label="{{p.s.name}}" value="{{p.s.homeRouter}}" style="flex: 1; min-width: 0; height: 48px; border-radius: 13px; background: {{p.t.field}}; border: 2px solid {{p.t.accent}}; color: {{p.t.fg}}; padding: 0 14px; font: 500 15px 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif; box-sizing: border-box">
+<span dir="ltr" style="height: 48px; padding: 0 12px; border-radius: 13px; background: {{p.t.soft}}; color: {{p.t.accent}}; font-size: 13px; font-weight: 700; display: flex; align-items: center">192.168.1.250</span>
+</div>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{p.icons}}" as="c" hint-placeholder-count="5"><button aria-pressed="{{c.sel}}" aria-label="{{p.s.icon}} {{c.n}}" style="position: relative; flex: 1; height: 50px; padding: 4px; border-radius: 12px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chipStrong}}"><img src="{{c.src}}" alt="" style="width: 100%; height: 100%; object-fit: contain"><sc-if value="{{c.sel}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: -1px; border-radius: inherit; border: 2px solid {{p.t.accent}}; pointer-events: none"></span></sc-if></button></sc-for>
+</div>
+<div style="padding: 10px 12px; border-radius: 16px; background: {{p.t.chip}}; border: 1px solid {{p.t.glassLine}}; display: flex; align-items: center; gap: 12px">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 13.5px; font-weight: 700">{{p.s.remember}}</span><span style="font-size: 11.5px; color: {{p.t.muted}}">{{p.s.encrypted}}</span></span>
+<button role="switch" aria-checked="false" aria-label="{{p.s.remember}}" style="width: 48px; height: 28px; flex: none; border: 0; border-radius: 14px; padding: 3px; display: flex; background: {{p.t.track}}; justify-content: flex-start"><span style="width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25)"></span></button>
+</div>
+</div>
+</sc-if>
+</div>
+<div style="flex: 1"></div>
+<div style="flex: none; display: flex; justify-content: center; gap: 6px; padding-bottom: 14px" aria-hidden="true"><sc-for list="{{z.dots}}" as="d" hint-placeholder-count="5"><span style="width: {{d.w}}; height: 6px; border-radius: 3px; background: {{p.t.accent}}; opacity: {{d.op}}"></span></sc-for></div>
+<div style="flex: none; display: flex; align-items: center; gap: 10px; padding-bottom: 18px">
+<button style="height: 50px; padding: 0 18px; border-radius: 14px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; color: {{p.t.fg}}; font-size: 14.5px; font-weight: 600; display: {{z.backDisp}}">{{p.s.back}}</button>
+<button style="flex: 1; height: 50px; padding: 0 18px; border: 0; border-radius: 14px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px">{{z.next}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":2400,"height":1788}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { (this.slots || []).forEach((c) => c.dispose()); }
+  slotRef(opts) {
+    const sig = JSON.stringify(opts);
+    return (el) => {
+      if (!el || el.__rsSig === sig) return;
+      const go = () => {
+        if (!window.Router3D || !window.Router3D.slot) { setTimeout(go, 100); return; }
+        if (el.__rs) el.__rs.dispose();
+        el.__rs = window.Router3D.slot(el, opts); el.__rsSig = sig;
+        (this.slots = this.slots || []).push(el.__rs);
+      };
+      go();
+    };
+  }
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', glow:'rgba(64,170,235,.18)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', bad:'#D33A4C', badSoft:'rgba(211,58,76,.10)', track:'rgba(15,27,42,.16)', chip:'rgba(255,255,255,.55)', chipStrong:'rgba(255,255,255,.85)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', glow:'rgba(92,198,255,.13)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', bad:'#FF6B7A', badSoft:'rgba(255,107,122,.12)', track:'rgba(255,255,255,.14)', chip:'rgba(255,255,255,.05)', chipStrong:'rgba(255,255,255,.10)' }
+    };
+    const IMGS = ['/_blob/cbecfdde3fe3785cf0c34b68cd497438', '/_blob/c8b4c7e32f30c51e867b67c0ed77855f', '/_blob/f8e41e6da24a11c0ebd27082c0a6fc5d', '/_blob/a91439219b25dcf6561badc3bf1bdc8f', '/_blob/1539a80ef8bc07279aa4835e3f099bcf'];
+    const S = {
+      en: { skip:'Skip', back:'Back', next:'Next', getStarted:'Get started', gotIt:'Got it', useThis:'Use this router', saveOpen:'Save and open', openRouter:'Open router', heroLabel:'Gaming router with four antennas', of:'Step {n} of 5', done:'Done',
+        t:['Welcome to Router Page', 'Why your browser says no', 'Allow local network access', 'Let\'s find your router', 'Save it for next time', 'You\'re all set'],
+        x:['Opens the router pages Chrome refuses.', 'Your router uses old security. Chrome blocks it.', 'So Router Page can reach your router.', 'Pick yours, or type its address.', 'One tap from your start page next time.', 'Home router is on your start page.'],
+        f:[['Works with old routers', ''], ['Only on your home network', ''], ['Signs you in for you', '']],
+        cantSecure:'This site can\'t provide a secure connection', connected:'Connected to 192.168.1.250', connectedSub:'Legacy TLS 1.0 · local only',
+        p:['Only addresses like 192.168.x.x', 'Nothing leaves this phone'], allow:'Allow',
+        found:[['Home router', 'Gateway'], ['Living room AP', 'Access point'], ['Unknown device', 'Web page']], typeIp:'Or type an IP, e.g. 192.168.1.1',
+        name:'Name', homeRouter:'Home router', icon:'Icon', remember:'Remember sign-in', encrypted:'Encrypted on this phone',
+        caps:['1 · Welcome', '2 · Why your browser says no', '3 · Local network permission (new)', '4 · Let\'s find your router', '5 · Save it for next time', 'Done'] },
+      ar: { skip:'تخطٍّ', back:'رجوع', next:'التالي', getStarted:'لنبدأ', gotIt:'فهمت', useThis:'استخدم هذا الراوتر', saveOpen:'احفظ وافتح', openRouter:'افتح الراوتر', heroLabel:'راوتر ألعاب بأربعة هوائيات', of:'الخطوة {n} من 5', done:'تم',
+        t:['أهلًا بك في Router Page', 'لماذا يرفض متصفحك؟', 'اسمح بالوصول للشبكة المحلية', 'لنجد الراوتر الخاص بك', 'احفظه للمرة القادمة', 'كل شيء جاهز'],
+        x:['يفتح صفحات الراوتر التي يرفضها Chrome.', 'الراوتر يستخدم أمانًا قديمًا، وChrome يحظره.', 'ليتمكن Router Page من الوصول إلى الراوتر.', 'اختر الراوتر أو اكتب عنوانه.', 'على بُعد لمسة من صفحة البداية.', 'راوتر البيت في صفحة البداية.'],
+        f:[['يعمل مع الراوترات القديمة', ''], ['على شبكة البيت فقط', ''], ['يسجّل دخولك تلقائيًا', '']],
+        cantSecure:'لا يمكن لهذا الموقع توفير اتصال آمن', connected:'متصل بـ 192.168.1.250', connectedSub:'TLS 1.0 القديم · محلي فقط',
+        p:['عناوين مثل 192.168.x.x فقط', 'لا يخرج شيء من الهاتف'], allow:'سماح',
+        found:[['راوتر البيت', 'البوابة'], ['أكسس بوينت الصالة', 'نقطة وصول'], ['جهاز غير معروف', 'صفحة ويب']], typeIp:'أو اكتب IP، مثل 192.168.1.1',
+        name:'الاسم', homeRouter:'راوتر البيت', icon:'الأيقونة', remember:'تذكّر بيانات الدخول', encrypted:'مشفّرة على هذا الهاتف',
+        caps:['1 · Welcome', '2 · Why your browser says no', '3 · Local network permission (new)', '4 · Let\'s find your router', '5 · Save it for next time', 'Done'] }
+    };
+    const D = { shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', home:'M3 11l9-7 9 7M5 10v10h14V10', key:'M15 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12.5 11.5L4 20M7 17l2 2', check:'M5 12.5l4.5 4.5L19 7.5' };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const nexts = [s.getStarted, s.gotIt, s.next, s.useThis, s.saveOpen, s.openRouter];
+        const steps = [0, 1, 2, 3, 4, 5].map((k) => ({
+          key: 'st' + k, caption: s.caps[k], title: s.t[k], text: s.x[k], next: nexts[k],
+          stepLabel: k < 5 ? s.of.replace('{n}', k + 1) : s.done, skipVis: k < 5 ? 'visible' : 'hidden', backDisp: k > 0 && k < 5 ? 'block' : 'none',
+          s1: k === 0, s2: k === 1, sPerm: k === 2, s3: k === 3, s4: k === 4,
+          art3d: k !== 2, artImg: false, artPin: k === 2, artOk: false,
+          artH: '200px',
+          router: (k !== 2) ? this.slotRef({ id: 'glb:rezus', theme: r.mode, accent: t.accent, builtOpts: { lit: 8, litMask: [0, 1, 2, 3, 6], distance: 5.8, speed: 0.3 } }) : null,
+          dots: [0, 1, 2, 3, 4].map((d) => ({ key: 'd' + d, w: d === Math.min(k, 4) ? '22px' : '6px', op: d <= k ? 1 : .3 }))
+        }));
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          features: [D.shield, D.home, D.key].map((d, k) => ({ key: 'f' + k, d, title: s.f[k][0], text: s.f[k][1] })),
+          perm: s.p.map((text, k) => ({ key: 'p' + k, text, d: D.check, bg: t.okSoft, fg: t.ok })),
+          found: [['192.168.1.250', 'HG531'], ['192.168.1.2', 'AP'], ['192.168.1.40', 'HTTP']].map((x, k) => ({ key: 'fd' + k, ip: x[0], name: s.found[k][0], badge: k === 0 ? s.found[k][1] : x[1], sel: k === 0, border: k === 0 ? '2px solid ' + t.accent : '1px solid ' + t.glassLine })),
+          icons: IMGS.map((src, k) => ({ key: 'i' + k, src, n: k + 1, sel: k === 0 })),
+          steps
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

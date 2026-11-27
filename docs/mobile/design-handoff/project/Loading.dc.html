@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loading, sign-in prompts and toasts — Router Page Android</title>
+<script src="./support.js"></script>
+<script src="/_blob/d1c4d77189120a2480ed9a6fdc96f63d"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+input::placeholder{color:inherit;opacity:.6}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+.spin{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 1616px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.screens}}" as="z" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<!-- router view top bar -->
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<span aria-hidden="true" style="position: absolute; inset-inline-start: 0; bottom: -1px; height: 2px; width: {{z.load}}; background: {{p.t.accent}}; box-shadow: 0 0 8px {{p.t.accent}}, 0 0 2px {{p.t.accent}}"></span>
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box">
+<span dir="ltr" style="height: 26px; flex: none; padding: 0 9px; border-radius: 13px; background: {{z.badgeBg}}; color: {{z.badgeFg}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 5px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>{{z.badge}}</span>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; text-align: start">{{z.ip}}</span>
+</div>
+<button aria-label="{{p.s.tabs}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; border-radius: 8px; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span></button>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+
+<!-- loading: the router wakes up -->
+<sc-if value="{{z.isLoading}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 70px 16px 0; box-sizing: border-box">
+<div ref="{{z.router}}" role="img" aria-label="{{p.s.wakeLabel}}" style="position: relative; width: 300px; height: 210px"></div>
+<h1 style="margin: 10px 0 0; font-size: 25px; font-weight: 800; letter-spacing: -0.02em; text-align: center">{{p.s.opening}}</h1>
+<p dir="ltr" style="margin: 4px 0 0; font-size: 14px; color: {{p.t.muted}}">192.168.1.250</p>
+<div style="margin-top: 22px; align-self: stretch; padding: 14px 16px; border-radius: 20px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{z.stages}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; font-size: 13.5px; font-weight: 600; color: {{s.color}}">
+<span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: {{s.bg}}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{s.done}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{p.t.ok}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if>
+<sc-if value="{{s.now}}" hint-placeholder-val="{{ false }}"><svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg></sc-if>
+</span>{{s.label}}</div>
+</sc-for>
+</div>
+<button style="margin-top: 16px; height: 44px; padding: 0 18px; border-radius: 13px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; color: {{p.t.fg}}; font-size: 14px; font-weight: 600">{{p.s.cancel}}</button>
+</div>
+</sc-if>
+
+<!-- dim page behind sheets / dialogs -->
+<sc-if value="{{z.isDim}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 30px; text-align: center">
+<img src="{{p.img}}" alt="" style="width: 150px; height: 120px; object-fit: contain; opacity: .9">
+<div style="font-size: 20px; font-weight: 800">{{z.behind}}</div>
+</div>
+<div style="position: absolute; inset: 56px 0 0; background: {{p.t.scrim}}; backdrop-filter: blur(3px)"></div>
+</sc-if>
+
+<!-- sign-in prompt (bottom sheet) -->
+<sc-if value="{{z.isAsk}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="{{p.s.askTitle}}" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 18px 18px; border-radius: 24px 24px 0 0; background: {{p.t.dialog}}; border-top: 1px solid {{p.t.glassLine}}; box-shadow: 0 -20px 50px rgba(10,8,30,.25); display: flex; flex-direction: column; gap: 14px">
+<div style="width: 36px; height: 4px; border-radius: 2px; background: {{p.t.track}}; margin: 0 auto"></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 14px; background: {{p.t.soft}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12.5 11.5L4 20M7 17l2 2"/></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 19px; font-weight: 800; letter-spacing: -0.01em">{{p.s.askTitle}}</span><span style="font-size: 13px; color: {{p.t.muted}}">{{p.s.askText}}</span></span>
+</div>
+<div style="padding: 12px 14px; border-radius: 16px; background: {{p.t.chip}}; border: 1px solid {{p.t.glassLine}}; display: flex; align-items: center; gap: 12px">
+<img src="{{p.img}}" alt="" style="width: 38px; height: 38px; object-fit: contain">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">{{p.s.n0}}</span><span dir="ltr" style="font-size: 12.5px; color: {{p.t.muted}}; text-align: start">http://192.168.1.1 · admin</span></span>
+<span dir="ltr" style="font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 4px 8px; border-radius: 8px; background: {{p.t.warnSoft}}; color: {{p.t.warn}}">HTTP</span>
+</div>
+<div style="font-size: 12.5px; line-height: 1.5; color: {{p.t.muted}}">{{p.s.askNote}}</div>
+<div style="display: flex; gap: 10px">
+<button style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; color: {{p.t.fg}}; font-size: 15px; font-weight: 600">{{p.s.notNow}}</button>
+<button style="flex: 1.4; height: 48px; border: 0; border-radius: 14px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 15px; font-weight: 700">{{p.s.signIn}}</button>
+</div>
+</div>
+</sc-if>
+
+<!-- HTTP 401 dialog -->
+<sc-if value="{{z.is401}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="{{p.s.authTitle}}" style="position: absolute; left: 16px; right: 16px; top: 190px; padding: 20px 18px 16px; border-radius: 26px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 40px 90px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em">{{p.s.authTitle}}</h2>
+<p style="margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: {{p.t.muted}}">{{p.s.authText}}</p>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{p.t.muted}}">{{p.s.user}}</span><input value="admin" style="height: 48px; border-radius: 13px; background: {{p.t.field}}; border: 2px solid {{p.t.accent}}; color: {{p.t.fg}}; padding: 0 14px; font: 500 15px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box" dir="ltr"></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{p.t.muted}}">{{p.s.pass}}</span><input type="password" value="password" style="height: 48px; border-radius: 13px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}; color: {{p.t.fg}}; padding: 0 14px; font: 500 15px 'Plus Jakarta Sans', sans-serif; box-sizing: border-box" dir="ltr"></label>
+<div style="display: flex; align-items: center; gap: 12px; padding: 4px 0">
+<button role="switch" aria-checked="true" aria-label="{{p.s.remember}}" style="width: 44px; height: 26px; flex: none; border: 0; border-radius: 13px; padding: 3px; display: flex; background: {{p.t.accent}}; justify-content: flex-end"><span style="width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25)"></span></button>
+<span style="font-size: 13.5px; font-weight: 600">{{p.s.remember}}</span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px">
+<button style="height: 46px; padding: 0 18px; border-radius: 13px; border: 1px solid {{p.t.glassLine}}; background: transparent; color: {{p.t.fg}}; font-size: 14.5px; font-weight: 600">{{p.s.cancel}}</button>
+<button style="height: 46px; padding: 0 22px; border: 0; border-radius: 13px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 14.5px; font-weight: 700">{{p.s.signIn}}</button>
+</div>
+</div>
+</sc-if>
+
+<!-- toasts -->
+<sc-if value="{{z.isToasts}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; flex: 1; background: #E6EBF2"></div>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 24px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{p.toasts}}" as="q" hint-placeholder-count="4">
+<div role="status" style="min-height: 48px; padding: 10px 14px; border-radius: 14px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 16px 40px rgba(10,20,40,.18); display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; box-sizing: border-box"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: {{q.color}}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{q.text}}</span><sc-if value="{{q.act}}" hint-placeholder-val="{{ false }}"><button style="height: 36px; padding: 0 10px; border: 0; background: transparent; color: {{p.t.accent}}; font-size: 13.5px; font-weight: 700">{{q.act}}</button></sc-if></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":1616,"height":1788}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { (this.slots || []).forEach((c) => c.dispose()); }
+  slotRef(opts, after) {
+    const sig = JSON.stringify(opts);
+    return (el) => {
+      if (!el || el.__rsSig === sig) return;
+      const go = () => {
+        if (!window.Router3D || !window.Router3D.slot) { setTimeout(go, 100); return; }
+        if (el.__rs) el.__rs.dispose();
+        el.__rs = window.Router3D.slot(el, opts); el.__rsSig = sig;
+        (this.slots = this.slots || []).push(el.__rs);
+        if (after) after(el.__rs);
+      };
+      go();
+    };
+  }
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', cntBW:'1.5px', cntLine:'#0A7CC2', cntBg:'rgba(10,124,194,.10)', cntFg:'#0A7CC2', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', bad:'#D33A4C', warn:'#B86E00', warnSoft:'rgba(214,140,0,.14)', dialog:'rgba(255,255,255,.97)', track:'rgba(15,27,42,.16)', scrim:'rgba(15,30,50,.28)', chip:'rgba(255,255,255,.55)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', cntBW:'1px', cntLine:'rgba(255,255,255,.20)', cntBg:'rgba(255,255,255,.07)', cntFg:'#E9EDF2', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', bad:'#FF6B7A', warn:'#FFB547', warnSoft:'rgba(255,181,71,.14)', dialog:'rgba(26,29,35,.98)', track:'rgba(255,255,255,.14)', scrim:'rgba(0,0,0,.6)', chip:'rgba(255,255,255,.05)' }
+    };
+    const S = {
+      en: { back:'Back', menu:'Menu', tabs:'2 open tabs', local:'LOCAL', opening:'Opening Home router', wakeLabel:'Home router: its lights come on as Router Page connects', cancel:'Cancel',
+        st:['Finding 192.168.1.250 on your network', "Agreeing on the router's old security (TLS 1.0)", 'Signing in as admin', 'Opening the page'],
+        n0:'WE modem', behind:'WE modem', askTitle:'Sign in to WE modem?', askText:'This router only speaks plain HTTP.', askNote:'Your saved password would cross your Wi-Fi without encryption. Router Page asks every session for routers like this.', notNow:'Not now', signIn:'Sign in',
+        authTitle:'Sign in', authText:'192.168.1.3 asks for a username and password.', user:'Username', pass:'Password', remember:'Remember for this router',
+        toasts:['Signed in as admin', 'Auto sign-in not supported yet', 'Wrong password', 'Home router answered in 3 ms'], edit:'Edit',
+        capA:'Loading · the router wakes up', capB:'Sign-in prompt · http-only routers', capC:'HTTP sign-in (401)', capD:'Toasts' },
+      ar: { back:'رجوع', menu:'القائمة', tabs:'تبويبان مفتوحان', local:'محلي', opening:'جارٍ فتح راوتر البيت', wakeLabel:'راوتر البيت: تضيء لمباته أثناء الاتصال', cancel:'إلغاء',
+        st:['البحث عن 192.168.1.250 في شبكتك', 'الاتفاق على أمان الراوتر القديم (TLS 1.0)', 'تسجيل الدخول باسم admin', 'فتح الصفحة'],
+        n0:'مودم WE', behind:'مودم WE', askTitle:'تسجيل الدخول إلى مودم WE؟', askText:'هذا الراوتر يعمل بـ HTTP العادي فقط.', askNote:'كلمة المرور المحفوظة ستمر عبر الواي فاي بدون تشفير. لذلك يسألك Router Page في كل جلسة مع هذا النوع من الراوترات.', notNow:'ليس الآن', signIn:'تسجيل الدخول',
+        authTitle:'تسجيل الدخول', authText:'192.168.1.3 يطلب اسم مستخدم وكلمة مرور.', user:'اسم المستخدم', pass:'كلمة المرور', remember:'تذكّرها لهذا الراوتر',
+        toasts:['تم الدخول باسم admin', 'الدخول التلقائي غير مدعوم بعد', 'كلمة المرور خاطئة', 'راوتر البيت ردّ خلال 3 ms'], edit:'تعديل',
+        capA:'Loading · the router wakes up', capB:'Sign-in prompt · http-only routers', capC:'HTTP sign-in (401)', capD:'Toasts' }
+    };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    const stage = 2;
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const base = { isLoading: false, isDim: false, isAsk: false, is401: false, isToasts: false, router: null, stages: [], behind: '', badge: 'TLS 1.0', badgeBg: t.warnSoft, badgeFg: t.warn, ip: '192.168.1.250', load: '0%' };
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1', img: '/_blob/a91439219b25dcf6561badc3bf1bdc8f',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          toasts: [[s.toasts[0], t.ok, ''], [s.toasts[1], t.warn, ''], [s.toasts[2], t.bad, s.edit], [s.toasts[3], t.ok, '']].map((x, k) => ({ key: 'q' + k, text: x[0], color: x[1], act: x[2] })),
+          screens: [
+            Object.assign({}, base, { key: 'a', caption: s.capA, isLoading: true, load: '55%',
+              router: this.slotRef({ id: 'white2c', theme: r.mode, accent: t.accent, steps: true, builtOpts: { lit: 1, distance: 6.0 } }, (c) => c.setLit && c.setLit(stage * 2)),
+              stages: s.st.map((label, k) => ({ key: 's' + k, label, done: stage > k, now: stage === k, bg: stage > k ? t.okSoft : stage === k ? t.soft : t.divider, color: stage >= k ? t.fg : t.muted })) }),
+            Object.assign({}, base, { key: 'b', caption: s.capB, isDim: true, isAsk: true, behind: s.behind, badge: 'HTTP', ip: '192.168.1.1', load: '30%' }),
+            Object.assign({}, base, { key: 'c', caption: s.capC, isDim: true, is401: true, behind: '', badge: s.local, badgeBg: t.soft, badgeFg: t.accent, ip: '192.168.1.3', load: '40%' }),
+            Object.assign({}, base, { key: 'd', caption: s.capD, isToasts: true })
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

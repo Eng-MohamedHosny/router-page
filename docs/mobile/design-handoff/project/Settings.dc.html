@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings and About — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.w1{animation:wf 2.4s ease-in-out infinite}
+.w2{animation:wf 2.4s ease-in-out .3s infinite}
+@keyframes wf{0%,15%{opacity:.15}35%,75%{opacity:1}100%{opacity:.15}}
+@media (prefers-reduced-motion: reduce){.w1,.w2{animation:none}}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1616px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.screens}}" as="z" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding-inline: 4px 12px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<h1 style="margin: 0; flex: 1; font-size: 19px; font-weight: 800; letter-spacing: -0.02em">{{z.title}}</h1>
+</div>
+<div style="position: relative; flex: 1; overflow: hidden; padding: 14px 12px; display: flex; flex-direction: column; gap: 12px">
+
+<!-- list -->
+<sc-if value="{{z.isList}}" hint-placeholder-val="{{ true }}">
+<div style="border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); padding: 4px 6px">
+<sc-for list="{{p.sections}}" as="n" hint-placeholder-count="6">
+<button style="width: 100%; min-height: 64px; border: 0; border-top: {{n.line}}; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; gap: 14px; padding: 8px 10px; text-align: start">
+<span style="width: 38px; height: 38px; flex: none; border-radius: 12px; background: {{p.t.soft}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14.5px; font-weight: 700">{{n.label}}</span><span style="font-size: 12px; color: {{p.t.muted}}">{{n.sub}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{p.t.muted}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- appearance -->
+<sc-if value="{{z.isLook}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 14px; border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 15px; font-weight: 800">{{p.s.mode}}</span>
+<div role="radiogroup" aria-label="{{p.s.mode}}" style="display: flex; padding: 4px; border-radius: 14px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}">
+<sc-for list="{{p.modes}}" as="m" hint-placeholder-count="3"><button role="radio" aria-checked="{{m.on}}" style="flex: 1; height: 42px; border: 0; border-radius: 11px; background: {{m.bg}}; color: {{m.fg}}; font-size: 13.5px; font-weight: {{m.weight}}">{{m.label}}</button></sc-for>
+</div>
+<span style="font-size: 15px; font-weight: 800; margin-top: 4px">{{p.s.theme}}</span>
+<div role="radiogroup" aria-label="{{p.s.theme}}" style="display: flex; gap: 8px">
+<sc-for list="{{p.themes}}" as="th" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{th.on}}" style="flex: 1; height: 74px; border-radius: 14px; border: {{th.border}}; background: {{p.t.chip}}; color: {{p.t.fg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font-size: 12px; font-weight: {{th.weight}}; padding: 0"><span style="display: flex"><span style="width: 22px; height: 22px; border-radius: 50%; background: {{th.c1}}; border: 2px solid #FFFFFF"></span><span style="width: 22px; height: 22px; border-radius: 50%; background: {{th.c2}}; border: 2px solid #FFFFFF; margin-inline-start: -8px"></span></span>{{th.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="padding: 14px; border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); display: flex; flex-direction: column; gap: 10px">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 800">{{p.s.hero}}</span><span style="font-size: 12px; color: {{p.t.muted}}">{{p.s.heroSub}}</span></span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{p.heroes}}" as="h" hint-placeholder-count="6">
+<button aria-pressed="{{h.on}}" aria-label="{{h.label}}" style="position: relative; height: 76px; border-radius: 14px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; padding: 6px; display: flex; align-items: center; justify-content: center"><img src="{{h.src}}" alt="" style="max-width: 100%; max-height: 100%; object-fit: contain"><sc-if value="{{h.is3d}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 5px; inset-inline-start: 5px; font-size: 9.5px; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: {{p.t.soft}}; color: {{p.t.accent}}">3D</span></sc-if><sc-if value="{{h.on}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: -1px; border-radius: inherit; border: 2px solid {{p.t.accent}}; pointer-events: none"></span></sc-if></button>
+</sc-for>
+</div>
+<span style="font-size: 11.5px; color: {{p.t.muted}}">{{p.s.lowNote}}</span>
+</div>
+</sc-if>
+
+<!-- security -->
+<sc-if value="{{z.isSec}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 14px; border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px)">
+<div style="font-size: 15px; font-weight: 800">{{p.s.secT}}</div>
+<div style="font-size: 12px; color: {{p.t.muted}}; margin-top: 3px; line-height: 1.45">{{p.s.secSub}}</div>
+<sc-for list="{{p.sec}}" as="x" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 11px 0 1px; border-top: 1px solid {{p.t.divider}}; margin-top: 10px">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13.5px; font-weight: 700">{{x.title}}</span><span style="font-size: 12px; line-height: 1.4; color: {{p.t.muted}}">{{x.text}}</span></span>
+<button role="switch" aria-checked="{{x.on}}" aria-label="{{x.title}}" style="width: 48px; height: 28px; flex: none; border: 0; border-radius: 14px; padding: 3px; display: flex; background: {{x.track}}; justify-content: {{x.knob}}"><span style="width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,.25)"></span></button>
+</div>
+</sc-for>
+</div>
+<div style="padding: 14px; border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px)">
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-size: 15px; font-weight: 800">{{p.s.signins}}</span><span style="font-size: 11.5px; color: {{p.t.muted}}">{{p.s.enc}}</span></div>
+<sc-for list="{{p.signins}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid {{p.t.divider}}; margin-top: 10px">
+<img src="{{g.src}}" alt="" style="width: 34px; height: 34px; object-fit: contain">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13.5px; font-weight: 700">{{g.name}}</span><span dir="ltr" style="font-size: 12px; color: {{p.t.muted}}; text-align: start">{{g.ip}} · admin</span></span>
+<button style="height: 40px; padding: 0 12px; border-radius: 11px; border: 1px solid {{p.t.glassLine}}; background: transparent; color: {{p.t.bad}}; font-size: 13px; font-weight: 700">{{p.s.forget}}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- about -->
+<sc-if value="{{z.isAbout}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 24px 16px 18px; border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); display: flex; flex-direction: column; align-items: center; gap: 6px">
+<span style="width: 76px; height: 76px; border-radius: 22px; background: #DCEFFB; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 30px {{p.t.cardShadow}}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#0A7CC2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="w2" d="M5 9a10 10 0 0 1 14 0"/><path class="w1" d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg></span>
+<span style="margin-top: 8px; font-size: 21px; font-weight: 800; letter-spacing: -0.02em">Router Page</span>
+<span dir="ltr" style="font-size: 12.5px; color: {{p.t.muted}}">Android 1.0.0 (100) · WebView 140</span>
+<span style="margin-top: 4px; font-size: 13px; line-height: 1.5; color: {{p.t.muted}}; text-align: center">{{p.s.tagline}}</span>
+</div>
+<div style="border-radius: 22px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); padding: 4px 6px">
+<sc-for list="{{p.links}}" as="l" hint-placeholder-count="4">
+<button style="width: 100%; height: 52px; border: 0; border-top: {{l.line}}; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; gap: 12px; padding: 0 10px; text-align: start; font-size: 14px; font-weight: 600"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{l.d}}"/></svg><span style="flex: 1">{{l.label}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.t.muted}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M9 6l6 6-6 6"/></svg></button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":1616,"height":1788}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', bad:'#D33A4C', track:'rgba(15,27,42,.16)', chip:'rgba(255,255,255,.55)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', bad:'#FF6B7A', track:'rgba(255,255,255,.14)', chip:'rgba(255,255,255,.05)' }
+    };
+    const I = { gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z', look:'M12 3a9 9 0 1 0 0 18V3z', shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', key:'M15 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12.5 11.5L4 20M7 17l2 2', grid:'M3 13h18v7H3zM7 13V7M17 13V7M7 16.5h.01M11 16.5h.01', info:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v6M12 7.5h.01', help:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01', doc:'M6 3h9l4 4v14H6zM14 3v5h5', lock:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0', star:'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z' };
+    const IMG = { rezus:'/_blob/96ae587ff514ce6ef6c6852e8aee2592', white2c:'/_blob/cbecfdde3fe3785cf0c34b68cd497438', setA3:'/_blob/c8b4c7e32f30c51e867b67c0ed77855f', black3c:'/_blob/f8e41e6da24a11c0ebd27082c0a6fc5d', graphite3:'/_blob/fb36575393febc8935506e5b1c8644de', setB1:'/_blob/1539a80ef8bc07279aa4835e3f099bcf', slate2:'/_blob/3b5b009b683b04e87fc47ce4ff009025' };
+    const S = {
+      en: { back:'Back', tSet:'Settings', tLook:'Appearance', tSec:'Security for old routers', tAbout:'About',
+        sec:[['General', 'Start page, tabs, language'], ['Appearance', 'Light, dark or system · theme'], ['Security for old routers', 'Legacy TLS, old certificates'], ['Saved sign-ins', '2 saved · encrypted on this phone'], ['My routers', '6 saved'], ['About', 'Version, help, credits']],
+        mode:'Mode', modes:['Light', 'Dark', 'System'], theme:'Theme', th:['Sky · Graphite', 'Sky · Midnight', 'Violet'], hero:'Start page router', heroSub:'Pick the router on your start page. 3D turns slowly.', lowNote:'On low-RAM phones the 3D models show as still images.',
+        secT:'Security for old routers', secSub:'These only apply to private addresses like 192.168.x.x and 10.x.x.x.',
+        sw:[['Allow legacy TLS 1.0 – 1.1', 'Needed by most ISP routers made before 2018.'], ['Accept old and self-signed certificates', 'Remembered per router. You get a warning if one changes.'], ['Ask before using a saved sign-in', 'Off: Router Page signs in for you.'], ['Block public addresses', 'Links to the internet open in your normal browser.']],
+        signins:'Saved sign-ins', enc:'Encrypted on this phone', forget:'Forget', n:['Home router', 'Office router'],
+        tagline:'The browser for your router\'s settings page.', links:['Help and feedback', 'Show the welcome tour', 'Privacy', 'Open-source licences'],
+        credits:'3D router models: “Gaming router” and “Router with two antennas” under CC BY 4.0 by their authors. Font: Plus Jakarta Sans (OFL).',
+        caps:['Settings · single column', 'Appearance', 'Security for old routers', 'About'] },
+      ar: { back:'رجوع', tSet:'الإعدادات', tLook:'المظهر', tSec:'الأمان للراوترات القديمة', tAbout:'حول التطبيق',
+        sec:[['عام', 'صفحة البداية، التبويبات، اللغة'], ['المظهر', 'فاتح أو داكن أو النظام · السمة'], ['الأمان للراوترات القديمة', 'TLS القديم والشهادات القديمة'], ['بيانات الدخول المحفوظة', '2 محفوظة · مشفّرة على هذا الهاتف'], ['راوتراتي', '6 محفوظة'], ['حول التطبيق', 'الإصدار، المساعدة، الشكر']],
+        mode:'الوضع', modes:['فاتح', 'داكن', 'النظام'], theme:'السمة', th:['سماوي · جرافيت', 'سماوي · منتصف الليل', 'بنفسجي'], hero:'راوتر صفحة البداية', heroSub:'اختر الراوتر الظاهر في صفحة البداية. نماذج 3D تدور ببطء.', lowNote:'على الهواتف ذات الذاكرة القليلة تظهر نماذج 3D كصور ثابتة.',
+        secT:'الأمان للراوترات القديمة', secSub:'تنطبق فقط على العناوين الخاصة مثل 192.168.x.x و10.x.x.x.',
+        sw:[['السماح بـ TLS 1.0 – 1.1 القديم', 'تحتاجه معظم راوترات شركات الإنترنت المصنوعة قبل 2018.'], ['قبول الشهادات القديمة والموقّعة ذاتيًا', 'تُحفظ لكل راوتر، وتنبيهك إذا تغيّرت.'], ['اسألني قبل استخدام بيانات دخول محفوظة', 'عند الإيقاف يسجّل Router Page دخولك تلقائيًا.'], ['حظر العناوين العامة', 'روابط الإنترنت تُفتح في متصفحك المعتاد.']],
+        signins:'بيانات الدخول المحفوظة', enc:'مشفّرة على هذا الهاتف', forget:'انسَ', n:['راوتر البيت', 'راوتر المكتب'],
+        tagline:'المتصفح الخاص بصفحة إعدادات الراوتر.', links:['المساعدة والملاحظات', 'عرض جولة الترحيب', 'الخصوصية', 'تراخيص المصادر المفتوحة'],
+        credits:'نماذج الراوتر ثلاثية الأبعاد “Gaming router” و“Router with two antennas” بترخيص CC BY 4.0 لأصحابها. الخط: Plus Jakarta Sans (OFL).',
+        caps:['Settings · single column', 'Appearance', 'Security for old routers', 'About'] }
+    };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const ons = [true, true, false, true];
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          sections: [I.gear, I.look, I.shield, I.key, I.grid, I.info].map((d, k) => ({ key: 'n' + k, d, label: s.sec[k][0], sub: s.sec[k][1], line: k ? '1px solid ' + t.divider : '0' })),
+          modes: s.modes.map((label, k) => { const on = k === 2; return { key: 'm' + k, label, on, bg: on ? t.accent : 'transparent', fg: on ? t.onAccent : t.fg, weight: on ? 700 : 600 }; }),
+          themes: [['#0A7CC2', '#0F1115'], ['#0A7CC2', '#081120'], ['#5B3DF5', '#0B0A18']].map((c, k) => ({ key: 'th' + k, c1: c[0], c2: c[1], label: s.th[k], on: k === 0, weight: k === 0 ? 800 : 600, border: k === 0 ? '2px solid ' + t.accent : '1px solid ' + t.glassLine })),
+          heroes: ['rezus', 'white2c', 'setA3', 'black3c', 'graphite3', 'setB1'].map((id, k) => ({ key: 'h' + k, src: IMG[id], label: id, on: k === 0, is3d: k === 0 })),
+          sec: s.sw.map((x, k) => ({ key: 'x' + k, title: x[0], text: x[1], on: ons[k], track: ons[k] ? t.accent : t.track, knob: ons[k] ? 'flex-end' : 'flex-start' })),
+          signins: [{ key: 'g0', name: s.n[0], ip: '192.168.1.250', src: IMG.white2c }, { key: 'g1', name: s.n[1], ip: '10.0.0.1', src: IMG.slate2 }],
+          links: [I.help, I.star, I.lock, I.doc].map((d, k) => ({ key: 'l' + k, d, label: s.links[k], line: k ? '1px solid ' + t.divider : '0' })),
+          screens: [
+            { key: 'a', caption: s.caps[0], title: s.tSet, isList: true, isLook: false, isSec: false, isAbout: false },
+            { key: 'b', caption: s.caps[1], title: s.tLook, isList: false, isLook: true, isSec: false, isAbout: false },
+            { key: 'c', caption: s.caps[2], title: s.tSec, isList: false, isLook: false, isSec: true, isAbout: false },
+            { key: 'd', caption: s.caps[3], title: s.tAbout, isList: false, isLook: false, isSec: false, isAbout: true }
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

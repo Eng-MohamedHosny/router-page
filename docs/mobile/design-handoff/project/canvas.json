@@ -1,0 +1,131 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-27T12:00:00Z"
+  },
+  "title": "Router Page Android — mobile screens",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Icon.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1400,
+      "h": 900,
+      "title": "M1 · App icon & splash"
+    },
+    "Onboarding.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 2400,
+      "h": 1788,
+      "title": "M2 · Onboarding",
+      "is_interactive": true
+    },
+    "Main.dc.html": {
+      "x": 0,
+      "y": 2928,
+      "w": 1576,
+      "h": 1788,
+      "title": "M3 · Start page = new tab · router view top bar",
+      "is_interactive": true
+    },
+    "Tabs.dc.html": {
+      "x": 0,
+      "y": 4836,
+      "w": 1224,
+      "h": 1788,
+      "title": "M4 · Tab switcher",
+      "is_interactive": true
+    },
+    "Routers.dc.html": {
+      "x": 0,
+      "y": 6744,
+      "w": 1224,
+      "h": 1788,
+      "title": "M5 · My routers · router menu sheet",
+      "is_interactive": true
+    },
+    "AddEdit.dc.html": {
+      "x": 0,
+      "y": 8652,
+      "w": 832,
+      "h": 1788,
+      "title": "M6 · Add / Edit router",
+      "is_interactive": true
+    },
+    "Loading.dc.html": {
+      "x": 0,
+      "y": 10560,
+      "w": 1616,
+      "h": 1788,
+      "title": "M7 · Loading · sign-in prompts · toasts",
+      "is_interactive": true
+    },
+    "Errors.dc.html": {
+      "x": 0,
+      "y": 12468,
+      "w": 2008,
+      "h": 1788,
+      "title": "M8 · Error pages"
+    },
+    "Sheets.dc.html": {
+      "x": 0,
+      "y": 14376,
+      "w": 1224,
+      "h": 1788,
+      "title": "M9 · ⋮ menu · diagnostics · find",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 0,
+      "y": 16284,
+      "w": 1616,
+      "h": 1788,
+      "title": "M10 · Settings · About",
+      "is_interactive": true
+    },
+    "Dialogs.dc.html": {
+      "x": 0,
+      "y": 18192,
+      "w": 2008,
+      "h": 1788,
+      "title": "M11 · Dialogs · empty states"
+    },
+    "Splash.dc.html": {
+      "x": 2520,
+      "y": 0,
+      "w": 1136,
+      "h": 1640,
+      "title": "M1b · Splash animations (3 concepts)",
+      "is_interactive": true
+    },
+    "TabCount.dc.html": {
+      "x": 1696,
+      "y": 2928,
+      "w": 1000,
+      "h": 560,
+      "title": "M3b · Tab count options (light)"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "TabCount.dc.html",
+    "Icon.dc.html",
+    "Splash.dc.html",
+    "Onboarding.dc.html",
+    "Tabs.dc.html",
+    "Routers.dc.html",
+    "AddEdit.dc.html",
+    "Loading.dc.html",
+    "Errors.dc.html",
+    "Sheets.dc.html",
+    "Settings.dc.html",
+    "Dialogs.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}

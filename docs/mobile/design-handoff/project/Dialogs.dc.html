@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dialogs and empty states — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 2008px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.screens}}" as="z" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box">
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: {{z.addrColor}}; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{z.addr}}</span>
+</div>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+
+<sc-if value="{{z.pageBehind}}" hint-placeholder-val="{{ false }}">
+<div dir="ltr" style="flex: 1; position: relative; background: #E6EBF2; font: 12px Tahoma, sans-serif; color: #1C2733">
+<div style="height: 30px; background: linear-gradient(#2A62A8, #1B4A86); color: #FFFFFF; font-weight: bold; display: flex; align-items: center; padding: 0 12px">HUAWEI</div>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="height: 22px; background: #FFFFFF"></div><div style="height: 22px; background: #FFFFFF"></div><div style="height: 22px; background: #FFFFFF"></div><div style="height: 22px; background: #FFFFFF"></div></div>
+</div>
+<div style="position: absolute; inset: 56px 0 0; background: {{p.t.scrim}}; backdrop-filter: blur(3px)"></div>
+</sc-if>
+
+<!-- centred dialog -->
+<sc-if value="{{z.dialog}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="{{z.dTitle}}" style="position: absolute; left: 16px; right: 16px; top: 230px; padding: 20px 18px 16px; border-radius: 26px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 40px 90px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 14px; background: {{p.t.soft}}; color: {{p.t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{z.dIcon}}"/></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em">{{z.dTitle}}</h2>
+<p style="margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: {{p.t.muted}}">{{z.dText}}</p>
+<div style="padding: 10px 12px; border-radius: 13px; background: {{p.t.field}}; border: 1px solid {{p.t.glassLine}}; display: flex; align-items: center; gap: 10px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{p.t.muted}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{z.boxIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span dir="ltr" style="font-size: 13.5px; font-weight: 700; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{z.boxMain}}</span><span style="font-size: 11.5px; color: {{p.t.muted}}">{{z.boxSub}}</span></span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 2px">
+<button style="height: 46px; padding: 0 16px; border-radius: 13px; border: 1px solid {{p.t.glassLine}}; background: transparent; color: {{p.t.fg}}; font-size: 14.5px; font-weight: 600">{{p.s.cancel}}</button>
+<button style="height: 46px; padding: 0 18px; border: 0; border-radius: 13px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 14.5px; font-weight: 700">{{z.dOk}}</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{z.savedToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 24px; min-height: 52px; padding: 8px 8px 8px 14px; padding-inline: 14px 8px; border-radius: 14px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 16px 40px rgba(10,20,40,.18); display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; box-sizing: border-box"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.t.ok}}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.s.saved}}</span><button style="height: 38px; padding: 0 10px; border: 0; background: transparent; color: {{p.t.accent}}; font-size: 13.5px; font-weight: 700">{{p.s.openF}}</button></div>
+</sc-if>
+
+<!-- pop-up window from the router -->
+<sc-if value="{{z.popup}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="{{p.s.popTitle}}" style="position: absolute; left: 0; right: 0; top: 40px; bottom: 0; border-radius: 24px 24px 0 0; background: {{p.t.dialog}}; border-top: 1px solid {{p.t.glassLine}}; box-shadow: 0 -20px 50px rgba(10,8,30,.25); display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding-inline: 16px 4px; border-bottom: 1px solid {{p.t.divider}}">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14.5px; font-weight: 800">{{p.s.popTitle}}</span><span dir="ltr" style="font-size: 11.5px; color: {{p.t.muted}}; text-align: start">192.168.1.250/wlan_wps.html</span></span>
+<button aria-label="{{p.s.close}}" style="width: 44px; height: 44px; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div dir="ltr" style="flex: 1; background: #F4F7FB; padding: 16px; font: 13px Tahoma, sans-serif; color: #1C2733; display: flex; flex-direction: column; gap: 10px">
+<div style="font-weight: bold; color: #1B4A86; border-bottom: 2px solid #2A62A8; padding-bottom: 4px">WPS</div>
+<div>Press the WPS button on your device within 2 minutes.</div>
+<div style="height: 10px; border-radius: 5px; background: #D3DCE8; overflow: hidden"><div style="width: 40%; height: 100%; background: #2A62A8"></div></div>
+<div style="align-self: flex-start; padding: 6px 14px; border: 1px solid #8A9BB3; background: linear-gradient(#FFFFFF, #E1E8F0)">Cancel</div>
+</div>
+</div>
+</sc-if>
+
+<!-- empty states -->
+<sc-if value="{{z.empty}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px; text-align: center">
+<div style="position: relative; width: 200px; height: 140px; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; inset: 0; background: radial-gradient(closest-side, {{p.t.glow}}, transparent)"></div>
+<sc-if value="{{z.emptyRouter}}" hint-placeholder-val="{{ true }}"><img src="/_blob/96ae587ff514ce6ef6c6852e8aee2592" alt="" style="position: relative; width: 170px; height: 110px; object-fit: contain; opacity: .85"></sc-if>
+<sc-if value="{{z.emptyScan}}" hint-placeholder-val="{{ false }}"><span style="position: relative; width: 96px; height: 96px; border-radius: 30px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-3.5-3.5M8.5 11h5"/></svg></span></sc-if>
+</div>
+<h1 style="margin: 12px 0 0; font-size: 23px; font-weight: 800; letter-spacing: -0.02em">{{z.eTitle}}</h1>
+<p style="margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: {{p.t.muted}}">{{z.eText}}</p>
+<button style="margin-top: 20px; height: 50px; padding: 0 22px; border: 0; border-radius: 14px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{z.eIcon}}"/></svg>{{z.eBtn}}</button>
+<button style="margin-top: 8px; height: 46px; padding: 0 16px; border: 0; background: transparent; color: {{p.t.accent}}; font-size: 14px; font-weight: 700">{{z.eLink}}</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":2008,"height":1788}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', glow:'rgba(64,170,235,.18)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', dialog:'rgba(255,255,255,.97)', scrim:'rgba(15,30,50,.28)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', glow:'rgba(92,198,255,.13)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', dialog:'rgba(26,29,35,.98)', scrim:'rgba(0,0,0,.6)' }
+    };
+    const D = { globe:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', link:'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', save:'M12 4v11M7 10l5 5 5-5M5 20h14', file:'M6 3h9l4 4v14H6zM14 3v5h5', plus:'M12 5v14M5 12h14', scan:'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5' };
+    const S = {
+      en: { back:'Back', menu:'Menu', cancel:'Cancel', close:'Close', saved:'Saved to Downloads', openF:'Open',
+        linkT:'Open this public link in your browser?', linkX:'Router Page only opens addresses on your local network. This link goes to the internet.', linkSub:'From Home router', linkOk:'Open in browser',
+        saveT:'Save file', saveX:'Home router wants to save a file to this phone.', saveSub:'48 KB · Downloads', saveOk:'Save',
+        popTitle:'Pop-up from Home router',
+        e1T:'No routers saved yet', e1X:'Open your router once and save it. It will wait here, one tap away.', e1B:'Add a router', e1L:'Scan my network',
+        e2T:'No routers found', e2X:'Nothing answered on Wi-Fi “Home-5G”. Check that you\'re on your home Wi-Fi, or type the address from the sticker on your router.', e2B:'Scan again', e2L:'Type an address',
+        caps:['Public link → your browser', 'Save file · then saved', 'Pop-up window from the router', 'Empty · no routers saved', 'Empty · scan found nothing'] },
+      ar: { back:'رجوع', menu:'القائمة', cancel:'إلغاء', close:'إغلاق', saved:'تم الحفظ في التنزيلات', openF:'فتح',
+        linkT:'هل تفتح هذا الرابط العام في متصفحك؟', linkX:'يفتح Router Page عناوين شبكتك المحلية فقط. هذا الرابط يذهب إلى الإنترنت.', linkSub:'من راوتر البيت', linkOk:'افتح في المتصفح',
+        saveT:'حفظ ملف', saveX:'راوتر البيت يريد حفظ ملف على هذا الهاتف.', saveSub:'48 KB · التنزيلات', saveOk:'حفظ',
+        popTitle:'نافذة منبثقة من راوتر البيت',
+        e1T:'لا توجد راوترات محفوظة بعد', e1X:'افتح الراوتر مرة واحدة واحفظه. سيبقى هنا على بُعد لمسة.', e1B:'إضافة راوتر', e1L:'ابحث في شبكتي',
+        e2T:'لم نجد أي راوتر', e2X:'لم يرد أي جهاز على واي فاي “Home-5G”. تأكد أنك على واي فاي البيت، أو اكتب العنوان المكتوب على ملصق الراوتر.', e2B:'ابحث مجددًا', e2L:'اكتب عنوانًا',
+        caps:['Public link → your browser', 'Save file · then saved', 'Pop-up window from the router', 'Empty · no routers saved', 'Empty · scan found nothing'] }
+    };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const base = { pageBehind: false, dialog: false, savedToast: false, popup: false, empty: false, emptyRouter: false, emptyScan: false, addr: '192.168.1.250', addrColor: t.fg };
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          screens: [
+            Object.assign({}, base, { key: 'a', caption: s.caps[0], pageBehind: true, dialog: true, dTitle: s.linkT, dText: s.linkX, dIcon: D.globe, boxIcon: D.link, boxMain: 'https://consumer.huawei.com/support', boxSub: s.linkSub, dOk: s.linkOk }),
+            Object.assign({}, base, { key: 'b', caption: s.caps[1], pageBehind: true, dialog: true, savedToast: true, dTitle: s.saveT, dText: s.saveX, dIcon: D.save, boxIcon: D.file, boxMain: 'config_backup.bin', boxSub: s.saveSub, dOk: s.saveOk }),
+            Object.assign({}, base, { key: 'c', caption: s.caps[2], pageBehind: true, popup: true }),
+            Object.assign({}, base, { key: 'd', caption: s.caps[3], empty: true, emptyRouter: true, addr: 'routerpage://routers', addrColor: t.muted, eTitle: s.e1T, eText: s.e1X, eBtn: s.e1B, eIcon: D.plus, eLink: s.e1L }),
+            Object.assign({}, base, { key: 'e', caption: s.caps[4], empty: true, emptyScan: true, addr: 'routerpage://welcome', addrColor: t.muted, eTitle: s.e2T, eText: s.e2X, eBtn: s.e2B, eIcon: D.scan, eLink: s.e2L })
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

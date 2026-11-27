@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My routers — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+input::placeholder{color:inherit;opacity:.6}
+input:focus{outline:none}
+button{font:inherit;cursor:pointer}
+.tile{transition:transform .15s ease}
+.tile:active{transform:scale(.98)}
+</style>
+</helmet>
+<div style="width: 1224px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.screens}}" as="z" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<!-- top bar -->
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V7M17 13V7"/><path d="M7 16.5h.01M11 16.5h.01"/></svg>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; color: {{p.t.muted}}; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">routerpage://routers</span>
+</div>
+<button aria-label="{{p.s.tabs}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 24px; height: 24px; border: {{p.t.cntBW}} solid {{p.t.cntLine}}; border-radius: 8px; background: {{p.t.cntBg}}; color: {{p.t.cntFg}}; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span></button>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+<!-- header -->
+<div style="position: relative; padding: 18px 16px 0; display: flex; align-items: flex-end; gap: 10px">
+<div style="flex: 1; min-width: 0">
+<h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1">{{p.s.title}}</h1>
+<p style="margin: 4px 0 0; font-size: 13px; color: {{p.t.muted}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.s.subtitle}}</p>
+</div>
+<button style="height: 44px; flex: none; padding: 0 14px; border: {{p.addLine}}; border-radius: 13px; background: {{p.addBg}}; color: {{p.addFg}}; box-sizing: border-box; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{p.s.add}}</button>
+</div>
+<div style="position: relative; flex: none; margin: 16px 16px 0; height: 50px; border-radius: 25px; background: {{p.t.glass}}; backdrop-filter: blur(20px); border: {{z.searchBorder}}; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-sizing: border-box">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{p.t.accent}}" style="flex: none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+<input aria-label="{{p.s.search}}" value="{{z.query}}" placeholder="{{p.s.search}}" style="flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: {{p.t.fg}}; font: 500 15px 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif; padding: 0; line-height: 50px">
+</div>
+<!-- grid -->
+<div style="position: relative; padding: 14px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{z.tiles}}" as="r" hint-placeholder-count="4">
+<div class="tile" style="position: relative; border-radius: 20px; background: {{p.t.glass}}; border: {{r.border}}; backdrop-filter: blur(30px); box-shadow: 0 16px 36px {{p.t.cardShadow}}; overflow: hidden">
+<button aria-label="{{p.s.openA}} {{r.name}}" style="width: 100%; border: 0; background: transparent; color: {{p.t.fg}}; padding: 12px 12px 10px; text-align: start; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: {{r.dot}}"><span style="width: 7px; height: 7px; border-radius: 50%; background: currentColor"></span>{{r.statusText}}</span>
+<span style="height: 84px; margin: 4px 0 6px; display: flex; align-items: center; justify-content: center; background: radial-gradient(42% 10% at 50% 90%, {{p.t.floor}}, transparent)"><img src="{{r.src}}" alt="" style="max-width: 80%; max-height: 76px; object-fit: contain; opacity: {{r.op}}"></span>
+<span style="font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+<span dir="ltr" style="margin-top: 2px; font-size: 12.5px; color: {{p.t.muted}}; text-align: start">{{r.ip}}</span>
+<span style="margin-top: 10px; padding-top: 8px; border-top: 1px solid {{p.t.divider}}; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: {{r.credColor}}; white-space: nowrap; overflow: hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{r.credIcon}}"/></svg><span style="overflow: hidden; text-overflow: ellipsis">{{r.credText}}</span></span>
+</button>
+<button aria-label="{{p.s.more}} {{r.name}}" style="position: absolute; top: 2px; inset-inline-end: 2px; width: 44px; height: 44px; border: 0; background: transparent; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 30px; height: 30px; border-radius: 9px; background: {{r.moreBg}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></span></button>
+</div>
+</sc-for>
+</div>
+<!-- router menu as a bottom sheet -->
+<sc-if value="{{z.sheet}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: {{p.t.scrim}}; backdrop-filter: blur(3px)"></div>
+<div role="menu" aria-label="{{p.s.n0}}" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 8px 14px; border-radius: 24px 24px 0 0; background: {{p.t.dialog}}; border-top: 1px solid {{p.t.glassLine}}; box-shadow: 0 -20px 50px rgba(10,8,30,.25)">
+<div style="width: 36px; height: 4px; border-radius: 2px; background: {{p.t.track}}; margin: 0 auto 8px"></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 4px 12px 10px; border-bottom: 1px solid {{p.t.divider}}; margin-bottom: 4px">
+<img src="{{p.img0}}" alt="" style="width: 40px; height: 40px; object-fit: contain">
+<span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 800">{{p.s.n0}}</span><span dir="ltr" style="font-size: 12.5px; color: {{p.t.muted}}; text-align: start">192.168.1.250 · HG531</span></span>
+</div>
+<sc-for list="{{p.menu}}" as="m" hint-placeholder-count="8">
+<sc-if value="{{m.sep}}" hint-placeholder-val="{{ false }}"><div style="height: 1px; background: {{p.t.divider}}; margin: 4px 12px"></div></sc-if>
+<sc-if value="{{m.item}}" hint-placeholder-val="{{ true }}">
+<button role="menuitem" style="width: 100%; height: 48px; border: 0; border-radius: 12px; background: transparent; color: {{m.color}}; display: flex; align-items: center; gap: 14px; padding: 0 14px; text-align: start; font-size: 14.5px; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: .85"><path d="{{m.d}}"/></svg>{{m.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":1224,"height":1788}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', cntBW:'1.5px', cntLine:'#0A7CC2', cntBg:'rgba(10,124,194,.10)', cntFg:'#0A7CC2', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', field:'rgba(255,255,255,.85)', divider:'rgba(15,27,42,.12)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', bad:'#D33A4C', dialog:'rgba(255,255,255,.97)', track:'rgba(15,27,42,.16)', floor:'rgba(15,30,50,.20)', off:'#8C9AAB', scrim:'rgba(15,30,50,.28)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', cntBW:'1px', cntLine:'rgba(255,255,255,.20)', cntBg:'rgba(255,255,255,.07)', cntFg:'#E9EDF2', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', field:'rgba(0,0,0,.30)', divider:'rgba(255,255,255,.10)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', bad:'#FF6B7A', dialog:'rgba(26,29,35,.98)', track:'rgba(255,255,255,.14)', floor:'rgba(0,0,0,.55)', off:'#6B7480', scrim:'rgba(0,0,0,.6)' }
+    };
+    const IMG = { white2c:'/_blob/cbecfdde3fe3785cf0c34b68cd497438', black3c:'/_blob/f8e41e6da24a11c0ebd27082c0a6fc5d', setA3:'/_blob/c8b4c7e32f30c51e867b67c0ed77855f', setA6:'/_blob/a91439219b25dcf6561badc3bf1bdc8f', graphite3:'/_blob/fb36575393febc8935506e5b1c8644de', slate2:'/_blob/3b5b009b683b04e87fc47ce4ff009025' };
+    const I = { open:'M5 12h14M13 6l6 6-6 6', tab:'M3 7h8l2 3h8v9H3zM3 7v12', copy:'M9 9h10v10H9zM5 15V5h10', ping:'M3 12h4l3-7 4 14 3-7h4', key:'M15 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12.5 11.5L4 20M7 17l2 2', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', del:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', ask:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01' };
+    const S = {
+      en: { back:'Back', menu:'Menu', tabs:'2 open tabs', title:'My routers', subtitle:'6 saved', add:'Add', search:'Search routers', openA:'Open', more:'More for', online:'Online', offline:'Offline', signsIn:'Signs in as admin', asks:'Asks for sign-in', capA:'My routers · 2-column grid', capB:'Long-press or ⋯ → router menu sheet', capC:'Search filters as you type',
+        names:['Home router','Living room AP','Upstairs extender','WE modem','Garage AP','Office router'], n0:'Home router',
+        m:['Open','Open in new tab','Copy IP address','Check connection','Forget saved sign-in','Edit…','Remove'] },
+      ar: { back:'رجوع', menu:'القائمة', tabs:'تبويبان مفتوحان', title:'راوتراتي', subtitle:'6 محفوظة', add:'إضافة', search:'ابحث في الراوترات', openA:'افتح', more:'المزيد لـ', online:'متصل', offline:'غير متصل', signsIn:'يدخل باسم admin', asks:'يطلب تسجيل الدخول', capA:'My routers · 2-column grid', capB:'Long-press or ⋯ → router menu sheet', capC:'Search filters as you type',
+        names:['راوتر البيت','أكسس بوينت الصالة','مقوّي الدور العلوي','مودم WE','أكسس بوينت الجراج','راوتر المكتب'], n0:'راوتر البيت',
+        m:['افتح','افتح في تبويب جديد','انسخ عنوان IP','افحص الاتصال','انسَ بيانات الدخول المحفوظة','تعديل…','إزالة'] }
+    };
+    const list = [
+      { ip:'192.168.1.250', icon:'white2c', creds:true, off:false }, { ip:'192.168.1.2', icon:'setA3', creds:false, off:false },
+      { ip:'192.168.1.3', icon:'black3c', creds:true, off:true }, { ip:'192.168.1.1', icon:'setA6', creds:false, off:false },
+      { ip:'192.168.1.5', icon:'graphite3', creds:false, off:false }, { ip:'10.0.0.1', icon:'slate2', creds:true, off:false }
+    ];
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const tiles = (hi) => list.map((x, k) => ({ key: 't' + k, k, name: s.names[k], ip: x.ip, src: IMG[x.icon], op: x.off ? 0.5 : 1,
+          dot: x.off ? t.off : t.ok, statusText: x.off ? s.offline : s.online,
+          credText: x.creds ? s.signsIn : s.asks, credColor: x.creds ? t.accent : t.off, credIcon: x.creds ? I.user : I.ask,
+          border: hi === k ? '2px solid ' + t.accent : '1px solid ' + t.glassLine, moreBg: hi === k ? t.soft : 'transparent' }));
+        const item = (label, d, color, k) => ({ key: 'm' + k, item: true, sep: false, label, d, color });
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1', img0: IMG.white2c, addBg: r.mode === 'dark' ? t.glass : t.accent, addFg: r.mode === 'dark' ? t.accent : t.onAccent, addLine: r.mode === 'dark' ? '1px solid ' + t.glassLine : '0',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          menu: [item(s.m[0], I.open, t.fg, 0), item(s.m[1], I.tab, t.fg, 1), { key: 's1', sep: true, item: false }, item(s.m[2], I.copy, t.fg, 2), item(s.m[3], I.ping, t.fg, 3), item(s.m[4], I.key, t.fg, 4), item(s.m[5], I.edit, t.fg, 5), { key: 's2', sep: true, item: false }, item(s.m[6], I.del, t.bad, 6)],
+          screens: [
+            { key: 'a', caption: s.capA, query: '', sheet: false, searchBorder: '1px solid ' + t.glassLine, tiles: tiles(-1) },
+            { key: 'b', caption: s.capB, query: '', sheet: true, searchBorder: '1px solid ' + t.glassLine, tiles: tiles(0) },
+            { key: 'c', caption: s.capC, query: r.lang === 'en' ? 'ap' : 'أكسس', sheet: false, searchBorder: '2px solid ' + t.accent, tiles: tiles(-1).filter((x) => x.k === 1 || x.k === 4) }
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

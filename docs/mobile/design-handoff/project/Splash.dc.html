@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Splash screen animations, round 2 — Router Page Android</title>
+<script src="./support.js"></script>
+<script src="/_blob/d1c4d77189120a2480ed9a6fdc96f63d"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+/* one 4.2 s cycle per concept, looping so it can be watched; the app plays it once */
+.sk-bar,.sk-card,.sk-strip{opacity:0}
+.shim{background-size:200% 100%!important;animation:shim 1.4s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+
+/* D · the router lands in its place */
+.d-router{animation:dRouter 4.2s cubic-bezier(.22,.8,.2,1) infinite}
+@keyframes dRouter{0%{opacity:0;transform:translateY(40px) scale(1.25)}22%{opacity:1;transform:translateY(0) scale(1.25)}40%{transform:translateY(0) scale(1.25)}62%,100%{opacity:1;transform:translateY(-196px) scale(.8)}}
+.d-glow{animation:dGlow 4.2s ease infinite}
+@keyframes dGlow{0%{opacity:0}22%,40%{opacity:1}62%,100%{opacity:.6;transform:translateY(-196px) scale(.8)}}
+.d-bar{animation:skIn 4.2s ease infinite;animation-delay:0s}
+.d-card{animation:skCard 4.2s cubic-bezier(.2,.8,.2,1) infinite}
+.d-strip{animation:skStrip 4.2s ease infinite}
+@keyframes skIn{0%,50%{opacity:0;transform:translateY(-8px)}62%,100%{opacity:1;transform:none}}
+@keyframes skCard{0%,52%{opacity:0;transform:translateY(24px) scale(.97)}66%,100%{opacity:1;transform:none}}
+@keyframes skStrip{0%,60%{opacity:0;transform:translateY(16px)}74%,100%{opacity:1;transform:none}}
+
+/* E · the browser builds itself from the loading line */
+.e-line{animation:eLine 4.2s cubic-bezier(.6,0,.2,1) infinite}
+@keyframes eLine{0%{transform:scaleX(0);opacity:1}26%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}
+.e-dot{animation:eDot 4.2s ease infinite}
+@keyframes eDot{0%{opacity:0;transform:scale(.4)}8%{opacity:1;transform:scale(1)}26%{opacity:0;transform:scale(2.4)}100%{opacity:0}}
+.e-bar{animation:eBar 4.2s ease infinite}
+@keyframes eBar{0%,24%{opacity:0}38%,100%{opacity:1}}
+.e-pill{animation:ePill 4.2s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ePill{0%,28%{opacity:0;transform:scaleX(.2)}44%,100%{opacity:1;transform:none}}
+.e-card{animation:skCardE 4.2s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes skCardE{0%,40%{opacity:0;transform:translateY(30px)}58%,100%{opacity:1;transform:none}}
+.e-strip{animation:skStripE 4.2s ease infinite}
+@keyframes skStripE{0%,52%{opacity:0;transform:translateY(16px)}68%,100%{opacity:1;transform:none}}
+.e-icon{animation:eIcon 4.2s ease infinite}
+@keyframes eIcon{0%,50%{opacity:0;transform:translateY(10px)}64%,100%{opacity:1;transform:none}}
+
+/* F · glass forms, then becomes the start card */
+.f-blobA{animation:fBlob 4.2s ease infinite}
+.f-blobB{animation:fBlob 4.2s ease .15s infinite}
+@keyframes fBlob{0%{opacity:0;transform:scale(.6)}30%,100%{opacity:1;transform:none}}
+.f-pane{animation:fPane 4.2s cubic-bezier(.65,0,.25,1) infinite}
+@keyframes fPane{0%,8%{opacity:0;top:286px;height:140px;left:70px;right:70px;border-radius:36px}26%,44%{opacity:1;top:286px;height:140px;left:70px;right:70px;border-radius:36px}66%,100%{opacity:1;top:152px;height:300px;left:14px;right:14px;border-radius:28px}}
+.f-word{animation:fWord 4.2s ease infinite}
+@keyframes fWord{0%,14%{opacity:0;letter-spacing:.35em}32%,44%{opacity:1;letter-spacing:-.01em}54%,100%{opacity:0;letter-spacing:-.01em}}
+.f-in{animation:fIn 4.2s ease infinite}
+@keyframes fIn{0%,62%{opacity:0;transform:translateY(8px)}76%,100%{opacity:1;transform:none}}
+.f-bar{animation:fBar 4.2s ease infinite}
+@keyframes fBar{0%,56%{opacity:0}70%,100%{opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.sk-bar,.sk-card,.sk-strip{opacity:1}}
+</style>
+</helmet>
+<div style="width: 1136px; height: 1640px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 48px; align-items: flex-start">
+
+<!-- D · The router lands in its place -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">D · The 3D router lands in its start-page spot</div>
+<div style="width: 320px; height: 712px; border-radius: 28px; overflow: hidden; position: relative; background: {{p.bg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22)">
+<div style="position: absolute; width: 340px; height: 340px; left: -170px; top: 380px; border-radius: 50%; background: {{p.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 300px; height: 300px; right: -150px; top: -80px; border-radius: 50%; background: {{p.blobB}}; filter: blur(80px)"></div>
+<div class="sk-bar d-bar" style="position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: {{p.toolbar}}; border-bottom: 1px solid {{p.line}}">
+<div style="flex: 1; height: 40px; border-radius: 20px; background: {{p.pill}}; border: 1px solid {{p.pillLine}}"></div>
+<div style="width: 24px; height: 24px; border-radius: 8px; border: 1px solid {{p.pillLine}}"></div>
+</div>
+<div class="sk-card d-card" style="position: absolute; left: 14px; right: 14px; top: 200px; height: 270px; border-radius: 28px; background: {{p.glass}}; border: 1px solid {{p.line}}; display: flex; flex-direction: column; align-items: center; padding-top: 92px; gap: 10px; box-sizing: border-box">
+<div class="shim" style="width: 190px; height: 16px; border-radius: 8px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div class="shim" style="width: 220px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div style="width: 264px; height: 50px; border-radius: 16px; background: {{p.field}}; border: 1px solid {{p.line}}; margin-top: 12px"></div>
+</div>
+<div class="sk-strip d-strip" style="position: absolute; left: 14px; right: 14px; top: 490px; display: flex; gap: 10px">
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+</div>
+<div class="d-glow" style="position: absolute; left: 10px; right: 10px; top: 236px; height: 240px; background: radial-gradient(closest-side, {{p.glow}}, transparent)"></div>
+<div class="d-router" style="position: absolute; left: 30px; right: 30px; top: 266px; height: 170px">
+<div ref="{{p.router}}" role="img" aria-label="Gaming router with four antennas" style="width: 100%; height: 100%"></div>
+</div>
+</div>
+</div>
+
+<!-- E · The browser builds itself -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">E · The loading line draws the browser</div>
+<div style="width: 320px; height: 712px; border-radius: 28px; overflow: hidden; position: relative; background: {{p.bg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22)">
+<div style="position: absolute; width: 340px; height: 340px; left: -170px; top: 380px; border-radius: 50%; background: {{p.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 300px; height: 300px; right: -150px; top: -80px; border-radius: 50%; background: {{p.blobB}}; filter: blur(80px)"></div>
+<div class="e-bar" style="position: absolute; left: 0; right: 0; top: 0; height: 56px; background: {{p.toolbar}}"></div>
+<div class="e-pill" style="position: absolute; left: 12px; right: 44px; top: 8px; height: 40px; border-radius: 20px; background: {{p.pill}}; border: 1px solid {{p.pillLine}}; box-sizing: border-box"></div>
+<div class="e-bar" style="position: absolute; right: 12px; top: 16px; width: 24px; height: 24px; border-radius: 8px; border: 1px solid {{p.pillLine}}; box-sizing: border-box"></div>
+<div class="e-line" style="position: absolute; left: 0; right: 0; top: 55px; height: 2px; background: {{p.accent}}; box-shadow: 0 0 10px {{p.accent}}, 0 0 2px {{p.accent}}; transform-origin: 50% 50%"></div>
+<div class="e-dot" style="position: absolute; left: 50%; top: 56px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: {{p.accent}}; box-shadow: 0 0 16px {{p.accent}}"></div>
+<div class="e-card" style="position: absolute; left: 14px; right: 14px; top: 152px; height: 300px; border-radius: 28px; background: {{p.glass}}; border: 1px solid {{p.line}}; display: flex; flex-direction: column; align-items: center; padding-top: 40px; gap: 10px; box-sizing: border-box">
+<svg class="e-icon" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg>
+<div class="shim" style="margin-top: 14px; width: 190px; height: 16px; border-radius: 8px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div class="shim" style="width: 220px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div style="width: 264px; height: 50px; border-radius: 16px; background: {{p.field}}; border: 1px solid {{p.line}}; margin-top: 12px"></div>
+</div>
+<div class="e-strip" style="position: absolute; left: 14px; right: 14px; top: 472px; display: flex; gap: 10px">
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+</div>
+</div>
+</div>
+
+<!-- F · Glass forms, then becomes the card -->
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">F · Glass forms the name, then becomes the card</div>
+<div style="width: 320px; height: 712px; border-radius: 28px; overflow: hidden; position: relative; background: {{p.bg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22)">
+<div class="f-blobA" style="position: absolute; width: 360px; height: 360px; left: -140px; top: 340px; border-radius: 50%; background: {{p.blobA2}}; filter: blur(60px)"></div>
+<div class="f-blobB" style="position: absolute; width: 320px; height: 320px; right: -130px; top: 60px; border-radius: 50%; background: {{p.blobB2}}; filter: blur(70px)"></div>
+<div class="f-bar" style="position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: {{p.toolbar}}; border-bottom: 1px solid {{p.line}}">
+<div style="flex: 1; height: 40px; border-radius: 20px; background: {{p.pill}}; border: 1px solid {{p.pillLine}}"></div>
+<div style="width: 24px; height: 24px; border-radius: 8px; border: 1px solid {{p.pillLine}}"></div>
+</div>
+<div class="f-pane" style="position: absolute; left: 70px; right: 70px; top: 286px; height: 140px; border-radius: 36px; background: {{p.glass}}; border: 1px solid {{p.line}}; backdrop-filter: blur(24px); box-shadow: 0 30px 60px {{p.shadow}}; display: flex; align-items: center; justify-content: center; overflow: hidden">
+<div class="f-word" style="position: absolute; display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: {{p.fg}}; white-space: nowrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8 12a6 6 0 0 1 8 0"/><rect x="4" y="15" width="16" height="6" rx="2"/></svg>Router Page</div>
+<div class="f-in" style="position: absolute; left: 0; right: 0; top: 92px; display: flex; flex-direction: column; align-items: center; gap: 10px">
+<div class="shim" style="width: 190px; height: 16px; border-radius: 8px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div class="shim" style="width: 220px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, {{p.sk}} 0%, {{p.sk2}} 50%, {{p.sk}} 100%)"></div>
+<div style="width: 264px; height: 50px; border-radius: 16px; background: {{p.field}}; border: 1px solid {{p.line}}; margin-top: 12px"></div>
+</div>
+</div>
+<div class="f-in" style="position: absolute; left: 14px; right: 14px; top: 472px; display: flex; gap: 10px">
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+<div style="flex: 1; height: 58px; border-radius: 16px; background: {{p.glass}}; border: 1px solid {{p.line}}"></div>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1136,"height":1640}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { (this.slots || []).forEach((c) => c.dispose()); }
+  slotRef(opts) {
+    const sig = JSON.stringify(opts);
+    return (el) => {
+      if (!el || el.__rsSig === sig) return;
+      const go = () => {
+        if (!window.Router3D || !window.Router3D.slot) { setTimeout(go, 100); return; }
+        if (el.__rs) el.__rs.dispose();
+        el.__rs = window.Router3D.slot(el, opts); el.__rsSig = sig;
+        (this.slots = this.slots || []).push(el.__rs);
+      };
+      go();
+    };
+  }
+  renderVals() {
+    const rows = [
+      { key: 'l', mode: 'light', label: 'Round 2 · Sky light · each ends on the start-page skeleton · loops every 4.2 s (the app plays it once, ~1.4 s)', bg: '#EDF3F9', fg: '#0F1B2A', accent: '#0A7CC2', shadow: 'rgba(20,50,90,.12)', blobA: 'rgba(64,170,235,.22)', blobB: 'rgba(0,196,204,.16)', blobA2: 'rgba(64,170,235,.34)', blobB2: 'rgba(0,196,204,.26)', glow: 'rgba(64,170,235,.22)', toolbar: 'rgba(255,255,255,.62)', line: 'rgba(255,255,255,.85)', pill: 'rgba(255,255,255,.80)', pillLine: 'rgba(15,27,42,.11)', glass: 'rgba(255,255,255,.55)', field: 'rgba(255,255,255,.85)', sk: 'rgba(15,27,42,.10)', sk2: 'rgba(15,27,42,.18)' },
+      { key: 'd', mode: 'dark', label: 'Graphite dark', bg: '#0F1115', fg: '#E9EDF2', accent: '#5CC6FF', shadow: 'rgba(0,0,0,.5)', blobA: 'rgba(70,150,210,.16)', blobB: 'rgba(120,130,150,.14)', blobA2: 'rgba(70,150,210,.26)', blobB2: 'rgba(120,130,150,.22)', glow: 'rgba(92,198,255,.16)', toolbar: 'rgba(255,255,255,.07)', line: 'rgba(255,255,255,.10)', pill: 'rgba(255,255,255,.05)', pillLine: 'rgba(255,255,255,.14)', glass: 'rgba(255,255,255,.05)', field: 'rgba(0,0,0,.30)', sk: 'rgba(255,255,255,.07)', sk2: 'rgba(255,255,255,.14)' }
+    ];
+    return {
+      rows: rows.map((r) => Object.assign({}, r, { router: this.slotRef({ id: 'glb:rezus', theme: r.mode, accent: r.accent, builtOpts: { lit: 8, litMask: [0, 1, 2, 3, 6], distance: 5.8, speed: 0.3 } }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

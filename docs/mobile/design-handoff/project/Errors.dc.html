@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error pages — Router Page Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+[dir="rtl"] span[dir="ltr"]{text-align:right !important}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 2008px; height: 1788px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 36px; background: #D9DBE1; font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 800; color: #2A2E38">{{p.label}}</div>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<sc-for list="{{p.screens}}" as="z" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12.5px; font-weight: 700; color: #4A505C">{{z.caption}}</div>
+<div dir="{{p.dir}}" lang="{{p.lang}}" style="width: 360px; height: 800px; border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{p.t.bg}}; color: {{p.t.fg}}; box-shadow: 0 30px 70px rgba(15,18,30,.22), 0 0 0 1px {{p.t.edge}}">
+<div style="position: absolute; width: 380px; height: 380px; inset-inline-start: -170px; top: 420px; border-radius: 50%; background: {{p.t.blobA}}; filter: blur(70px)"></div>
+<div style="position: absolute; width: 340px; height: 340px; inset-inline-end: -150px; top: -90px; border-radius: 50%; background: {{p.t.blobB}}; filter: blur(80px)"></div>
+<div style="position: relative; height: 56px; flex: none; display: flex; align-items: center; padding-inline: 2px 4px; background: {{p.t.toolbar}}; backdrop-filter: blur(24px); border-bottom: 1px solid {{p.t.glassLine}}">
+<span aria-hidden="true" style="position: absolute; inset-inline-start: 0; bottom: -1px; height: 2px; width: 100%; background: {{p.t.bad}}; box-shadow: 0 0 8px {{p.t.bad}}"></span>
+<button aria-label="{{p.s.back}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scaleX({{p.flip}})"><path d="M15 18l-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0; height: 40px; border-radius: 20px; background: {{p.t.pill}}; border: 1px solid {{p.t.pillLine}}; box-shadow: {{p.t.pillShadow}}; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box">
+<span style="height: 26px; flex: none; padding: 0 9px; border-radius: 13px; background: {{p.t.badSoft}}; color: {{p.t.bad}}; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 5px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>{{p.s.err}}</span>
+<span dir="ltr" style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; text-align: start">192.168.1.3</span>
+</div>
+<button aria-label="{{p.s.menu}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: {{p.t.fg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+</div>
+<div style="position: relative; flex: 1; padding: 66px 12px 0; box-sizing: border-box">
+<div style="position: relative; padding: 70px 16px 16px; border-radius: 28px; background: {{p.t.glass}}; border: 1px solid {{p.t.glassLine}}; backdrop-filter: blur(30px); box-shadow: 0 30px 60px {{p.t.cardShadow}}; display: flex; flex-direction: column; align-items: center">
+<div style="position: absolute; top: -48px; left: 50%; margin-left: -70px; width: 140px; height: 110px; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{z.useImg}}" hint-placeholder-val="{{ true }}"><img src="{{p.img}}" alt="" style="max-width: 130px; max-height: 100px; object-fit: contain; filter: grayscale(.9); opacity: .7"></sc-if>
+<sc-if value="{{z.useIcon}}" hint-placeholder-val="{{ false }}"><span style="width: 88px; height: 88px; border-radius: 26px; background: {{p.t.dialog}}; border: 1px solid {{p.t.glassLine}}; box-shadow: 0 16px 36px {{p.t.cardShadow}}; color: {{p.t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{z.icon}}"/></svg></span></sc-if>
+<span style="position: absolute; inset-inline-end: 14px; bottom: 2px; width: 34px; height: 34px; border-radius: 50%; background: {{z.badgeBg}}; color: #FFFFFF; border: 3px solid {{p.t.bg}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="{{z.badgeD}}"/></svg></span>
+</div>
+<h1 style="margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -0.02em; text-align: center; line-height: 1.2">{{z.title}}</h1>
+<p style="margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: {{p.t.muted}}; text-align: center">{{z.text}}</p>
+<div style="align-self: stretch; margin-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{z.tips}}" as="tp" hint-placeholder-count="3">
+<div style="border-radius: 16px; background: {{p.t.chip}}; border: 1px solid {{p.t.glassLine}}; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<span style="width: 26px; height: 26px; flex: none; border-radius: 50%; background: {{tp.numBg}}; color: {{tp.numFg}}; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{tp.n}}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13.5px; font-weight: 700">{{tp.title}}</span><span style="font-size: 12px; line-height: 1.45; color: {{p.t.muted}}">{{tp.text}}</span></span>
+</div>
+<sc-if value="{{tp.btn}}" hint-placeholder-val="{{ false }}"><button style="align-self: flex-start; margin-inline-start: 38px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chipStrong}}; color: {{p.t.fg}}; font-size: 13px; font-weight: 700">{{tp.btn}}</button></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="align-self: stretch; margin-top: 14px; display: flex; gap: 10px">
+<button style="flex: 1.3; height: 48px; border: 0; border-radius: 14px; background: {{p.t.btn}}; color: {{p.t.btnFg}}; box-shadow: {{p.t.btnRing}}; font-size: 14.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{z.primaryD}}"/></svg>{{z.primary}}</button>
+<button style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid {{p.t.glassLine}}; background: {{p.t.chip}}; color: {{p.t.fg}}; font-size: 14.5px; font-weight: 700">{{z.secondary}}</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"swap":{"editor":"boolean","default":false,"tsType":"boolean"},"$preview":{"width":2008,"height":1788}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const TK = {
+      light: { btn:'#0A7CC2', btnFg:'#FFFFFF', btnRing:'none', dangerBg:'#FCEBED', dangerRing:'inset 0 0 0 1px rgba(211,58,76,.22)', bg:'#EDF3F9', pill:'rgba(255,255,255,.80)', pillLine:'rgba(15,27,42,.11)', pillShadow:'0 1px 2px rgba(15,27,42,.06)', fg:'#0F1B2A', muted:'#4B5B6E', accent:'#0A7CC2', onAccent:'#FFFFFF', soft:'rgba(10,124,194,.10)', blobA:'rgba(64,170,235,.22)', blobB:'rgba(0,196,204,.16)', toolbar:'rgba(255,255,255,.62)', glass:'rgba(255,255,255,.55)', glassLine:'rgba(255,255,255,.85)', cardShadow:'rgba(20,50,90,.10)', edge:'rgba(0,0,0,.06)', ok:'#0E9F5A', okSoft:'rgba(14,159,90,.12)', bad:'#D33A4C', badSoft:'rgba(211,58,76,.10)', warn:'#B86E00', dialog:'rgba(255,255,255,.97)', chip:'rgba(255,255,255,.55)', chipStrong:'rgba(255,255,255,.85)' },
+      dark: { btn:'rgba(255,255,255,.05)', btnFg:'#5CC6FF', btnRing:'inset 0 0 0 1px rgba(255,255,255,.10)', dangerBg:'rgba(255,255,255,.05)', dangerRing:'inset 0 0 0 1px rgba(255,255,255,.10)', bg:'#0F1115', pill:'rgba(255,255,255,.05)', pillLine:'rgba(255,255,255,.10)', pillShadow:'none', fg:'#E9EDF2', muted:'#9AA3AF', accent:'#5CC6FF', onAccent:'#04131D', soft:'rgba(92,198,255,.12)', blobA:'rgba(70,150,210,.16)', blobB:'rgba(120,130,150,.14)', toolbar:'rgba(255,255,255,.07)', glass:'rgba(255,255,255,.05)', glassLine:'rgba(255,255,255,.10)', cardShadow:'rgba(0,0,0,.5)', edge:'rgba(255,255,255,.07)', ok:'#3DDC97', okSoft:'rgba(61,220,151,.12)', bad:'#FF6B7A', badSoft:'rgba(255,107,122,.12)', warn:'#FFB547', dialog:'rgba(26,29,35,.98)', chip:'rgba(255,255,255,.05)', chipStrong:'rgba(255,255,255,.10)' }
+    };
+    const D = { x:'M6 6l12 12M18 6L6 18', retry:'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5', wifi:'M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01M3 3l18 18', vpn:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', pin:'M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z', web:'M4 5h16v14H4zM4 9h16M8 13h4', set:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z', up:'M12 19V5M6 11l6-6 6 6', bang:'M12 7v6M12 16.5h.01' };
+    const S = {
+      en: { back:'Back', menu:'Menu', err:'ERROR', tryAgain:'Try again', edit:'Edit router', settings:'Open settings', update:'Update', later:'Not now',
+        a:['Can\'t reach Upstairs extender', '192.168.1.3 didn\'t answer. Router Page waited 5 seconds.', [['Is it switched on?', 'Check that its power light is on and not blinking red.'], ['Are you on the same network?', 'This phone is on Wi-Fi “Home-5G” (192.168.1.x), the same range as 192.168.1.3.'], ['Did its address change?', 'Routers sometimes get a new IP after a restart. Scan to find it.', 'Scan network']]],
+        b:['Wi-Fi is off', 'Your router is on your home Wi-Fi. Mobile data can\'t reach it.', [['Turn on Wi-Fi', 'Then connect to your home network.', 'Wi-Fi settings'], ['Only mobile data?', 'Router pages only open on the same Wi-Fi or Ethernet as the router.']]],
+        c:['A VPN is blocking local access', 'While a VPN is on, Android sends 192.168.x.x through it, away from your router.', [['Pause the VPN', 'Turn it off for a moment, then try again.'], ['Or allow local network', 'Many VPN apps have “Allow LAN” or “Local network sharing”. Turn it on.']]],
+        d:['Router Page can\'t see your network', 'You denied the local network permission, so Android hides your router from the app.', [['Allow local network access', 'Router Page only talks to private addresses like 192.168.x.x.', 'Allow'], ['Changed your mind later?', 'Settings › Apps › Router Page › Permissions.']]],
+        e:['Android System WebView is too old', 'Router Page needs WebView 108 or newer to open router pages. This phone has 95.', [['Update it from Google Play', 'It\'s free and takes about a minute.'], ['Can\'t update?', 'Some very old phones can\'t. Router Page will tell you which routers still work.']]],
+        caps:['Can\'t reach the router (+ Scan network)', 'Wi-Fi off / only mobile data', 'VPN blocking local access', 'Local network permission denied', 'WebView too old'] },
+      ar: { back:'رجوع', menu:'القائمة', err:'خطأ', tryAgain:'حاول مجددًا', edit:'تعديل الراوتر', settings:'افتح الإعدادات', update:'تحديث', later:'ليس الآن',
+        a:['تعذّر الوصول إلى مقوّي الدور العلوي', '192.168.1.3 لم يرد. انتظر Router Page خمس ثوانٍ.', [['هل هو مُشغَّل؟', 'تأكد أن لمبة الكهرباء مضيئة وليست حمراء تومض.'], ['هل أنت على نفس الشبكة؟', 'هذا الهاتف على واي فاي “Home-5G” ‏(192.168.1.x)، نفس نطاق 192.168.1.3.'], ['هل تغيّر عنوانه؟', 'أحيانًا يأخذ الراوتر IP جديدًا بعد إعادة التشغيل. ابحث عنه.', 'ابحث في الشبكة']]],
+        b:['الواي فاي مغلق', 'الراوتر على واي فاي البيت، وبيانات الهاتف لا تصل إليه.', [['شغّل الواي فاي', 'ثم اتصل بشبكة البيت.', 'إعدادات الواي فاي'], ['بيانات الهاتف فقط؟', 'صفحات الراوتر تفتح فقط على نفس الواي فاي أو الكابل.']]],
+        c:['الـ VPN يمنع الوصول المحلي', 'أثناء تشغيل الـ VPN يرسل أندرويد عناوين 192.168.x.x عبره بعيدًا عن الراوتر.', [['أوقف الـ VPN مؤقتًا', 'أغلقه للحظة ثم حاول مجددًا.'], ['أو اسمح بالشبكة المحلية', 'كثير من تطبيقات الـ VPN فيها خيار “Allow LAN”. فعّله.']]],
+        d:['لا يرى Router Page شبكتك', 'رفضت إذن الشبكة المحلية، فأخفى أندرويد الراوتر عن التطبيق.', [['اسمح بالوصول للشبكة المحلية', 'يتصل Router Page فقط بالعناوين الخاصة مثل 192.168.x.x.', 'سماح'], ['غيّرت رأيك لاحقًا؟', 'الإعدادات › التطبيقات › Router Page › الأذونات.']]],
+        e:['إصدار Android System WebView قديم', 'يحتاج Router Page إلى WebView 108 أو أحدث. هذا الهاتف عليه 95.', [['حدّثه من Google Play', 'مجاني ويأخذ دقيقة تقريبًا.'], ['لا يمكنك التحديث؟', 'بعض الهواتف القديمة جدًا لا تستطيع. سيخبرك Router Page أي الراوترات ما زالت تعمل.']]],
+        caps:['Can\'t reach the router (+ Scan network)', 'Wi-Fi off / only mobile data', 'VPN blocking local access', 'Local network permission denied', 'WebView too old'] }
+    };
+    const sw = !!this.props.swap;
+    const rows = [{ lang:'en', dir:'ltr', mode: sw ? 'dark' : 'light' }, { lang:'ar', dir:'rtl', mode: sw ? 'light' : 'dark' }];
+    return {
+      rows: rows.map((r) => {
+        const t = TK[r.mode], s = S[r.lang];
+        const tips = (arr) => arr.map((x, k) => ({ key: 'tp' + k, n: String(k + 1), title: x[0], text: x[1], btn: x[2] || '', numBg: t.soft, numFg: t.accent }));
+        const scr = (k, d, o) => Object.assign({ key: k, caption: s.caps['abcde'.indexOf(k)], title: d[0], text: d[1], tips: tips(d[2]), useImg: false, useIcon: true, icon: D.set, badgeBg: t.bad, badgeD: D.x, primary: s.tryAgain, primaryD: D.retry, secondary: s.later }, o);
+        return {
+          key: r.lang, t, s, dir: r.dir, lang: r.lang, flip: r.dir === 'rtl' ? '-1' : '1', img: '/_blob/f8e41e6da24a11c0ebd27082c0a6fc5d',
+          label: (r.lang === 'en' ? 'English (LTR)' : 'العربية · Arabic (RTL)') + ' · ' + (r.mode === 'dark' ? 'Graphite dark' : 'Sky light'),
+          screens: [
+            scr('a', s.a, { useImg: true, useIcon: false, secondary: s.edit }),
+            scr('b', s.b, { icon: D.wifi, badgeBg: t.warn, badgeD: D.bang }),
+            scr('c', s.c, { icon: D.vpn, badgeBg: t.warn, badgeD: D.bang }),
+            scr('d', s.d, { icon: D.pin, badgeBg: t.warn, badgeD: D.bang, primary: s.settings, primaryD: D.set }),
+            scr('e', s.e, { icon: D.web, badgeBg: t.accent, badgeD: D.up, primary: s.update, primaryD: D.up })
+          ]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

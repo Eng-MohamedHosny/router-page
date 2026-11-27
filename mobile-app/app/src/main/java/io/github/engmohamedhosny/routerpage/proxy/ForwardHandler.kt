@@ -4,159 +4,223 @@ import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URI
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Forwards an absolute-form plain-HTTP request to a private target (plan §3.2). Minimal for M0:
- * enough for the 307 to https and plain pages.
- *
- * TODO(M1): the full framing rules with a unit test each (request chunked bodies, Expect:
- * 100-continue, malformed headers, trailers, WebSocket upgrade over absolute-form).
+ * Forwards one absolute-form plain-HTTP request to a private target (plan §3.2). One request per
+ * connection on both sides. Redirects are never followed: the WebView sees them and decides.
  */
-internal class ForwardHandler(
-    private val scope: Scope,
-    private val log: (String) -> Unit,
-) {
-    fun handle(request: HttpHead, method: String, target: String, clientInput: InputStream, clientOutput: OutputStream) {
-        val uri = try {
-            URI(target)
-        } catch (_: Exception) {
-            null
-        }
-        // URI.host keeps the brackets of an IPv6 literal.
-        val host = uri?.host?.let(::normalizeHost)
-        if (uri == null || host.isNullOrEmpty() || !"http".equals(uri.scheme, ignoreCase = true)) {
-            Responses.error(clientOutput, 400, "Bad Request", "Only absolute http:// requests are forwarded.")
-            return
-        }
-        val port = if (uri.port == -1) 80 else uri.port
-        val authority = Authority(host, port)
-        val path = (uri.rawPath?.ifEmpty { "/" } ?: "/")
-        val originForm = if (uri.rawQuery != null) "$path?${uri.rawQuery}" else path
+internal class ForwardHandler(private val context: ProxyContext) {
 
-        val address = when (val decision = scope.check(host)) {
-            is ScopeDecision.Refused -> {
-                log("forward $method $authority refused: ${decision.reason}")
-                Responses.error(clientOutput, 403, "Forbidden", "Only local network addresses are allowed.")
-                return
-            }
+    /** The router stopped reading the request body; its answer may already be waiting. */
+    private class UpstreamWriteException(cause: IOException) : IOException(cause)
+
+    fun handle(request: HttpHead, method: String, target: String, client: Socket, clientInput: InputStream) {
+        val clientOutput = client.getOutputStream()
+        val headOnly = method.equals("HEAD", ignoreCase = true)
+        fun badRequest(text: String) = Responses.error(clientOutput, 400, "Bad Request", text, headOnly = headOnly)
+
+        val parsed = HttpFraming.parseTarget(target) ?: return badRequest("Only absolute http:// requests are forwarded.")
+        val authority = Authority(parsed.host, parsed.port)
+
+        fun fail(error: ProxyError, detail: String) {
+            context.failures.failed(authority, error, detail)
+            Responses.failure(clientOutput, error, headOnly = headOnly)
+        }
+
+        val address = when (val decision = context.scope.check(parsed.host)) {
+            is ScopeDecision.Refused -> return fail(decision.error, decision.reason)
             is ScopeDecision.Allowed -> decision.address
         }
-        if (request.first("Transfer-Encoding") != null) {
-            Responses.error(clientOutput, 501, "Not Implemented", "Chunked request bodies are not supported yet.")
-            return
+        val framing = try {
+            HttpFraming.requestFraming(request)
+        } catch (_: FramingException) {
+            return badRequest("Bad request framing.")
         }
-        val requestLength = request.first("Content-Length")?.trim()?.toLongOrNull() ?: 0L
 
-        // TODO(M1): create the socket from the bound Wi-Fi/Ethernet network (plan §3.5).
-        val upstream = Socket()
+        val upstream = try {
+            context.dialer.connect(address, parsed.port, context.timeouts.connectMillis)
+        } catch (e: DialException) {
+            return fail(e.error, e.message ?: "connect failed")
+        }
+        val abort = {
+            upstream.closeQuietly()
+            client.closeQuietly()
+        }
+        // A plaintext connection never satisfies an armed pin.
+        val lease = context.pin.admit(address, parsed.port, null, abort)
+        // Socket timeouts only cover reads; a router that stops reading would block a write.
+        val lastProgress = AtomicLong(System.nanoTime())
+        val progress = { lastProgress.set(System.nanoTime()) }
+        val stall = context.timeouts.stallMillis
+        val watchdog = context.scheduler.scheduleWithFixedDelay(
+            { if ((System.nanoTime() - lastProgress.get()) / 1_000_000 > stall) abort() },
+            stall / 4 + 1, stall / 4 + 1, TimeUnit.MILLISECONDS,
+        )
         try {
-            try {
-                upstream.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLIS)
-            } catch (e: IOException) {
-                log("forward $method $authority: connect failed")
-                Responses.error(clientOutput, 502, "Bad Gateway", "The router did not answer.")
-                return
-            }
-            upstream.soTimeout = READ_TIMEOUT_MILLIS
+            if (lease == null) return fail(ProxyError.PIN_MISMATCH, "plaintext request to a pinned port")
+            upstream.soTimeout = context.timeouts.readMillis
             upstream.tcpNoDelay = true
+            val label = "$method http://$authority${parsed.originForm.substringBefore('?')}"
 
-            // Host comes from the request target (RFC 9112 3.2.2). Hop-by-hop headers, including
-            // Proxy-Authorization (the per-launch secret must never reach the LAN), are dropped.
-            val hostValue = if (port == 80) authority.toString().removeSuffix(":80") else authority.toString()
-            val headers = listOf(Header("Host", hostValue)) +
-                request.endToEndHeaders().filterNot { it.name.equals("Host", ignoreCase = true) } +
-                Header("Connection", "close")
-            val upstreamOutput = upstream.getOutputStream()
-            HttpHead.write(upstreamOutput, "$method $originForm HTTP/1.1", headers)
-            copyExactly(clientInput, upstreamOutput, requestLength)
-            upstreamOutput.flush()
+            try {
+                val head = requestHead(request, parsed, authority, framing)
+                val upstreamOutput = guarded(upstream.getOutputStream())
+                HttpHead.write(upstreamOutput, "$method ${parsed.originForm} HTTP/1.1", head)
+                upstreamOutput.flush()
+                if (framing != BodyFraming.None) {
+                    if (expectsContinue(request)) {
+                        clientOutput.write(CONTINUE)
+                        clientOutput.flush()
+                    }
+                    HttpFraming.relayBody(framing, clientInput, upstreamOutput, progress)
+                }
+            } catch (_: UpstreamWriteException) {
+                context.log("forward $label: the router stopped reading the request")
+            } catch (_: FramingException) {
+                return badRequest("Bad request body.")
+            }
 
-            relayResponse(method, "$method http://$authority$path", BufferedInputStream(upstream.getInputStream(), BUFFER_BYTES), clientOutput)
+            progress()
+            val upstreamInput = BufferedInputStream(upstream.getInputStream(), BUFFER_BYTES)
+            relayResponse(method, label, authority, upstreamInput, clientOutput, progress)
         } finally {
+            watchdog.cancel(false)
+            lease?.close()
             upstream.closeQuietly()
         }
     }
 
-    private fun relayResponse(method: String, label: String, input: InputStream, output: OutputStream) {
-        var response: HttpHead
-        var status: Int
-        while (true) {
-            response = HttpHead.read(input) ?: throw IOException("router closed without a response")
-            status = response.startLine.split(' ', limit = 3).getOrNull(1)?.toIntOrNull()
-                ?: throw IOException("bad status line")
-            if (status != 100) break
-            HttpHead.write(output, response.startLine, response.endToEndHeaders()) // 100 Continue passes through
-            output.flush()
-        }
-        // Redirects are never followed here: the WebView sees them and decides.
-        log("forward $label -> $status")
+    /**
+     * The proxy answers `Expect: 100-continue` itself: old routers ignore it and wait for the
+     * body, while the client waits for them.
+     */
+    private fun expectsContinue(request: HttpHead): Boolean =
+        request.all("Expect").any { it.equals("100-continue", ignoreCase = true) }
 
-        val chunked = response.all("Transfer-Encoding").any { it.contains("chunked", ignoreCase = true) }
-        val bodyless = method.equals("HEAD", ignoreCase = true) || status < 200 || status == 204 || status == 304
-        val length = if (chunked) null else response.first("Content-Length")?.trim()?.toLongOrNull()
-
-        var headers = response.endToEndHeaders() + Header("Connection", "close")
-        if (chunked) {
-            headers = headers.filterNot { it.name.equals("Content-Length", ignoreCase = true) }
-            if (!bodyless) headers = headers + Header("Transfer-Encoding", "chunked")
+    private fun requestHead(request: HttpHead, target: ForwardTarget, authority: Authority, framing: BodyFraming): List<Header> {
+        // Host comes from the request target (RFC 9112 3.2.2). Hop-by-hop headers, including
+        // Proxy-Authorization (the per-launch secret must never reach the LAN), are dropped.
+        val hostValue = if (target.port == 80) authority.toString().removeSuffix(":80") else authority.toString()
+        val kept = request.endToEndHeaders().filterNot {
+            it.name.equals("Host", ignoreCase = true) ||
+                it.name.equals("Content-Length", ignoreCase = true) ||
+                (it.name.equals("Expect", ignoreCase = true) && expectsContinue(request))
         }
-        HttpHead.write(output, response.startLine, headers)
-        when {
-            bodyless -> Unit
-            chunked -> relayChunked(input, output)
-            length != null -> copyExactly(input, output, length)
-            else -> input.copyTo(output, BUFFER_BYTES) // body ends when the router closes
+        val bodyHeaders = when (framing) {
+            BodyFraming.Chunked -> chunkedHeaders(request)
+            is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))
+            // An explicit "Content-Length: 0" is kept: some routers insist on it for a POST.
+            else -> if (request.first("Content-Length") != null) listOf(Header("Content-Length", "0")) else emptyList()
         }
-        output.flush()
+        return listOf(Header("Host", hostValue)) + kept + bodyHeaders + Header("Connection", "close")
     }
 
-    /** Passes chunked framing through unchanged (trailers are dropped). */
-    private fun relayChunked(input: InputStream, output: OutputStream) {
-        while (true) {
-            val sizeLine = readLine(input)
-            val size = sizeLine.substringBefore(';').trim().toLongOrNull(16) ?: throw IOException("bad chunk size")
-            if (size < 0) throw IOException("bad chunk size")
-            output.write("${size.toString(16)}\r\n".toByteArray(Charsets.ISO_8859_1))
-            if (size == 0L) {
-                while (readLine(input).isNotEmpty()) Unit // trailers
-                output.write("\r\n".toByteArray(Charsets.ISO_8859_1))
-                return
+    private fun chunkedHeaders(head: HttpHead): List<Header> = head.headers.filter {
+        it.name.equals("Transfer-Encoding", ignoreCase = true) || it.name.equals("Trailer", ignoreCase = true)
+    }
+
+    private fun guarded(output: OutputStream): OutputStream = object : OutputStream() {
+        override fun write(b: Int) = guard { output.write(b) }
+        override fun write(b: ByteArray, off: Int, len: Int) = guard { output.write(b, off, len) }
+        override fun flush() = guard { output.flush() }
+        private fun guard(action: () -> Unit) {
+            try {
+                action()
+            } catch (e: IOException) {
+                throw UpstreamWriteException(e)
             }
-            copyExactly(input, output, size)
-            readLine(input) // the CRLF after the chunk data
-            output.write("\r\n".toByteArray(Charsets.ISO_8859_1))
-            output.flush()
         }
     }
 
-    private fun readLine(input: InputStream): String {
-        val line = StringBuilder()
-        while (true) {
-            val b = input.read()
-            if (b < 0) throw IOException("truncated body")
-            if (b == '\n'.code) return line.toString().removeSuffix("\r")
-            line.append(b.toChar())
-            if (line.length > 8192) throw IOException("line too long")
+    private fun relayResponse(
+        method: String,
+        label: String,
+        authority: Authority,
+        input: InputStream,
+        output: OutputStream,
+        progress: () -> Unit,
+    ) {
+        val headOnly = method.equals("HEAD", ignoreCase = true)
+
+        fun fail(error: ProxyError, detail: String) {
+            context.failures.failed(authority, error, detail)
+            Responses.failure(output, error, headOnly = headOnly)
         }
+
+        val response: HttpHead
+        val status: StatusLine
+        val framing: BodyFraming
+        try {
+            var head: HttpHead
+            var line: StatusLine
+            var interim = 0
+            while (true) {
+                head = HttpHead.read(input) ?: return fail(ProxyError.BAD_RESPONSE, "closed without a response")
+                line = HttpFraming.parseStatusLine(head.startLine)
+                    ?: return fail(ProxyError.BAD_RESPONSE, "bad status line")
+                if (line.code !in 100..199) break
+                // 101 is impossible (Upgrade was stripped); other interim responses pass through.
+                if (line.code == 101 || ++interim > MAX_INTERIM) {
+                    return fail(ProxyError.BAD_RESPONSE, "unexpected ${line.code}")
+                }
+                HttpHead.write(output, statusText(line), responseHeaders(head))
+                output.flush()
+                progress()
+            }
+            // A router must not be able to make the WebView answer a proxy challenge.
+            if (line.code == 407) return fail(ProxyError.BAD_RESPONSE, "the router asked for proxy authentication")
+            framing = HttpFraming.responseFraming(method, line.code, head)
+            response = head
+            status = line
+        } catch (_: SocketTimeoutException) {
+            return fail(ProxyError.TIMEOUT, "no response")
+        } catch (_: SocketException) {
+            return fail(ProxyError.UNREACHABLE, "connection lost before the response")
+        } catch (e: IOException) {
+            return fail(ProxyError.BAD_RESPONSE, e.message ?: "bad response")
+        }
+
+        context.failures.succeeded(authority)
+        context.log("forward $label -> ${status.code}")
+        val headers = responseHeaders(response).filterNot { it.name.equals("Content-Length", ignoreCase = true) }
+        val framingHeaders = when (framing) {
+            is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))
+            BodyFraming.Chunked -> chunkedHeaders(response)
+            // A coding without a final "chunked": the reader still needs to know about it.
+            BodyFraming.UntilClose ->
+                if (HttpFraming.transferCodings(response).isEmpty()) emptyList() else chunkedHeaders(response)
+            BodyFraming.None -> describedLength(headOnly, status.code, response)
+        }
+        HttpHead.write(output, statusText(status), headers + framingHeaders + Header("Connection", "close"))
+        output.flush()
+        HttpFraming.relayBody(framing, input, output, progress)
     }
 
-    private fun copyExactly(input: InputStream, output: OutputStream, count: Long) {
-        val buffer = ByteArray(BUFFER_BYTES)
-        var left = count
-        while (left > 0) {
-            val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
-            if (n < 0) throw IOException("truncated body: $left of $count bytes missing")
-            output.write(buffer, 0, n)
-            left -= n
+    /** HEAD and 304 describe the entity they did not send. */
+    private fun describedLength(headOnly: Boolean, status: Int, response: HttpHead): List<Header> {
+        if (!headOnly && status != 304) return emptyList()
+        val length = try {
+            HttpFraming.contentLength(response)
+        } catch (_: FramingException) {
+            null
         }
+        return if (length == null) emptyList() else listOf(Header("Content-Length", length.toString()))
     }
+
+    private fun statusText(status: StatusLine) = "HTTP/1.1 ${status.code} ${status.reasonPhrase}"
+
+    /** End-to-end headers only, and a router cannot forge the proxy's own error marker. */
+    private fun responseHeaders(response: HttpHead): List<Header> =
+        response.endToEndHeaders().filterNot { it.name.equals(ProxyError.HEADER, ignoreCase = true) }
 
     private companion object {
         const val BUFFER_BYTES = 64 * 1024
-        const val CONNECT_TIMEOUT_MILLIS = 5_000
-        const val READ_TIMEOUT_MILLIS = 30_000
+        const val MAX_INTERIM = 8
+        val CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
     }
 }

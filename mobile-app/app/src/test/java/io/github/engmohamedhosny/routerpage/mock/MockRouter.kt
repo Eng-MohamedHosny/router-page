@@ -25,7 +25,13 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 data class MockPorts(val http: Int = 0, val https: Int = 0, val tls: Int = 0, val tripleDes: Int = 0)
 
-data class MockRequest(val scheme: String, val method: String, val path: String, val headers: HttpHead)
+data class MockRequest(
+    val scheme: String,
+    val method: String,
+    val path: String,
+    val headers: HttpHead,
+    val body: String = "",
+)
 
 /**
  * Mock legacy routers for the JVM tests and the emulator gates (plan §13):
@@ -144,16 +150,67 @@ class MockRouter(
             if (parts.size < 3) return
             val method = parts[0]
             val path = parts[1].substringBefore('?')
-            requests += MockRequest(scheme, method, path, head)
             log("mock $scheme $method $path")
             if (path == "/ws" && head.first("Upgrade").equals("websocket", ignoreCase = true)) {
+                requests += MockRequest(scheme, method, path, head)
                 webSocket(head, input, output)
                 return
             }
-            head.first("Content-Length")?.toIntOrNull()?.let { length -> repeat(length) { input.read() } }
+            val body = StringBuilder()
+            head.first("Content-Length")?.toIntOrNull()?.let { length ->
+                repeat(length) { body.append(input.read().toChar()) }
+            }
+            val request = MockRequest(scheme, method, path, head, body.toString())
+            requests += request
+            if (quirk(request, output)) return
             respond(scheme, path, head, output)
             if (head.first("Connection").equals("close", ignoreCase = true)) return
         }
+    }
+
+    /**
+     * The framing and auth cases of plan §13, written byte for byte. Each ends its connection.
+     * Returns false for any other path.
+     */
+    private fun quirk(request: MockRequest, output: OutputStream): Boolean {
+        val authorization = request.headers.first("Authorization")
+        fun ok(body: String, extra: String = "") =
+            "HTTP/1.1 200 OK\r\n${extra}Content-Length: ${body.length}\r\n\r\n" +
+                if (request.method == "HEAD") "" else body
+
+        fun attachment(body: String) = ok(
+            body,
+            "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"config.bin\"\r\n",
+        )
+
+        fun challenge(vararg values: String) = "HTTP/1.1 401 Unauthorized\r\n" +
+            values.joinToString("") { "WWW-Authenticate: $it\r\n" } + "Content-Length: 3\r\n\r\n401"
+
+        val reply = when (request.path) {
+            "/chunked" -> "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n$CHUNKED_BODY"
+            "/eof" -> "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n<p>until close</p>"
+            "/head" -> ok("twelve bytes")
+            "/no-content" -> "HTTP/1.1 204 No Content\r\n\r\n"
+            "/not-modified" -> "HTTP/1.1 304 Not Modified\r\nETag: \"v1\"\r\n\r\n"
+            "/malformed" -> "HTTP/1.0  200\nServer : mini\nnot a header\nX-Folded: one\n two\nContent-Length: 2\n\nok"
+            "/bad-length" -> "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nok"
+            "/login-basic" -> if (authorization?.startsWith("Basic ") == true) {
+                ok(authorization)
+            } else {
+                challenge("Basic realm=\"Mock Router\"")
+            }
+            "/login-digest" -> if (authorization?.startsWith("Digest ") == true) {
+                ok(authorization)
+            } else {
+                challenge(DIGEST_CHALLENGE)
+            }
+            "/download" -> attachment(ATTACHMENT)
+            "/export" -> if (request.method == "POST") attachment("exported:${request.body}") else return false
+            else -> return false
+        }
+        output.write(reply.toByteArray(Charsets.ISO_8859_1))
+        output.flush()
+        return true
     }
 
     private fun respond(scheme: String, path: String, head: HttpHead, output: OutputStream) {
@@ -225,6 +282,14 @@ class MockRouter(
             output.write(byteArrayOf(0x81.toByte(), reply.size.toByte()) + reply)
             output.flush()
         }
+    }
+
+    companion object {
+        const val CHUNKED_BODY = "5;q=1\r\nhello\r\n6\r\n world\r\n0\r\nX-Checksum: abc\r\n\r\n"
+        const val DIGEST_CHALLENGE = "Digest realm=\"Mock Router\", qop=\"auth\", nonce=\"n-1\", opaque=\"o-1\""
+
+        /** Every byte value once, as a Latin-1 string. */
+        val ATTACHMENT = String(CharArray(256) { it.toChar() })
     }
 
     override fun close() {

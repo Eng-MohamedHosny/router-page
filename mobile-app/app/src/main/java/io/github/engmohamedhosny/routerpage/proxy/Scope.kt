@@ -11,14 +11,14 @@ sealed interface ScopeDecision {
     /** Dial [address] (the validated IP, never the name again). */
     data class Allowed(val address: InetAddress) : ScopeDecision
 
-    data class Refused(val reason: String) : ScopeDecision
+    data class Refused(val reason: String, val error: ProxyError = ProxyError.OUT_OF_SCOPE) : ScopeDecision
 }
 
 fun interface HostResolver {
     fun resolve(host: String): List<InetAddress>
 
     companion object {
-        /** TODO(M1): resolve through the bound Wi-Fi/Ethernet network (plan §3.5). */
+        /** The system resolver. The app resolves through the bound network instead (`net.LanDialer`). */
         val SYSTEM = HostResolver { InetAddress.getAllByName(it).toList() }
     }
 }
@@ -41,10 +41,12 @@ class Scope(
         }
         val addresses = try {
             resolver.resolve(name)
+        } catch (e: DialException) {
+            return ScopeDecision.Refused(e.message ?: e.error.code, e.error)
         } catch (e: Exception) {
-            return ScopeDecision.Refused("dns-failure")
+            return ScopeDecision.Refused("dns-failure", ProxyError.DNS)
         }
-        if (addresses.isEmpty()) return ScopeDecision.Refused("no-address")
+        if (addresses.isEmpty()) return ScopeDecision.Refused("no-address", ProxyError.DNS)
         // All answers must be in scope: a mixed public/private answer is the rebinding trick.
         for (address in addresses) {
             val cls = classify(address)
@@ -106,6 +108,14 @@ private val IPV4_LITERAL = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
 fun isIpLiteral(host: String): Boolean {
     val h = normalizeHost(host)
     return IPV4_LITERAL.matches(h) || ':' in h
+}
+
+/** The address an IP literal names, without any lookup; null for anything else. */
+fun parseIpLiteral(host: String): InetAddress? {
+    val h = normalizeHost(host)
+    // A string with a colon, or a valid dotted quad, is never looked up.
+    val literal = ':' in h || (IPV4_LITERAL.matches(h) && h.split('.').all { it.toInt() <= 255 })
+    return if (literal) runCatching { InetAddress.getByName(h) }.getOrNull() else null
 }
 
 data class Authority(val host: String, val port: Int) {

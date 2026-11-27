@@ -2,27 +2,21 @@ package io.github.engmohamedhosny.routerpage.proxy
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.PushbackInputStream
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
  * `CONNECT` to a private target (plan §3.2). The first client byte decides: 0x16 starts a TLS
  * handshake, so the proxy terminates it and re-encrypts to the router with the ladder; anything
  * else (ws://) becomes a plain TCP pipe.
+ *
+ * A router that cannot be reached after the tunnel is open is reported as a 502 inside it.
  */
-internal class ConnectHandler(
-    private val scope: Scope,
-    private val ladder: TlsLadder,
-    private val ca: EphemeralCa,
-    private val executor: ExecutorService,
-    private val scheduler: ScheduledExecutorService,
-    private val log: (String) -> Unit,
-) {
+internal class ConnectHandler(private val context: ProxyContext) {
+
     fun handle(target: String, client: Socket, clientInput: InputStream) {
         val clientOutput = client.getOutputStream()
         val authority = Authority.parse(target, 443)
@@ -30,10 +24,10 @@ internal class ConnectHandler(
             Responses.error(clientOutput, 400, "Bad Request", "Bad CONNECT target.")
             return
         }
-        val address = when (val decision = scope.check(authority.host)) {
+        val address = when (val decision = context.scope.check(authority.host)) {
             is ScopeDecision.Refused -> {
-                log("CONNECT $authority refused: ${decision.reason}")
-                Responses.error(clientOutput, 403, "Forbidden", "Only local network addresses are allowed.")
+                context.failures.failed(authority, decision.error, decision.reason)
+                Responses.failure(clientOutput, decision.error)
                 return
             }
             is ScopeDecision.Allowed -> decision.address
@@ -61,65 +55,118 @@ internal class ConnectHandler(
      */
     private fun mitm(authority: Authority, address: InetAddress, client: Socket, clientInput: InputStream) {
         // Mint (and remember) the leaf before the WebView can see it.
-        val leaf = ca.leafFor(authority.host)
+        val leaf = context.ca.leafFor(authority.host)
         // A stalled handshake must not hold the thread for ever.
-        val deadline = scheduler.schedule({ client.closeQuietly() }, HANDSHAKE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        val deadline = context.scheduler.schedule({ client.closeQuietly() }, HANDSHAKE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         val downstream = DownstreamTlsProtocol(clientInput, client.getOutputStream())
         try {
             client.soTimeout = 0
-            downstream.accept(DownstreamTlsServer(TlsCryptos.jca, leaf, ca))
+            downstream.accept(DownstreamTlsServer(TlsCryptos.jca, leaf, context.ca))
         } catch (e: IOException) {
             val causes = generateSequence<Throwable>(e) { it.cause }
                 .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
-            log("CONNECT $authority mitm: webview handshake ended: $causes")
+            context.log("CONNECT $authority mitm: webview handshake ended: $causes")
             return
         } finally {
             deadline.cancel(false)
         }
-        val upstream = try {
-            ladder.connect(address, authority.port, authority.host)
-        } catch (e: IOException) {
-            // TODO(M1): answer with an error page and diagnostics instead of just closing.
-            log("CONNECT $authority mitm: upstream failed: ${e.message}")
-            return
+
+        fun fail(error: ProxyError, detail: String) {
+            context.failures.failed(authority, error, detail)
+            val headOnly = awaitRequest(client, downstream.inputStream) ?: return
+            Responses.failure(downstream.outputStream, error, status = 502, reason = "Bad Gateway", headOnly = headOnly)
+            downstream.sendCloseNotify()
         }
+
+        val upstream = try {
+            context.ladder.connect(address, authority.port, authority.host)
+        } catch (e: IOException) {
+            val error = (e as? LadderException)?.error ?: ProxyError.UNREACHABLE
+            return fail(error, e.message ?: "upstream failed")
+        }
+        var lease: AutoCloseable? = null
         try {
-            log("CONNECT $authority mitm: upstream ${upstream.describe()}")
-            Pipe(
+            lease = context.pin.admit(address, authority.port, upstream.certificateDer) {
+                upstream.socket.closeQuietly()
+                client.closeQuietly()
+            }
+            if (lease == null) {
+                upstream.socket.closeQuietly()
+                return fail(ProxyError.PIN_MISMATCH, "the router's certificate is not the pinned one")
+            }
+            context.failures.succeeded(authority)
+            context.log("CONNECT $authority mitm: upstream ${upstream.describe()}")
+            context.listener.onUpstreamTls(
+                UpstreamTlsInfo(
+                    normalizeHost(authority.host), address, authority.port, upstream.rung, upstream.version,
+                    upstream.cipherSuite, upstream.secureRenegotiation, upstream.certificateDer,
+                ),
+            )
+            context.pipe(
                 PipeEnd(downstream.inputStream, downstream.outputStream, client, downstream::sendCloseNotify),
                 PipeEnd(upstream.protocol.inputStream, upstream.protocol.outputStream, upstream.socket),
-                executor,
-                scheduler,
+                upgraded = false,
             ).run()
         } finally {
+            lease?.close()
             upstream.socket.closeQuietly()
         }
     }
 
     private fun raw(authority: Authority, address: InetAddress, client: Socket, clientInput: InputStream) {
-        // TODO(M1): create the socket from the bound Wi-Fi/Ethernet network (plan §3.5).
-        val upstream = Socket()
+        val clientOutput: OutputStream = client.getOutputStream()
+
+        fun fail(error: ProxyError, detail: String) {
+            context.failures.failed(authority, error, detail)
+            val headOnly = awaitRequest(client, clientInput) ?: return
+            Responses.failure(clientOutput, error, status = 502, reason = "Bad Gateway", headOnly = headOnly)
+        }
+
+        val upstream = try {
+            context.dialer.connect(address, authority.port, context.timeouts.connectMillis)
+        } catch (e: DialException) {
+            return fail(e.error, e.message ?: "connect failed")
+        }
+        var lease: AutoCloseable? = null
         try {
-            upstream.connect(InetSocketAddress(address, authority.port), CONNECT_TIMEOUT_MILLIS)
+            lease = context.pin.admit(address, authority.port, null) {
+                upstream.closeQuietly()
+                client.closeQuietly()
+            }
+            if (lease == null) return fail(ProxyError.PIN_MISMATCH, "plaintext tunnel to a pinned port")
             upstream.tcpNoDelay = true
-            log("CONNECT $authority raw pipe")
-            Pipe(
-                PipeEnd(clientInput, client.getOutputStream(), client),
+            context.failures.succeeded(authority)
+            context.log("CONNECT $authority raw pipe")
+            context.pipe(
+                PipeEnd(clientInput, clientOutput, client),
                 PipeEnd(upstream.getInputStream(), upstream.getOutputStream(), upstream),
-                executor,
-                scheduler,
+                upgraded = true,
             ).run()
         } catch (e: IOException) {
-            log("CONNECT $authority raw: ${e.javaClass.simpleName}")
+            context.log("CONNECT $authority raw: ${e.javaClass.simpleName}")
         } finally {
+            lease?.close()
             upstream.closeQuietly()
         }
+    }
+
+    /**
+     * Waits for the request the client sends through the open tunnel, so an error can answer it.
+     *
+     * @return whether it was a HEAD, or null when there is no HTTP request to answer.
+     */
+    private fun awaitRequest(client: Socket, input: InputStream): Boolean? = try {
+        client.soTimeout = TUNNEL_REQUEST_TIMEOUT_MILLIS
+        val request = HttpHead.read(input)
+        if (request == null || " HTTP/" !in request.startLine) null else request.startLine.startsWith("HEAD ")
+    } catch (_: IOException) {
+        null
     }
 
     private companion object {
         const val TLS_HANDSHAKE_RECORD = 0x16
         const val FIRST_BYTE_TIMEOUT_MILLIS = 60_000
         const val HANDSHAKE_TIMEOUT_MILLIS = 30_000L
-        const val CONNECT_TIMEOUT_MILLIS = 5_000
+        const val TUNNEL_REQUEST_TIMEOUT_MILLIS = 10_000
     }
 }

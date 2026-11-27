@@ -64,3 +64,8 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - **M1-B, Neon: the WebView layer** (`shouldInterceptRequest` pre-filter, external links, settings incl. autofill off, child windows, `onRenderProcessGone`, manifest/backups, release log redaction, error mapping). Thread `thread:delegated-task:command%3Amcp%3A4d474815-bc0d-449b-b569-3e4ca4b3d407%3Adelegate-task%3A25093888-b567-40ae-9ee0-438055f31037`.
   - Afterwards I wire the A/B APIs into `App.kt`.
   - The Play internal-track scan waits for the owner's Play Console account.
+- **M1-A merged** (`4f65a9d`): framing, `net/` (NetworkTracker, LanDialer, VPN lockdown), typed `X-RouterPage-Error` codes (+ `bad-response`), `proxy.lastFailure(host, port)` for CONNECT refusals that Chromium hides, SignInPin, WS idle timeout, mocks.
+  - 111/111 JVM tests.
+  - Not wired into `App.kt` yet (that waits for M1-B), and NetworkCallback is unverified on a device.
+  - Open: the API 24 emulator may have no virtual Wi-Fi, so it may need `DirectDialer` in debug builds.
+- **M3-core started (Sonnet):** the signin engine (registry, orchestrator, credential channel, 401, Vault, TOFU binding, SavedRouter repo), behind `PageDriver`/`PinControl` interfaces. Thread `thread:delegated-task:command%3Amcp%3Ab813949a-9dc4-4b2c-82af-859df8a58bca%3Adelegate-task%3Ab631dbdb-9958-4dfe-912e-7bdf41fc33d1`.

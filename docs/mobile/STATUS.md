@@ -82,3 +82,5 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
     - HG531: TLS 1.1 AES256-SHA, title "Login";
     - ZyXEL: TLS 1.2 via BcTlsCrypto (the desktop JDK lacks RSA-PSS; Android is fine per M0).
 - **Running (Neon):** `downloads/` (proxy-path downloader, Content-Disposition, SAF helpers, opt-in blob channel, upload chooser mapping, a POST-download design) + the `net/` cellular/defaultGateways tweaks. Thread `thread:delegated-task:command%3Amcp%3A3b62b9c5-890f-43b2-8c69-174b20082adb%3Adelegate-task%3Acf5cb8bb-4e95-4aca-971f-c014834bd5b2`.
+- **Downloads merged** (`67b58f9`): `downloads/` (RouterDownloader via the proxy path, sharing `proxy.ladder`; Content-Disposition; SAF helpers; opt-in blob channel; upload chooser) + `net/` cellularActive/defaultGateways. 286/286 JVM tests. **Not wired yet** (after M3-wire).
+- **Running (Neon): M2 foundation:** RouterPageTheme (Sky default, Plus Jakarta Sans), glass components from the final desktop boards, screenshot tests. Thread `thread:delegated-task:command%3Amcp%3Abbead7a1-c468-4b95-8872-2c690905a1e5%3Adelegate-task%3A5e8cae3f-6baf-4c9b-9a2b-1fd176af8eab`.

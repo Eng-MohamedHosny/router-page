@@ -11,7 +11,7 @@ Read this first, then `docs/STATUS.md`. The owner speaks Egyptian Arabic, so rep
 
 Debate threads:
 - **Desktop:** `thread:delegated-task:command%3Amcp%3A3dc42cdb-9b4a-4418-a9b0-3481fd0c0b98%3Adelegate-task%3Ab0ee3eca-ae37-49fa-bbf6-0fd9f083bb53`
-- **Mobile:** create it on the first mobile debate, record its id here, and reuse it after that.
+- **Mobile:** `thread:delegated-task:command%3Amcp%3A5b0adc61-3294-4254-90ac-f30171bf1637%3Adelegate-task%3A4c2aa127-0fe8-4a5f-8179-06ddbbaf89cc`
 
 ## Flow
 1. Collect the owner's feedback. It's often screenshots plus Arabic notes; map every item.

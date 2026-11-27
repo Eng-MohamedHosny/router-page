@@ -13,30 +13,46 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 /**
- * Reads the tracked non-VPN Wi-Fi/Ethernet networks from [LanNetworks], classifies the device's
- * LAN readiness for the UI, and produces de-duplicated private-only router candidates (plan §4).
- *
- * Pure JVM logic except for the optional [mobileDataProbe] helper, which uses `ACCESS_NETWORK_STATE`
- * only (no location permission).
+ * Reads the tracked non-VPN Wi-Fi/Ethernet networks, VPN state, and cellular state from
+ * [LanNetworks], classifies the device's LAN readiness for the UI, and produces de-duplicated
+ * private-only router candidates (plan §4).
  */
 class Gateways(
     private val networks: LanNetworks,
-    private val mobileDataActive: () -> Boolean = { false },
 ) {
+    /**
+     * Source-compatible secondary constructor; [LanNetworks.cellularActive] is now tracked directly
+     * by `NetworkTracker`.
+     */
+    @Deprecated(
+        message = "Pass only networks; LanNetworks.cellularActive is tracked directly.",
+        replaceWith = ReplaceWith("Gateways(networks)"),
+    )
+    constructor(
+        networks: LanNetworks,
+        mobileDataActive: () -> Boolean,
+    ) : this(
+        object : LanNetworks by networks {
+            override val cellularActive: Boolean
+                get() = networks.cellularActive || mobileDataActive()
+        },
+    )
+
     /** Classifies the current LAN state (no LAN, mobile-data-only, APIPA, or ready; plus VPN flag). */
     fun inspect(): NetworkState = inspect(
         networks = networks.current(),
         vpnActive = networks.vpnActive,
-        mobileDataActive = mobileDataActive(),
+        mobileDataActive = networks.cellularActive,
     )
 
     /**
-     * Private-only, de-duplicated probe candidates across all tracked networks (gateways first,
-     * followed by `.1`, `.254`, `.250` of each usable subnet). Returns empty when not [NetworkState.Ready].
+     * Private-only, de-duplicated probe candidates across all tracked networks (default-route
+     * gateways first, then other gateways, followed by `.1`, `.254`, `.250` of each usable subnet).
+     * Returns empty when not [NetworkState.Ready].
      */
     fun candidates(): List<InetAddress> {
         val current = networks.current()
-        val state = inspect(current, networks.vpnActive, mobileDataActive())
+        val state = inspect(current, networks.vpnActive, networks.cellularActive)
         if (state !is NetworkState.Ready) return emptyList()
         return candidatesFor(current)
     }
@@ -45,9 +61,10 @@ class Gateways(
         private val COMMON_LAST_OCTETS = intArrayOf(1, 254, 250)
 
         /**
-         * Android helper that checks whether the active default network is cellular, using
-         * `ACCESS_NETWORK_STATE` only. Safe to call on API 24+.
+         * Kept for source compatibility; `NetworkTracker` tracks `TRANSPORT_CELLULAR` directly via
+         * [LanNetworks.cellularActive].
          */
+        @Deprecated("NetworkTracker now exposes LanNetworks.cellularActive directly.")
         fun mobileDataProbe(context: Context): () -> Boolean {
             val appContext = context.applicationContext
             val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -98,12 +115,10 @@ class Gateways(
             )
         }
 
-        /** Summarizes one [LanNetwork]: its private gateways, private subnets, and APIPA flag. */
+        /** Summarizes one [LanNetwork]: its private gateways (default-route first), private subnets, and APIPA flag. */
         fun summarize(network: LanNetwork): LanSummary {
-            val privateGateways = network.gateways
+            val privateGateways = orderedGateways(network)
                 .filter { Scope.classify(it) == AddressClass.PRIVATE }
-                .sortedBy { if (it is Inet4Address) 0 else 1 }
-                .distinct()
 
             val privateSubnets = network.addresses
                 .filter { Scope.classify(it.address) == AddressClass.PRIVATE }
@@ -120,6 +135,17 @@ class Gateways(
                 hasDefaultRouteV4 = network.hasDefaultRoute(ipv6 = false),
                 hasDefaultRouteV6 = network.hasDefaultRoute(ipv6 = true),
                 hasApipa = hasApipa,
+            )
+        }
+
+        private fun orderedGateways(network: LanNetwork): List<InetAddress> {
+            val defaultSet = network.defaultGateways.toSet()
+            val combined = (network.defaultGateways + network.gateways).distinct()
+            return combined.sortedWith(
+                compareBy<InetAddress>(
+                    { if (it in defaultSet) 0 else 1 },
+                    { if (it is Inet4Address) 0 else 1 },
+                ),
             )
         }
 
@@ -177,7 +203,7 @@ class Gateways(
 
         /**
          * Candidates for one [network]:
-         * 1. Private gateway(s), IPv4 first;
+         * 1. Private gateway(s), default-route gateways first, IPv4 before IPv6 within each tier;
          * 2. `.1`, `.254`, `.250` of its `/24` (and for prefixes `< /24` like `/16`, also the
          *    gateway's `/24` and subnet base `.1`; for prefixes `> /24` like `/30`, strictly bounded
          *    to usable host addresses inside the prefix, never emitting addresses outside the subnet
@@ -186,11 +212,11 @@ class Gateways(
          * Always excludes the device's own addresses and any non-private address.
          */
         fun candidatesFor(network: LanNetwork): List<InetAddress> =
-            candidatesFromParts(network.addresses, network.gateways)
+            candidatesFromParts(network.addresses, orderedGateways(network))
 
         private fun candidatesFromParts(
             addresses: List<IpPrefix>,
-            gateways: List<InetAddress>,
+            orderedGateways: List<InetAddress>,
         ): List<InetAddress> {
             val ownAddresses = addresses.map { it.address }.toSet()
             val result = LinkedHashSet<InetAddress>()
@@ -201,8 +227,7 @@ class Gateways(
                 result.add(candidate)
             }
 
-            val sortedGateways = gateways.sortedBy { if (it is Inet4Address) 0 else 1 }
-            for (gw in sortedGateways) {
+            for (gw in orderedGateways) {
                 tryAdd(gw)
             }
 
@@ -211,7 +236,7 @@ class Gateways(
             }
 
             for (prefix in privateV4Prefixes) {
-                for (candidate in subnetCandidatesV4(prefix, sortedGateways)) {
+                for (candidate in subnetCandidatesV4(prefix, orderedGateways)) {
                     tryAdd(candidate)
                 }
             }
@@ -219,7 +244,7 @@ class Gateways(
             // If Android reported a private IPv4 gateway without a private IPv4 own address, still
             // include the standard .1/.254/.250 addresses of the gateway's /24.
             if (privateV4Prefixes.isEmpty()) {
-                for (gw in sortedGateways.filterIsInstance<Inet4Address>()) {
+                for (gw in orderedGateways.filterIsInstance<Inet4Address>()) {
                     if (Scope.classify(gw) != AddressClass.PRIVATE) continue
                     for (last in COMMON_LAST_OCTETS) {
                         tryAdd(withLastOctet(gw, last))

@@ -11,8 +11,8 @@ class GatewaysTest {
 
     @Test
     fun `no Wi-Fi or Ethernet and no mobile data reports NoLan`() {
-        val lan = FakeDiscoveryLan(networks = emptyList(), vpnActive = false)
-        val state = Gateways(lan, mobileDataActive = { false }).inspect()
+        val lan = FakeDiscoveryLan(networks = emptyList(), vpnActive = false, cellularActive = false)
+        val state = Gateways(lan).inspect()
 
         assertEquals(NetworkState.NoLan(vpnPresent = false), state)
         assertTrue(Gateways(lan).candidates().isEmpty())
@@ -20,12 +20,29 @@ class GatewaysTest {
 
     @Test
     fun `no Wi-Fi or Ethernet with mobile data reports MobileDataOnly`() {
-        val lan = FakeDiscoveryLan(networks = emptyList(), vpnActive = true)
-        val state = Gateways(lan, mobileDataActive = { true }).inspect()
+        val lan = FakeDiscoveryLan(networks = emptyList(), vpnActive = true, cellularActive = true)
+        val state = Gateways(lan).inspect()
 
         assertEquals(NetworkState.MobileDataOnly(vpnPresent = true), state)
         assertTrue(state.vpnPresent)
-        assertTrue(Gateways(lan, mobileDataActive = { true }).candidates().isEmpty())
+        assertTrue(Gateways(lan).candidates().isEmpty())
+    }
+
+    @Test
+    fun `default-route gateways precede non-default route gateways in summary and candidates`() {
+        val eth = FakeDiscoveryNetwork(
+            name = "eth0",
+            addresses = listOf(prefix("192.168.1.40/24")),
+            gateways = listOf(addr("192.168.1.99"), addr("192.168.1.2")),
+            defaultGateways = listOf(addr("192.168.1.2")),
+        )
+
+        val summary = Gateways.summarize(eth)
+        assertEquals(listOf("192.168.1.2", "192.168.1.99"), summary.gateways.map { it.hostAddress })
+        assertEquals(
+            listOf("192.168.1.2", "192.168.1.99", "192.168.1.1", "192.168.1.254", "192.168.1.250"),
+            Gateways.candidatesFor(eth).map { it.hostAddress },
+        )
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 class LanStore(private val clock: () -> Long = System::nanoTime) : LanNetworks {
     private val lan = LinkedHashMap<Any, LanNetwork>()
     private val vpns = HashSet<Any>()
+    private val cellular = HashSet<Any>()
     private val firstReport = CountDownLatch(1)
 
     @Volatile private var settleDeadline: Long? = null
@@ -39,6 +40,14 @@ class LanStore(private val clock: () -> Long = System::nanoTime) : LanNetworks {
         synchronized(this) { vpns.remove(key) }
     }
 
+    fun cellularUp(key: Any) {
+        synchronized(this) { cellular.add(key) }
+    }
+
+    fun cellularDown(key: Any) {
+        synchronized(this) { cellular.remove(key) }
+    }
+
     override fun current(): List<LanNetwork> {
         awaitFirstReport()
         return synchronized(this) { lan.values.toList() }
@@ -46,6 +55,9 @@ class LanStore(private val clock: () -> Long = System::nanoTime) : LanNetworks {
 
     override val vpnActive: Boolean
         get() = synchronized(this) { vpns.isNotEmpty() }
+
+    override val cellularActive: Boolean
+        get() = synchronized(this) { cellular.isNotEmpty() }
 
     private fun awaitFirstReport() {
         val deadline = settleDeadline ?: return

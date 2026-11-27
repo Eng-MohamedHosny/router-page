@@ -6,7 +6,8 @@
 - The boards can't be rendered outside claude.ai (`support.js` is the canvas runtime). To look at one, ask the orchestrator for a screenshot, or open the canvas link.
 
 ## Owner rules
-- **English only for now** (owner, 2026-11-27). Build English strings only. Keep layouts RTL-safe, but don't add Arabic strings or Arabic screens. The boards' Arabic/RTL rows are for later.
+- **English only for now** (owner, 2026-11-27). Build English strings only. Keep layouts RTL-safe, but don't add Arabic strings or Arabic screens.
+- **How to read the rows:** the boards' Arabic rows are drawn in Graphite dark. Use them only as the **dark-mode style reference** and ignore their RTL layout and Arabic copy. Light = the English rows. Dark = the English layout with the Arabic rows' styling.
 - Style: `docs/mobile/design-brief.md`. Sky light by default, Graphite dark, Plus Jakarta Sans, glass, the router icon (never a grid).
 - The foundation already exists in `ui/theme/**` + `ui/components/**` (M2 foundation). Reuse and extend it; don't fork it.
 

@@ -1,0 +1,17 @@
+{
+  "generator": "mobile-app/tools/copy-assets.mjs",
+  "hashNormalization": "lf",
+  "sources": {
+    "browser/src/main/shim-injector.ts": "09fadd95077ceb4801c514e1d18d370d9b9b7a94a7252113ce3e91b6167fe908",
+    "browser/src/main/signin/models/generic-form.ts": "f0db9c10603b1827405299e6c0bb7272c70c4d6116ef7adb47df1bb957b758fa",
+    "browser/src/main/signin/models/hg531.ts": "1baea58f403fcf213bb33e83a3a8b6732f7b0ca7ff0e2d093769315a12ce4afc",
+    "browser/src/main/signin/models/index.ts": "b7ca5917e10972d6c9581b22b3ee77554d155c4ef8fcea46df05842a11336e13",
+    "browser/src/main/signin/models/types.ts": "9674222de3c4f0f306f208ae7ab5a333806b15cdd006d6d207c941e772189d6a",
+    "browser/src/main/signin/models/zyxel-spa.ts": "8d82a71bbafc7f59b42c563d664e27755fffc9a3e2a66817829ed1a95f7a85a2",
+    "browser/src/shims/router-shims.ts": "41f005a1266087fc490f4425f4b6885d4ccbd33b53667ee145170fa1514375cc"
+  },
+  "outputs": {
+    "mobile-app/app/src/main/assets/compat/ie-shims.js": "0836e5d24bd2e7f0d4cae1784f7c9b1938b6ea5ebd9261238238455a69e6452d",
+    "mobile-app/app/src/main/assets/signin/models.json": "9bfc6d551ec7786dbbe9a3f821bc2d0997cf393bdb0e3c2d9e2d976355bbf738"
+  }
+}

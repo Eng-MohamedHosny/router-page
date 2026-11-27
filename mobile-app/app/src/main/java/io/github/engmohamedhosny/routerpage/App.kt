@@ -1,12 +1,20 @@
 package io.github.engmohamedhosny.routerpage
 
 import android.app.Application
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
+import io.github.engmohamedhosny.routerpage.net.LanDialer
+import io.github.engmohamedhosny.routerpage.net.NetworkTracker
+import io.github.engmohamedhosny.routerpage.proxy.Dialer
+import io.github.engmohamedhosny.routerpage.proxy.DirectDialer
 import io.github.engmohamedhosny.routerpage.proxy.EphemeralCa
+import io.github.engmohamedhosny.routerpage.proxy.HostResolver
+import java.net.InetAddress
+import java.net.Socket
 import io.github.engmohamedhosny.routerpage.proxy.ProxyCredentials
 import io.github.engmohamedhosny.routerpage.proxy.ProxyServer
 import io.github.engmohamedhosny.routerpage.proxy.Scope
@@ -21,20 +29,51 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        transport = RouterTransport().also { it.start() }
+        transport = RouterTransport(this).also { it.start() }
     }
 }
 
+/**
+ * Picks the dialer and resolver for each call: the Wi-Fi/Ethernet-bound [LanDialer] (plan §3.5), or,
+ * only in debug builds and only when asked, the direct one (emulators without virtual Wi-Fi).
+ */
+private class SwitchableDialer(private val lan: LanDialer) : Dialer, HostResolver {
+    @Volatile var direct = false
+
+    override fun connect(address: InetAddress, port: Int, timeoutMillis: Int, onSocket: (Socket) -> Unit): Socket =
+        if (direct && BuildConfig.DEBUG) DirectDialer.connect(address, port, timeoutMillis, onSocket)
+        else lan.connect(address, port, timeoutMillis, onSocket)
+
+    override fun resolve(host: String): List<InetAddress> =
+        if (direct && BuildConfig.DEBUG) HostResolver.SYSTEM.resolve(host) else lan.resolve(host)
+}
+
 /** The in-app proxy and the WebView's registration with it. */
-class RouterTransport {
+class RouterTransport(context: Context) {
     private val credentials = ProxyCredentials.random()
-    val scope = Scope()
+    private val networks = NetworkTracker(context.applicationContext, RpLog::i)
+    private val dialer = SwitchableDialer(LanDialer(networks))
+    val scope = Scope(dialer)
     val ca = EphemeralCa()
 
     val authGate = ProxyAuthGate(credentials)
 
-    private val proxy: ProxyServer =
-        ProxyServer(credentials, scope, ca, RpLog::i, onAuthenticated = { authGate.onAuthenticated() })
+    private val proxy: ProxyServer = ProxyServer(
+        credentials, scope, ca, RpLog::i,
+        onAuthenticated = { authGate.onAuthenticated() },
+        dialer = dialer,
+    )
+
+    /** Debug builds only: dial directly instead of through the bound LAN network. */
+    var directDial: Boolean
+        get() = dialer.direct
+        set(value) { dialer.direct = value && BuildConfig.DEBUG }
+
+    /** The typed error code of the proxy's last failure for this target, if any (for error pages). */
+    fun errorFor(host: String, port: Int): String? = proxy.lastFailure(host, port)?.error?.code
+
+    /** Arm/disarm during an automatic sign-in (plan §3.4); used from M3. */
+    val signInPin get() = proxy.signInPin
 
     private val overrideReady = CompletableDeferred<Boolean>()
 
@@ -45,6 +84,7 @@ class RouterTransport {
     val ready: Deferred<Boolean> get() = overrideReady
 
     fun start() {
+        networks.start()
         val port = proxy.start()
         RpLog.i("proxy listening on 127.0.0.1:$port")
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {

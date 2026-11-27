@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
 
     private fun createRouterClient(isChild: Boolean): RouterClient = RouterClient(
         transport = transport,
+        errorFor = transport::errorFor,
         onStatus = { if (!isChild) status = it },
         onMainFrameStarted = { _, startedUrl ->
             if (!isChild) {
@@ -288,11 +289,13 @@ class MainActivity : ComponentActivity() {
      *   rp.channelOrigins   comma separated origins for the document-start helper
      *   rp.deviceReport     log WebView version, features and platform crypto
      *   rp.allowLoopback    put loopback in scope
+     *   rp.directDial       dial directly instead of through the bound Wi-Fi network (emulators)
      */
     private fun applyDebugExtras(intent: Intent) {
         if (!BuildConfig.DEBUG) return
         if (intent.getBooleanExtra("rp.deviceReport", false)) DeviceReport.log(this)
         transport.scope.allowLoopback = intent.getBooleanExtra("rp.allowLoopback", false)
+        transport.directDial = intent.getBooleanExtra("rp.directDial", false)
         val fault = intent.getStringExtra("rp.proxyAuthFault")
         transport.authGate.faultWrongRealm = fault == "wrongRealm"
         transport.authGate.faultWrongPassword = fault == "wrongPassword"

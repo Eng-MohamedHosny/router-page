@@ -1,5 +1,5 @@
 // Shared state of the page view (one per window, reused by every tab that shows an internal screen).
-import type { AppInfo, FoundRouter, InternalPage, OpenError, OpenProgress, RouterStatus, SavedRouter, Settings, SettingsSection } from '../../../shared/contract';
+import type { AppInfo, FoundRouter, InternalPage, OpenError, OpenProgress, RouterStatus, SavedRouter, Settings, SettingsSection, UpdaterState } from '../../../shared/contract';
 import { rp } from '../lib/app';
 import { type ArtHandle, mountHero, mountRouterArt } from '../lib/art';
 import { h, icon } from '../lib/dom';
@@ -13,6 +13,7 @@ export interface PageState {
   route: { page: InternalPage | 'loading' | 'error'; section?: SettingsSection };
   progress: OpenProgress | null;
   error: OpenError | null;
+  updater: UpdaterState;
   /** per-screen UI state; reset on every route change */
   ui: Record<string, any>;
   scan: FoundRouter[] | null;

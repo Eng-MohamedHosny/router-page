@@ -87,6 +87,9 @@ export const MAIN_EN = {
   valEnterPassword: 'Enter the router password.',
   valNoEncryption: 'Windows encryption is not available on this PC, so the password was not saved. Turn "Remember sign-in" off to save the router.',
   valDiskWriteFailed: 'Could not write to disk.',
+  // updater
+  updaterDisabled: 'Updates are disabled in this build.',
+  updaterTlsManual: 'Secure connection failed — download manually from the releases page.',
 } as const;
 
 export type MainStrings = Widen<typeof MAIN_EN>;
@@ -162,6 +165,9 @@ export const MAIN_AR: MainStrings = {
   valEnterPassword: 'أدخل كلمة مرور الراوتر.',
   valNoEncryption: 'تشفير Windows غير متاح على هذا الجهاز، لذا لم تُحفظ كلمة المرور. أوقف «تذكّر بيانات الدخول» لحفظ الراوتر.',
   valDiskWriteFailed: 'تعذّر الحفظ على القرص.',
+  // updater
+  updaterDisabled: 'التحديثات معطّلة في هذه النسخة.',
+  updaterTlsManual: 'فشل الاتصال الآمن — نزّل التحديث يدوياً من صفحة الإصدارات.',
 };
 
 export function mainStrings(lang: ResolvedLanguage = 'en'): MainStrings {

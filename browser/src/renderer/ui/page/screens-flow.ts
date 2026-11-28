@@ -168,11 +168,91 @@ export function settingsScreen(c: Ctx): Node[] {
     h('div', { class: 'card-title' }, S.routersCardTitle), h('div', { class: 'card-sub' }, S.routersCardSub(st.routers.length)),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('routers') }, S.openMyRouters)));
   const channelName = st.info.channel === 'modern' ? 'Modern' : 'Legacy';
+  const formatSize = (bytes: number): string =>
+    bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const updatesCard = () => {
+    const upd = st.updater;
+    const isInstalled = st.info.installKind === 'installed';
+    const isDisabled = upd.status === 'disabled';
+
+    let statusNode: HTMLElement;
+    let hintNode: HTMLElement | null = null;
+    let progressNode: HTMLElement | null = null;
+    const actions: HTMLElement[] = [];
+
+    switch (upd.status) {
+      case 'disabled':
+        statusNode = h('div', { class: 'upd-status muted', role: 'status', 'data-testid': 'upd-status' }, S.updDisabled);
+        break;
+      case 'idle':
+        statusNode = h('div', { class: 'upd-status', role: 'status', 'data-testid': 'upd-status' }, upd.checkedAt ? S.updUpToDate : S.updIdle);
+        actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-check', onClick: () => void bridge.updater.checkNow() }, S.updCheckNow));
+        break;
+      case 'checking':
+        statusNode = h('div', { class: 'upd-status', role: 'status', 'data-testid': 'upd-status' }, icon('spinner', 15, 2.6, { class: 'spin' }), S.updChecking);
+        actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-cancel', onClick: () => bridge.updater.cancel() }, S.cancel));
+        break;
+      case 'available':
+        statusNode = h('div', { class: 'upd-status accent', role: 'status', 'data-testid': 'upd-status' }, S.updAvailable(upd.version, formatSize(upd.size)));
+        actions.push(h('button', { class: 'btn-primary upd-btn', 'data-testid': 'upd-download', onClick: () => void bridge.updater.download() }, icon('download', 15, 2.2), S.updDownload));
+        if (upd.hasNotes) {
+          actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-notes', onClick: () => void bridge.updater.openNotes() }, S.updReleaseNotes));
+        }
+        break;
+      case 'downloading':
+        statusNode = h('div', { class: 'upd-status', role: 'status', 'data-testid': 'upd-status' }, S.updDownloading(upd.version, upd.pct));
+        progressNode = h('div', { class: 'upd-progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(upd.pct) },
+          h('span', { class: 'upd-progress-fill', style: { width: `${upd.pct}%` } }));
+        actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-cancel', onClick: () => bridge.updater.cancel() }, S.cancel));
+        if (upd.hasNotes) {
+          actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-notes', onClick: () => void bridge.updater.openNotes() }, S.updReleaseNotes));
+        }
+        break;
+      case 'ready':
+        statusNode = h('div', { class: 'upd-status ok', role: 'status', 'data-testid': 'upd-status' },
+          icon('check', 15, 2.4), isInstalled ? S.updReadyInstalled(upd.version) : S.updReadyPortable(upd.version));
+        if (isInstalled) {
+          actions.push(h('button', { class: 'btn-primary upd-btn', 'data-testid': 'upd-apply', onClick: () => void bridge.updater.apply() }, S.updRestart));
+        } else {
+          hintNode = h('div', { class: 'upd-hint' }, S.updPortableHint);
+          actions.push(h('button', { class: 'btn-primary upd-btn', 'data-testid': 'upd-reveal', onClick: () => void bridge.updater.reveal() }, S.updShowInFolder));
+        }
+        if (upd.hasNotes) {
+          actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-notes', onClick: () => void bridge.updater.openNotes() }, S.updReleaseNotes));
+        }
+        break;
+      case 'error': {
+        const errText = upd.code === 'tls' ? S.updErrorTls
+          : upd.code === 'verify' ? S.updErrorVerify
+          : upd.code === 'io' ? S.updErrorIo
+          : upd.code === 'apply' ? S.updErrorApply
+          : S.updErrorNetwork;
+        statusNode = h('div', { class: 'upd-status bad', role: 'alert', 'data-testid': 'upd-status' }, errText);
+        actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-check', onClick: () => void bridge.updater.checkNow() }, S.updCheckNow));
+        if (upd.canOpenReleases) {
+          actions.push(h('button', { class: 'btn-secondary upd-btn', 'data-testid': 'upd-notes', onClick: () => void bridge.updater.openNotes() }, upd.hasNotes ? S.updReleaseNotes : S.updOpenReleases));
+        }
+        break;
+      }
+    }
+
+    return h('div', { class: 'card glass', 'data-testid': 'updates-card' },
+      h('div', { class: 'card-title' }, S.updTitle),
+      h('div', { class: 'card-sub' }, S.aboutVersion(st.info.version, channelName, S.installKinds[st.info.installKind])),
+      statusNode,
+      progressNode,
+      hintNode,
+      actions.length ? h('div', { class: 'upd-actions' }, actions) : null,
+      h('div', { class: 'set-row' },
+        h('span', { class: 't' }, h('b', null, S.updAutoTitle), h('span', null, S.updAutoSub)),
+        sw(st.settings.autoCheckUpdates, S.updAutoTitle, () => void bridge.settings.set({ autoCheckUpdates: !st.settings.autoCheckUpdates }), isDisabled)));
+  };
   const about = () => [
     h('div', { class: 'card glass' },
       iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName, S.installKinds[st.info.installKind])),
       h('div', { class: 'card-sub', style: { 'margin-top': '12px' } }, S.aboutLead),
       h('div', { class: 'about-versions' }, S.aboutRuntime(st.info.electron, st.info.chromium, channelName))),
+    updatesCard(),
     h('div', { class: 'card glass author' },
       h('img', { class: 'avatar', src: 'assets/author.png', alt: '', width: '88', height: '88' }),
       h('div', { class: 'author-text' },

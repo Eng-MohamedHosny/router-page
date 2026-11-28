@@ -1,6 +1,6 @@
 // The chrome view (94px; 130px with the router banner): tab strip, toolbar, address pill, loading bar.
 // Canvas: 00d Linked flow, tab strip + toolbar.
-import type { OverlayRequest, PageBanner, SavedRouter, Settings, TabInfo } from '../../../shared/contract';
+import type { OverlayRequest, PageBanner, SavedRouter, Settings, TabInfo, UpdaterState } from '../../../shared/contract';
 import { STRIP, tabWidth } from '../../../main/ui/tab-drag';
 import { boot, resolvedMode, rp } from '../lib/app';
 import { h, icon, morph } from '../lib/dom';
@@ -8,22 +8,24 @@ import { t as tr, tc } from '../lib/strings';
 import { captionGlyph, logoGlyph } from './glyphs';
 import { createTabDrag } from './tab-strip';
 
-interface State { tabs: TabInfo[]; banner: PageBanner | null; settings: Settings; routers: SavedRouter[]; maximized: boolean; typing: string | null; open: OverlayRequest['kind'] | null }
+interface State { tabs: TabInfo[]; banner: PageBanner | null; settings: Settings; routers: SavedRouter[]; updater: UpdaterState | null; maximized: boolean; typing: string | null; open: OverlayRequest['kind'] | null }
 
 export async function startChrome(): Promise<void> {
   const bridge = rp();
   const root = document.getElementById('root')!;
-  const st: State = { tabs: [], banner: null, settings: null as unknown as Settings, routers: [], maximized: false, typing: null, open: null };
+  const st: State = { tabs: [], banner: null, settings: null as unknown as Settings, routers: [], updater: null, maximized: false, typing: null, open: null };
   let ready = false;
   const { settings } = await boot((s) => { st.settings = s; if (ready) render(); });
   st.settings ??= settings;
   const cur = await bridge.screen.getCurrent();
   st.banner = cur.banner;
   st.routers = await bridge.routers.list();
+  st.updater = await bridge.updater.getState();
 
   bridge.tabs.onChange((t) => { st.tabs = t; render(); });
   bridge.screen.onBanner((b) => { st.banner = b; render(); });
   bridge.routers.onChange((l) => { st.routers = l; render(); });
+  bridge.updater.onChange((u) => { st.updater = u; render(); });
   bridge.window.onMaximized((m) => { st.maximized = m; render(); });
   // canvas: ⋮ and diagnostics stay highlighted while their panel is open
   bridge.overlay.onOpenChange((o) => { st.open = o?.kind ?? null; render(); });
@@ -114,6 +116,19 @@ export async function startChrome(): Promise<void> {
     });
     const bar = h('span', { class: ['loadbar', active?.failed && 'failed'], 'aria-hidden': 'true', style: { width: active?.progress != null ? Math.round(active.progress * 100) + '%' : '0%', opacity: active?.progress != null ? 1 : 0 } });
 
+    const upd = st.updater;
+    const updateNotice =
+      upd && (upd.status === 'available' || upd.status === 'ready')
+        ? h('button', {
+            class: ['update-pill', upd.status === 'ready' && 'ready'],
+            'data-k': 'update-notice',
+            'data-testid': 'update-notice',
+            title: upd.status === 'ready' ? S.updNoticeReady(upd.version) : S.updNoticeAvailable(upd.version),
+            'aria-label': upd.status === 'ready' ? S.updNoticeReady(upd.version) : S.updNoticeAvailable(upd.version),
+            onClick: () => bridge.nav.showPage('settings', 'current', 'about'),
+          }, icon('download', 14, 2.2), h('span', null, upd.status === 'ready' ? S.updPillReady : S.updPillAvailable(upd.version)))
+        : null;
+
     const toolbar = h('div', { class: 'toolbar' }, bar,
       h('button', { class: 'tb-btn', 'aria-label': S.back, disabled: !active?.canGoBack, onClick: () => bridge.nav.back() }, icon('back', 18, 2)),
       h('button', { class: 'tb-btn', 'aria-label': S.forward, disabled: !active?.canGoForward, onClick: () => bridge.nav.forward() }, icon('forward', 18, 2)),
@@ -124,6 +139,7 @@ export async function startChrome(): Promise<void> {
       h('div', { class: 'addr' },
         badge ? h('span', { class: ['badge', badge.kind === 'tls' && 'tls'], dir: badge.kind === 'tls' ? 'ltr' : null }, icon('shield', 11, 2.4), badge.kind === 'tls' ? badge.label : S.badgeLocal) : null,
         input),
+      updateNotice,
       h('button', { class: 'tb-btn', 'aria-label': dark ? S.toLight : S.toDark, title: dark ? S.toLight : S.toDark,
         onClick: () => bridge.settings.set({ mode: dark ? 'light' : 'dark' }) }, dark ? icon('sun', 18, 2) : icon('moon', 17, 2)),
       h('button', { class: ['tb-btn', st.open === 'diagnostics' && 'on'], 'aria-label': S.diagnostics, 'aria-haspopup': 'dialog', 'aria-expanded': String(st.open === 'diagnostics'), title: S.diagnostics,

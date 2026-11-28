@@ -33,9 +33,9 @@ export async function startPage(): Promise<void> {
     s.src = 'hero3d.js';
     document.body.appendChild(s);
   }
-  const [cur, routers] = await Promise.all([bridge.screen.getCurrent(), bridge.routers.list()]);
+  const [cur, routers, updater] = await Promise.all([bridge.screen.getCurrent(), bridge.routers.list(), bridge.updater.getState()]);
   st = {
-    info, settings: latest ?? settings, routers, status: new Map(), progress: cur.progress, error: cur.error, ui: {}, scan: null,
+    info, settings: latest ?? settings, routers, status: new Map(), progress: cur.progress, error: cur.error, updater, ui: {}, scan: null,
     route: cur.error ? { page: 'error' } : cur.progress ? { page: 'loading' } : { page: settings.onboardingDone ? 'start' : 'onboarding' },
   };
 
@@ -56,6 +56,10 @@ export async function startPage(): Promise<void> {
   bridge.screen.onProgress((p) => { st.progress = p; if (st.route.page === 'loading') render(); });
   bridge.screen.onError((e) => { st.error = e; if (st.route.page === 'error') render(); });
   bridge.routers.onChange((l) => { st.routers = l; render(); });
+  bridge.updater.onChange((u) => {
+    st.updater = u;
+    if (st.route.page === 'settings' && st.route.section === 'about') render();
+  });
   // the app re-checks every few seconds: re-render only when a dot actually changes, so a poll never
   // restarts animations or interrupts the user
   const applyStatus = (list: RouterStatus[]) => {

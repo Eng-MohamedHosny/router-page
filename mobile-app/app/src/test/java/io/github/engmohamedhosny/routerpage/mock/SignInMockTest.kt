@@ -78,4 +78,72 @@ class SignInMockTest {
             }
         }
     }
+
+    @Test
+    fun digestKeepAliveAndAltPortMocksBehaveAsExpected() {
+        SignInMocks(basePort = 0).use { mocks ->
+            ProxyClient(listener = listener).use { client ->
+                // Digest over https (with http -> 307 -> https redirect)
+                val redirect = client.forward("GET", "http://127.0.0.1:${mocks.digest.port}/")
+                assertTrue(redirect.status, " 307 " in redirect.status)
+
+                val httpsChallenge = client.tls("127.0.0.1", mocks.digest.port).use { tls ->
+                    tls.send("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+                    readReply(tls)
+                }
+                assertTrue(httpsChallenge.status, " 401 " in httpsChallenge.status)
+                val digestHeader = SignInMock.digestAuthorization(
+                    "GET", "/", httpsChallenge.head.first("WWW-Authenticate")!!,
+                )
+                val digestOk = get(
+                    client, mocks.digest.port,
+                    "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: $digestHeader\r\nConnection: close\r\n\r\n",
+                )
+                assertTrue(digestOk, " 200 " in digestOk && "Digest home" in digestOk)
+                assertEquals(1, mocks.digest.attempts.get())
+                assertEquals(0, mocks.digest.plainAttempts.get())
+
+                // Digest over plain http (self-registers auth gate; arm before sending answer)
+                val plainChallenge = client.forward("GET", "http://127.0.0.1:${mocks.digestPlain.port}/")
+                assertTrue(plainChallenge.status, " 401 " in plainChallenge.status)
+                val plainDigest = SignInMock.digestAuthorization(
+                    "GET", "/", plainChallenge.head.first("WWW-Authenticate")!!,
+                )
+                client.proxy.armAuth("127.0.0.1")
+                val plainOk = client.forward(
+                    "GET", "http://127.0.0.1:${mocks.digestPlain.port}/",
+                    headers = "Authorization: $plainDigest\r\n",
+                )
+                assertTrue(plainOk.status, " 200 " in plainOk.status)
+                assertTrue(plainOk.body, "Digest home" in plainOk.body)
+                assertEquals(1, mocks.digestPlain.attempts.get())
+                assertEquals(1, mocks.digestPlain.plainAttempts.get())
+
+                // Keep-alive router: GET / is 200 (public) and keeps connection open; GET /admin needs Basic
+                val basicCred = "Basic " + Base64.getEncoder().encodeToString("admin:${MockSignIn.PASSWORD}".toByteArray())
+                client.tls("127.0.0.1", mocks.basicKeepAlive.port).use { tls ->
+                    tls.send("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+                    val input = java.io.BufferedInputStream(tls.getInputStream())
+                    val head1 = io.github.engmohamedhosny.routerpage.proxy.HttpHead.read(input)!!
+                    val len1 = head1.first("Content-Length")!!.toInt()
+                    val body1 = ByteArray(len1).also { buf ->
+                        var off = 0
+                        while (off < len1) off += input.read(buf, off, len1 - off)
+                    }.toString(Charsets.UTF_8)
+                    assertTrue(head1.startLine, " 200 " in head1.startLine)
+                    assertTrue(body1, "/admin" in body1)
+
+                    // Second request on same keep-alive socket
+                    tls.send("GET /admin HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: $basicCred\r\n\r\n")
+                    val head2 = io.github.engmohamedhosny.routerpage.proxy.HttpHead.read(input)!!
+                    assertTrue(head2.startLine, " 200 " in head2.startLine)
+                }
+
+                // Non-standard-port variant: distinct port from mocks.basic
+                assertTrue(mocks.basicAltPort.port != mocks.basic.port)
+                val altChallenge = get(client, mocks.basicAltPort.port, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+                assertTrue(altChallenge, " 401 " in altChallenge)
+            }
+        }
+    }
 }

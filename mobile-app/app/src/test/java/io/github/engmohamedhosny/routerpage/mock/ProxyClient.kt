@@ -31,10 +31,11 @@ class ProxyClient(
     dialer: Dialer = DirectDialer,
     listener: ProxyListener = ProxyListener.NONE,
     timeouts: ProxyTimeouts = ProxyTimeouts(),
+    log: (String) -> Unit = {},
 ) : Closeable {
     private val credentials = ProxyCredentials.random()
     val ca = EphemeralCa()
-    val proxy = ProxyServer(credentials, scope, ca, log = {}, dialer = dialer, listener = listener, timeouts = timeouts)
+    val proxy = ProxyServer(credentials, scope, ca, log = log, dialer = dialer, listener = listener, timeouts = timeouts)
         .also { it.start() }
 
     @OptIn(ExperimentalEncodingApi::class)

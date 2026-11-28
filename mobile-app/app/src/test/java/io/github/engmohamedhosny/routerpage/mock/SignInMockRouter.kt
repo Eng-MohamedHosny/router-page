@@ -15,6 +15,7 @@ import java.io.PushbackInputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.Collections
 import java.util.concurrent.Executors
@@ -42,6 +43,18 @@ enum class MockKind {
 
     /** HTTP Basic on plain http only. */
     BASIC_PLAIN,
+
+    /** HTTP Digest (MD5, qop=auth): plain http answers 307 to https on the same port. */
+    DIGEST,
+
+    /** HTTP Digest (MD5, qop=auth) on plain http only. */
+    DIGEST_PLAIN,
+
+    /**
+     * Keep-alive router over https (with http -> 307 -> https): `GET /` is public 200 OK and
+     * ignores `Connection: close` (like the real HG531); `GET /admin` requires HTTP Basic.
+     */
+    BASIC_KEEP_ALIVE,
 }
 
 /**
@@ -69,10 +82,15 @@ class SignInMock(
     private val workers = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
     private val sockets: MutableSet<Socket> = Collections.synchronizedSet(HashSet())
     private val realm = "Mock $name ${System.nanoTime()}"
+    private val nonce = "rp-nonce-${System.nanoTime()}"
 
     val port: Int get() = server.localPort
 
-    private val tls = kind == MockKind.HG531 || kind == MockKind.ZYXEL || kind == MockKind.BASIC
+    private val tls = kind == MockKind.HG531 ||
+        kind == MockKind.ZYXEL ||
+        kind == MockKind.BASIC ||
+        kind == MockKind.DIGEST ||
+        kind == MockKind.BASIC_KEEP_ALIVE
 
     init {
         thread(isDaemon = true) {
@@ -139,7 +157,9 @@ class SignInMock(
             head.first("Content-Length")?.toIntOrNull()?.let { length -> repeat(length) { body.append(input.read().toChar()) } }
             log("$name ${if (secure) "https" else "http"} $method $path")
             respond(secure, method, path, head, body.toString(), output)
-            if (head.first("Connection").equals("close", ignoreCase = true)) socket.soTimeout = LINGER_MILLIS
+            if (kind != MockKind.BASIC_KEEP_ALIVE && head.first("Connection").equals("close", ignoreCase = true)) {
+                socket.soTimeout = LINGER_MILLIS
+            }
         }
     }
 
@@ -162,8 +182,8 @@ class SignInMock(
             if (!secure) plainAttempts.incrementAndGet()
         }
 
-        // like the HG531 and a Basic router that insist on https
-        if (!secure && (kind == MockKind.HG531 || kind == MockKind.BASIC)) {
+        // like the HG531 and a Basic/Digest router that insist on https
+        if (!secure && (kind == MockKind.HG531 || kind == MockKind.BASIC || kind == MockKind.DIGEST || kind == MockKind.BASIC_KEEP_ALIVE)) {
             val host = head.first("Host") ?: "127.0.0.1:$port"
             return send("307 Temporary Redirect", "text/plain", "", listOf(Header("Location", "https://$host$path")))
         }
@@ -214,7 +234,63 @@ class SignInMock(
                     )
                 }
             }
+
+            MockKind.DIGEST, MockKind.DIGEST_PLAIN -> {
+                if (path != "/") return notFound()
+                val authorization = head.first("Authorization")
+                if (authorization != null) received()
+                if (authorization != null && digestMatches(method, path, authorization)) {
+                    html(SignInPages.DIGEST_HOME)
+                } else {
+                    html(
+                        "<title>401</title>router says 401", "401 Unauthorized",
+                        listOf(Header("WWW-Authenticate", "Digest realm=\"$realm\", qop=\"auth\", nonce=\"$nonce\", opaque=\"rp-opaque\"")),
+                    )
+                }
+            }
+
+            MockKind.BASIC_KEEP_ALIVE -> {
+                val ka = Header("Connection", "Keep-Alive")
+                when (path) {
+                    "/" -> html(SignInPages.KEEP_ALIVE_INDEX, extra = listOf(ka))
+                    "/admin" -> {
+                        val authorization = head.first("Authorization")
+                        if (authorization != null) received()
+                        val expected = "Basic " + Base64.getEncoder()
+                            .encodeToString("${MockSignIn.USER}:${MockSignIn.PASSWORD}".toByteArray())
+                        if (authorization == expected) {
+                            html(SignInPages.BASIC_HOME, extra = listOf(ka))
+                        } else {
+                            html(
+                                "<title>401</title>router says 401", "401 Unauthorized",
+                                listOf(Header("WWW-Authenticate", "Basic realm=\"$realm\""), ka),
+                            )
+                        }
+                    }
+                    else -> notFound()
+                }
+            }
         }
+    }
+
+    private fun digestMatches(method: String, path: String, authorization: String): Boolean {
+        if (!authorization.trimStart().startsWith("Digest", ignoreCase = true)) return false
+        val params = parseDigestParams(authorization.trimStart().substringAfter(' ', ""))
+        if (params["username"] != MockSignIn.USER) return false
+        if (params["realm"] != realm) return false
+        if (params["nonce"] != nonce) return false
+        val uri = params["uri"] ?: path
+        val ha1 = md5Hex("${MockSignIn.USER}:$realm:${MockSignIn.PASSWORD}")
+        val ha2 = md5Hex("$method:$uri")
+        val qop = params["qop"]
+        val expected = if (qop != null) {
+            val nc = params["nc"] ?: return false
+            val cnonce = params["cnonce"] ?: return false
+            md5Hex("$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
+        } else {
+            md5Hex("$ha1:$nonce:$ha2")
+        }
+        return params["response"]?.equals(expected, ignoreCase = true) == true
     }
 
     private fun formMatches(body: String): Boolean {
@@ -244,9 +320,90 @@ class SignInMock(
         workers.shutdownNow()
     }
 
-    private companion object {
-        const val TLS_HANDSHAKE = 0x16
-        const val LINGER_MILLIS = 2_000
+    companion object {
+        private const val TLS_HANDSHAKE = 0x16
+        private const val LINGER_MILLIS = 2_000
+
+        /** Parses key=value / key="value" parameters from a Digest challenge or Authorization header. */
+        fun parseDigestParams(text: String): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            val n = text.length
+            var i = 0
+            while (i < n) {
+                while (i < n && (text[i] == ' ' || text[i] == '\t' || text[i] == ',')) i++
+                if (i >= n) break
+                val keyStart = i
+                while (i < n && text[i] != '=' && text[i] != ',' && text[i] != ' ' && text[i] != '\t') i++
+                val key = text.substring(keyStart, i).lowercase()
+                while (i < n && (text[i] == ' ' || text[i] == '\t')) i++
+                if (i >= n || text[i] != '=') {
+                    while (i < n && text[i] != ',') i++
+                    continue
+                }
+                i++ // '='
+                while (i < n && (text[i] == ' ' || text[i] == '\t')) i++
+                val value = if (i < n && text[i] == '"') {
+                    i++
+                    val sb = StringBuilder()
+                    while (i < n) {
+                        val c = text[i++]
+                        if (c == '\\' && i < n) sb.append(text[i++])
+                        else if (c == '"') break
+                        else sb.append(c)
+                    }
+                    sb.toString()
+                } else {
+                    val valStart = i
+                    while (i < n && text[i] != ',' && text[i] != ' ' && text[i] != '\t') i++
+                    text.substring(valStart, i)
+                }
+                if (key.isNotEmpty()) out[key] = value
+            }
+            return out
+        }
+
+        /** Computes a valid RFC 2617/7616 MD5 Digest `Authorization` header value from a challenge. */
+        fun digestAuthorization(
+            method: String,
+            uri: String,
+            challenge: String,
+            user: String = MockSignIn.USER,
+            password: String = MockSignIn.PASSWORD,
+            cnonce: String = "0a4f113b",
+            nc: String = "00000001",
+        ): String {
+            val params = parseDigestParams(challenge.trimStart().substringAfter(' ', ""))
+            val realm = params["realm"] ?: ""
+            val nonce = params["nonce"] ?: ""
+            val qop = params["qop"]?.split(',')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+            val opaque = params["opaque"]
+            val ha1 = md5Hex("$user:$realm:$password")
+            val ha2 = md5Hex("$method:$uri")
+            val response = if (qop != null) {
+                md5Hex("$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
+            } else {
+                md5Hex("$ha1:$nonce:$ha2")
+            }
+            val parts = mutableListOf(
+                "username=\"$user\"",
+                "realm=\"$realm\"",
+                "nonce=\"$nonce\"",
+                "uri=\"$uri\"",
+            )
+            if (qop != null) {
+                parts += "qop=$qop"
+                parts += "nc=$nc"
+                parts += "cnonce=\"$cnonce\""
+            }
+            parts += "response=\"$response\""
+            if (opaque != null) parts += "opaque=\"$opaque\""
+            return "Digest " + parts.joinToString(", ")
+        }
+
+        private fun md5Hex(input: String): String =
+            MessageDigest.getInstance("MD5")
+                .digest(input.toByteArray(Charsets.ISO_8859_1))
+                .joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -267,8 +424,14 @@ class SignInMocks(private val basePort: Int = BASE_PORT, private val log: (Strin
     val basic = SignInMock("basic", MockKind.BASIC, port(3), log)
     val basicBad = SignInMock("basicbad", MockKind.BASIC, port(4), log)
     val basicPlain = SignInMock("basicplain", MockKind.BASIC_PLAIN, port(5), log)
+    val digest = SignInMock("digest", MockKind.DIGEST, port(6), log)
+    val digestPlain = SignInMock("digestplain", MockKind.DIGEST_PLAIN, port(7), log)
+    val basicKeepAlive = SignInMock("basickeepalive", MockKind.BASIC_KEEP_ALIVE, port(8), log)
+    val basicAltPort = SignInMock("basicaltport", MockKind.BASIC, port(10), log)
 
-    private val all = listOf(hg531, zyxel, plain, basic, basicBad, basicPlain)
+    private val all = listOf(
+        hg531, zyxel, plain, basic, basicBad, basicPlain, digest, digestPlain, basicKeepAlive, basicAltPort,
+    )
 
     private val control = ServerSocket(port(9), 50, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     val controlPort: Int get() = control.localPort
@@ -327,7 +490,10 @@ class SignInMocks(private val basePort: Int = BASE_PORT, private val log: (Strin
     }
 
     companion object {
-        /** hg531 18600, zyxel 18601, plain 18602, basic 18603, basicbad 18604, basicplain 18605, control 18609 */
+        /**
+         * hg531 18600, zyxel 18601, plain 18602, basic 18603, basicbad 18604, basicplain 18605,
+         * digest 18606, digestplain 18607, basickeepalive 18608, control 18609, basicaltport 18610
+         */
         const val BASE_PORT = 18600
     }
 }

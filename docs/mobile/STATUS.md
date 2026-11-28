@@ -135,3 +135,16 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Owner (2026-11-28):** tab count = option 1 (final). Splash: torn between D (the 3D router + its smooth hand-off) and F (name + icon), so a hybrid **DF** (F opening → D ending) is being built as the default; D/F stay selectable so he can compare on his phone.
 - **SignInFlowTest fix merged** (`a90da84`): 11/11 pass on API 36 (twice) and API 24. The cause was system ANR dialogs + a sleeping screen on the headless emulator (harness fix), plus a real bug: findForm gave up on the HG531 when the first probe timed out on a slow first render (fixed, with a test). 437/437 JVM tests. A debug APK for the owner's phone test is built at `mobile-app/app/build/outputs/apk/debug/app-debug.apk` (debug UI; the designed screens arrive with M2-wire).
 - **Owner tested the debug APK on his phone (2026-11-28): auto sign-in WORKS on his real router.** UX note: the login page was visible before the fill, so M2-wire must keep the Loading screen on top until the sign-in outcome is final (sent to Sonnet).
+
+## Round 5: the real app (2026-11-28)
+- **M2-wire merged** (`517e5d0`):
+  - `AppActivity` is the launcher; `MainActivity` is a debug-only activity.
+  - Splash DF (default) → onboarding → start → router view, with tabs, discovery, covered sign-in (verified on the mock HG531: the login page is never visible), errors, diagnostics, settings, downloads/uploads.
+  - Gate: 483/483. Release APK 2.66 MB. Debug APK for the owner: `mobile-app/app/build/outputs/apk/debug/app-debug.apk`.
+- **Security gap found** (pre-existing): Chromium's in-memory HttpAuthCache keeps Basic/Digest credentials after the session wipe or Forget, until the process dies. The fix design (WebView Multi-Profile per session + a proxy-side `Authorization` strip as the fallback) is in debate with Neon (round 3).
+- **Running:** Sonnet consolidates the duplicated session code into one core + adds the missing hooks (proxy TLS info instead of the second handshake, the signed-in outcome, Chrome hooks, `m0-gates.sh`). Thread `thread:delegated-task:command%3Amcp%3A13af5e0e-0594-43a1-a0f4-b777f55832d3%3Adelegate-task%3A3e171adc-e97a-41a4-8cad-5be6816a5f53`.
+- **Owner feedback round 1** (13 items, `docs/mobile/feedback-round1.md`). P-3D (Neon: interactive 3D via a locked-down WebView + three.js, splash rework, visual fixes) is running: thread `thread:delegated-task:command%3Amcp%3A26451df4-b4ff-474d-85ca-16df25dab2bd%3Adelegate-task%3A01b810ce-4dd2-484a-8982-ebc0750aa811`. P-UX (Sonnet: sheets, animations, tabs swipe, address-bar editing, suggestions, onboarding fields) starts when the consolidation merges.
+- **Neon hit its quota** (resets ~1h15m after 11:11 UTC).
+  - P-3D got no work done; it will be re-delegated after the reset.
+  - The auth-gate proxy side was at its final gate. I reviewed it (AuthGate + GatedMitmRelay; a Basic/Digest-only strip, canonical host, coupled close), ran the gate (501/501) and merged it (`71b2a4c`).
+- **Sonnet's consolidation run crashed** (process exit). WIP saved as `c3dbd53`. It was resumed, with an extra task: wire the §18 call sites in the new session core.

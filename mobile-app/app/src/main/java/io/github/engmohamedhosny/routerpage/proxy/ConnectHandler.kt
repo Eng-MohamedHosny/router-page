@@ -7,6 +7,8 @@ import java.io.PushbackInputStream
 import java.net.InetAddress
 import java.net.Socket
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * `CONNECT` to a private target (plan §3.2). The first client byte decides: 0x16 starts a TLS
@@ -32,19 +34,32 @@ internal class ConnectHandler(private val context: ProxyContext) {
             }
             is ScopeDecision.Allowed -> decision.address
         }
-        clientOutput.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
-        clientOutput.flush()
+        val upstreamRef = AtomicReference<Socket?>()
+        val aborted = AtomicBoolean(false)
+        val abort = {
+            if (aborted.compareAndSet(false, true)) {
+                client.closeQuietly()
+                upstreamRef.get()?.closeQuietly()
+            }
+        }
+        val tunnelLease = context.authGate.register(authority.host, abort)
+        try {
+            clientOutput.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            clientOutput.flush()
 
-        val peekable = PushbackInputStream(clientInput, 1)
-        client.soTimeout = FIRST_BYTE_TIMEOUT_MILLIS
-        val first = peekable.read()
-        if (first < 0) return
-        peekable.unread(first)
+            val peekable = PushbackInputStream(clientInput, 1)
+            client.soTimeout = FIRST_BYTE_TIMEOUT_MILLIS
+            val first = peekable.read()
+            if (first < 0) return
+            peekable.unread(first)
 
-        if (first == TLS_HANDSHAKE_RECORD) {
-            mitm(authority, address, client, peekable)
-        } else {
-            raw(authority, address, client, peekable)
+            if (first == TLS_HANDSHAKE_RECORD) {
+                mitm(authority, address, client, peekable, upstreamRef, aborted)
+            } else {
+                raw(authority, address, client, peekable, upstreamRef, aborted)
+            }
+        } finally {
+            tunnelLease.close()
         }
     }
 
@@ -53,7 +68,14 @@ internal class ConnectHandler(private val context: ProxyContext) {
      * connection before it applies the decision from onReceivedSslError and reconnects; those
      * attempts must not cost an old router an RSA handshake each.
      */
-    private fun mitm(authority: Authority, address: InetAddress, client: Socket, clientInput: InputStream) {
+    private fun mitm(
+        authority: Authority,
+        address: InetAddress,
+        client: Socket,
+        clientInput: InputStream,
+        upstreamRef: AtomicReference<Socket?>,
+        aborted: AtomicBoolean,
+    ) {
         // Mint (and remember) the leaf before the WebView can see it.
         val leaf = context.ca.leafFor(authority.host)
         // A stalled handshake must not hold the thread for ever.
@@ -70,6 +92,7 @@ internal class ConnectHandler(private val context: ProxyContext) {
         } finally {
             deadline.cancel(false)
         }
+        if (aborted.get()) return
 
         fun fail(error: ProxyError, detail: String) {
             context.failures.failed(authority, error, detail)
@@ -86,6 +109,8 @@ internal class ConnectHandler(private val context: ProxyContext) {
         }
         var lease: AutoCloseable? = null
         try {
+            upstreamRef.set(upstream.socket)
+            if (aborted.get()) return
             lease = context.pin.admit(address, authority.port, upstream.certificateDer) {
                 upstream.socket.closeQuietly()
                 client.closeQuietly()
@@ -102,18 +127,28 @@ internal class ConnectHandler(private val context: ProxyContext) {
                     upstream.cipherSuite, upstream.secureRenegotiation, upstream.certificateDer,
                 ),
             )
-            context.pipe(
-                PipeEnd(downstream.inputStream, downstream.outputStream, client, downstream::sendCloseNotify),
-                PipeEnd(upstream.protocol.inputStream, upstream.protocol.outputStream, upstream.socket),
-                upgraded = false,
-            ).run()
+            val clientEnd = PipeEnd(downstream.inputStream, downstream.outputStream, client, downstream::sendCloseNotify)
+            val serverEnd = PipeEnd(upstream.protocol.inputStream, upstream.protocol.outputStream, upstream.socket)
+            if (context.authGate.isGated(authority.host)) {
+                context.gatedMitmRelay(authority, clientEnd, serverEnd).run()
+            } else {
+                context.pipe(clientEnd, serverEnd, upgraded = false).run()
+            }
         } finally {
             lease?.close()
             upstream.socket.closeQuietly()
         }
     }
 
-    private fun raw(authority: Authority, address: InetAddress, client: Socket, clientInput: InputStream) {
+    private fun raw(
+        authority: Authority,
+        address: InetAddress,
+        client: Socket,
+        clientInput: InputStream,
+        upstreamRef: AtomicReference<Socket?>,
+        aborted: AtomicBoolean,
+    ) {
+        if (aborted.get()) return
         val clientOutput: OutputStream = client.getOutputStream()
 
         fun fail(error: ProxyError, detail: String) {
@@ -129,6 +164,8 @@ internal class ConnectHandler(private val context: ProxyContext) {
         }
         var lease: AutoCloseable? = null
         try {
+            upstreamRef.set(upstream)
+            if (aborted.get()) return
             lease = context.pin.admit(address, authority.port, null) {
                 upstream.closeQuietly()
                 client.closeQuietly()

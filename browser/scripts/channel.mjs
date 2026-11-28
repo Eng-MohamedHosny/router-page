@@ -11,7 +11,7 @@
 //   shots     screenshots of the real app into docs/ui-build/screens/app
 //   hg531     opt-in real-device smoke test (read-only)
 //   test      typecheck + unit + smoke + gate + e2e
-//   dist      build + gate + electron-builder (zip + 7z) + size report
+//   dist      build + gate + electron-builder (portable zip + NSIS installer) + size report
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -162,7 +162,7 @@ switch (command) {
     build();
     must(node('scripts/sandbox-gate.mjs', [channelId]), 'sandbox gate');
     must(
-      node(bin('electron-builder', 'cli.js'), ['--config', 'electron-builder.config.cjs', '--win', 'zip', '7z', `--${channel.arch}`], {
+      node(bin('electron-builder', 'cli.js'), ['--config', 'electron-builder.config.cjs', '--win', 'zip', 'nsis', `--${channel.arch}`], {
         ROUTERPAGE_DIST_CHANNEL: channelId,
         CSC_IDENTITY_AUTO_DISCOVERY: 'false',
       }),

@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import type { InstallKind } from '../shared/contract';
 import { isDirWritable } from './paths';
 
 export const SELFTEST_FILE = 'RouterPage-selftest.log';
@@ -14,19 +15,22 @@ export interface LogPathInput {
   /** explicit file (ROUTERPAGE_SELFTEST_LOG) */
   override?: string;
   isPackaged: boolean;
+  /** Installed copies write to userData to keep the installation folder clean. */
+  installKind?: InstallKind;
   exeDir: string;
   userDataDir: string;
   isWritable?: (dir: string) => boolean;
 }
 
 /**
- * Packaged: next to the exe, if that folder is writable, else userData. Unpackaged dev runs use
- * userData (the exe would be Electron's own inside node_modules).
+ * Portable packaged: next to the exe, if that folder is writable, else userData.
+ * Installed packaged & unpackaged dev runs: userData (keeps the install folder clean
+ * and avoids writing into node_modules/electron).
  */
 export function resolveSelfTestLogPath(i: LogPathInput): string {
   if (i.override) return i.override;
   const writable = i.isWritable ?? isDirWritable;
-  if (i.isPackaged && writable(i.exeDir)) return path.join(i.exeDir, SELFTEST_FILE);
+  if (i.isPackaged && i.installKind !== 'installed' && writable(i.exeDir)) return path.join(i.exeDir, SELFTEST_FILE);
   return path.join(i.userDataDir, 'selftest.log');
 }
 

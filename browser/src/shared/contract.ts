@@ -50,12 +50,15 @@
 // ------------------------------------------------------------------ app & settings
 
 export type ChannelId = 'modern' | 'legacy';
+export type InstallKind = 'portable' | 'installed';
 export type ThemeId = 'sky' | 'midnight' | 'violet';
 export type ColorMode = 'light' | 'dark' | 'system';
 
 export interface AppInfo {
   version: string;
   channel: ChannelId;
+  /** whether this copy is a portable zip or an NSIS installation (About, Copy report, auto-updater) */
+  installKind: InstallKind;
   /** the runtime this build is on (About page) */
   electron: string;
   chromium: string;
@@ -248,7 +251,7 @@ export interface DiagnosticsInfo {
     handshakeMs: number | null;
   } | null;
   network: NetworkInfo;
-  app: { version: string; channel: ChannelId; lowResource: boolean; hardwareAcceleration: boolean };
+  app: { version: string; channel: ChannelId; installKind: InstallKind; lowResource: boolean; hardwareAcceleration: boolean };
 }
 
 export interface FindResult {

@@ -26,8 +26,17 @@ npm run install:legacy       # npm ci in channels/legacy for ia32 + downloads th
 npm run build:modern | build:legacy       # typecheck + bundle to dist/<channel>/
 npm run start:modern | start:legacy       # build + run
 npm run test:modern  | test:legacy        # typecheck + unit + channel smoke + sandbox gate + e2e
-npm run dist:modern  | dist:legacy        # build + sandbox gate + electron-builder -> release/<channel>/ (.zip + .7z) + size report
+npm run dist:modern  | dist:legacy        # build + sandbox gate + electron-builder -> release/<channel>/ (portable .zip + NSIS -setup.exe) + size report
 ```
+
+### Distribution: portable `.zip` and Windows installer (`-setup.exe`)
+
+Each `dist:<channel>` run produces two artifacts in `release/<channel>/` (or `$ROUTERPAGE_RELEASE_DIR/<channel>/`):
+
+* `RouterPage-<version>-<channel>-<arch>-portable.zip` — unzip anywhere and run `RouterPage.exe`. Profile/userData stays self-contained in `<exeDir>\RouterPageData\` (falling back to `%APPDATA%` only if the folder is read-only), and `RouterPage-selftest.log` is written next to the exe.
+* `RouterPage-<version>-<channel>-<arch>-setup.exe` — assisted NSIS installer (per-user by default, choose install folder, Start Menu + optional Desktop shortcut, uninstaller). Writes `<installDir>\resources\install-kind` (`installed`), so the app always stores profile/userData and `selftest.log` under `%APPDATA%` (`%APPDATA%\RouterPage` for Modern, `%APPDATA%\RouterPage-Legacy` for Legacy) and never clashes with a portable copy or the other channel.
+
+Modern (`Router Page`, `org.routerpage.browser`, x64) and Legacy (`Router Page (Legacy)`, `org.routerpage.browser.legacy`, ia32 / Windows 7 SP1+) use distinct `appId`, install directories, shortcuts, uninstall keys and `%APPDATA%` folders, so both can be installed side by side. The runtime `installKind` (`portable` | `installed`) is shown in **Settings → About**, **Connection diagnostics**, and **Copy report** (e.g. `0.1.0 · Modern · installed`).
 
 Individual steps (`<c>` = `modern` or `legacy`): `unit:<c>` (Vitest on the system Node; the CI guard probes that channel's Electron),
 `smoke:<c>` (CA + TLS ladder + proxy under that channel's own runtime via `ELECTRON_RUN_AS_NODE`, i.e. Node 24 / Node 16),
@@ -70,7 +79,7 @@ masked to `192.168.1.x`.
 |---|---|
 | `channels/` | `channels.json` (pins) and `legacy/package.json` (the Legacy Electron runtime) |
 | `scripts/` | `channel.mjs` (CLI behind the npm scripts), `sandbox-gate.mjs`, `measure.mjs`, `size-report.mjs`, `after-pack.cjs` |
-| `electron-builder.config.cjs`, `packaging/` | packaging (asar, `en-US` + `ar` locales only, zip + 7z), GPU A/B launchers |
+| `electron-builder.config.cjs`, `packaging/` | packaging (asar, `en-US` + `ar` locales only, portable `.zip` + assisted NSIS `-setup.exe`), `installer.nsh`, GPU A/B launchers |
 | `src/main/compat.ts` | every Electron 22 <-> 42 difference |
 | `src/main/channel.ts`, `tuning.ts`, `process-separation.ts`, `ipc-guard.ts`, `selftest.ts` | channel policy, low-resource + switches, ui != router assertion, IPC sender check, self-test log |
 | `src/main/proxy/` | in-process proxy: auth, scope, CONNECT peek + TLS MITM, forward proxy, public tunnel |
@@ -94,6 +103,7 @@ masked to `192.168.1.x`.
 | `ROUTERPAGE_TEST_AUTH=user:pass` | answers HTTP 401 prompts (test mode only) |
 | `ROUTERPAGE_USER_DATA=dir` | overrides the userData directory |
 | `ROUTERPAGE_PORTABLE=1` | applies the portable userData rule when unpackaged |
+| `ROUTERPAGE_INSTALL_KIND=portable\|installed` | overrides `installKind` when unpackaged (dev/tests); packaged builds read `resources/install-kind` |
 | `ROUTERPAGE_LOG=file` | append-only debug log (Electron GUI processes don't print to a piped stdout) |
 | `ROUTERPAGE_LOW_RESOURCE=1\|0\|auto` | low-resource mode (also `--low-resource[=...]`) |
 | `ROUTERPAGE_HWACCEL=1\|0\|auto` | hardware acceleration (also `--hwaccel=...`) |
@@ -134,8 +144,8 @@ masked to `192.168.1.x`.
    (أو حزمة **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe> إن قبلت التثبيت على جهازك).
 4. معالج يدعم **SSE3** (أي معالج من بعد Pentium 4 Prescott / Core 2 تقريباً) و **2 جيجا رام** على الأقل.
 
-الاستخدام: فك الضغط عن ملف `RouterPage-…-legacy-ia32.zip` في أي مجلد (مثلاً سطح المكتب) ثم شغّل `RouterPage.exe`. لا يحتاج تثبيت.
-ملف `RouterPage-selftest.log` بيتكتب جنب البرنامج — ابعته لو في مشكلة. خطوات الاختبار الكاملة في [`../docs/win7-test.md`](../docs/win7-test.md).
+الاستخدام: ثبّت البرنامج باستخدام `RouterPage-…-legacy-ia32-setup.exe`، أو فك الضغط عن النسخة المحمولة `RouterPage-…-legacy-ia32-portable.zip` في أي مجلد (مثلاً سطح المكتب) وشغّل `RouterPage.exe`.
+ملف `RouterPage-selftest.log` بيتكتب جنب البرنامج (أو داخل `%APPDATA%\RouterPage-Legacy` للنسخة المثبّتة) — ابعته لو في مشكلة. خطوات الاختبار الكاملة في [`../docs/win7-test.md`](../docs/win7-test.md).
 
 ## Windows 7 / 8 / 8.1 and 32-bit Windows (Legacy channel): prerequisites
 
@@ -151,5 +161,4 @@ Before running on Windows 7 the PC needs:
    (or the **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe>, if it installs on that PC).
 4. A CPU with **SSE3** (anything from about Pentium 4 Prescott / Core 2 on) and at least **2 GB RAM**.
 
-Usage: unzip `RouterPage-…-legacy-ia32.zip` anywhere and run `RouterPage.exe`; nothing to install. A `RouterPage-selftest.log` is written next to the
-program: send it back with any bug report. Full test steps: [`../docs/win7-test.md`](../docs/win7-test.md).
+Usage: run the installer `RouterPage-…-legacy-ia32-setup.exe`, or unzip the portable `RouterPage-…-legacy-ia32-portable.zip` anywhere and run `RouterPage.exe`. A self-test log is written next to the portable exe (or in `%APPDATA%\RouterPage-Legacy\selftest.log` when installed): send it back with any bug report. Full test steps: [`../docs/win7-test.md`](../docs/win7-test.md).

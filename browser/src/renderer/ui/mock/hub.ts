@@ -254,14 +254,14 @@ export class Hub {
         ? { mode: 'tls-mitm', tlsVersion: MODELS[ip!] ?? 'TLS 1.0', cipher: 'TLS_RSA_WITH_AES_128_CBC_SHA', rung: 3, certProblems: ['Self-signed', 'SHA-1 signature', 'Expired 2019-06-30'], certSubject: 'CN=HG531', certValidTo: '2019-06-30', handshakeMs: 41 }
         : null,
       network: NETWORK,
-      app: { version: '0.2.0', channel: this.channel, lowResource: this.lowResource, hardwareAcceleration: true },
+      app: { version: '0.1.0', channel: this.channel, installKind: 'installed', lowResource: this.lowResource, hardwareAcceleration: true },
     };
   }
 
   // ------------------------------------------------------------------ the bridge implementation
   readonly api: Record<string, (...a: any[]) => unknown> = {
     'app.info': (): AppInfo => ({
-      version: '0.2.0', channel: this.channel, electron: this.channel === 'modern' ? '42.11.18' : '22.3.27', chromium: this.channel === 'modern' ? '148.0.0.0' : '108.0.5359.215', webgl3d: this.channel === 'modern', lowResource: this.lowResource,
+      version: '0.1.0', channel: this.channel, installKind: 'installed', electron: this.channel === 'modern' ? '42.11.18' : '22.3.27', chromium: this.channel === 'modern' ? '148.0.0.0' : '108.0.5359.215', webgl3d: this.channel === 'modern', lowResource: this.lowResource,
       credits: [
         { title: 'ROUTER (3D model)', author: 'ReZuSZverus', license: 'CC BY 4.0', url: 'https://sketchfab.com/' },
         { title: 'Router We (3D model)', author: 'AmrTi70', license: 'CC BY 4.0', url: 'https://sketchfab.com/' },

@@ -1,6 +1,11 @@
 // electron-builder configuration for both channels (platform plan section 3).
-//   ROUTERPAGE_DIST_CHANNEL=modern|legacy node node_modules/electron-builder/cli.js --config electron-builder.config.cjs --win zip 7z --x64|--ia32
+//   ROUTERPAGE_DIST_CHANNEL=modern|legacy node node_modules/electron-builder/cli.js --config electron-builder.config.cjs --win zip nsis --x64|--ia32
 // (normally via `npm run dist:modern` / `npm run dist:legacy`).
+//
+// Produces BOTH a portable .zip and an assisted Windows NSIS installer .exe per channel.
+// Modern (x64) and Legacy (ia32, Win7 SP1+) use distinct appId, productName, install directory,
+// shortcuts and uninstall registry keys so both can be installed side by side without clobbering
+// each other.
 //
 // The app directory is dist/<channel> (esbuild output + its own package.json with NO dependencies:
 // every library is bundled, so "production dependencies only" is none). The Electron runtime comes from
@@ -12,10 +17,13 @@ const { channelOf, electronDistDir, releaseDir } = require('./scripts/lib/channe
 
 const id = process.env.ROUTERPAGE_DIST_CHANNEL || 'modern';
 const ch = channelOf(id);
+const isLegacy = id === 'legacy';
+const productName = isLegacy ? 'Router Page (Legacy)' : 'Router Page';
+const iconPath = path.join(__dirname, 'build', 'icon.ico');
 
 module.exports = {
-  appId: 'org.routerpage.browser',
-  productName: 'Router Page',
+  appId: isLegacy ? 'org.routerpage.browser.legacy' : 'org.routerpage.browser',
+  productName,
   executableName: 'RouterPage',
   copyright: 'Router Page contributors (MIT)',
   electronVersion: ch.electron,
@@ -32,15 +40,31 @@ module.exports = {
   afterPack: path.join(__dirname, 'scripts', 'after-pack.cjs'),
   // one-click A/B launchers for the hardware-acceleration test (docs/win7-test.md); they sit next to the exe
   extraFiles: [{ from: 'packaging', to: '.', filter: ['*.bat'] }],
-  artifactName: `RouterPage-\${version}-${id}-\${arch}.\${ext}`,
+  artifactName: `RouterPage-\${version}-${id}-\${arch}-portable.\${ext}`,
   win: {
     // the exe icon (and, through productName, its version info: Windows names the print dialog after it)
-    icon: path.join(__dirname, 'build', 'icon.ico'),
+    icon: iconPath,
     // unsigned for now (docs/browser-plan.md section 8). Only signing is off: `signAndEditExecutable: false`
     // would also leave electron.exe's own icon and "Electron" name in the packaged app. Editing the exe's
     // resources is plain JavaScript in electron-builder, nothing is downloaded.
     signExecutable: false,
     forceCodeSigning: false,
   },
-  nsis: { oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false, differentialPackage: false },
+  nsis: {
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
+    perMachine: false,
+    allowElevation: true,
+    createStartMenuShortcut: true,
+    createDesktopShortcut: true,
+    shortcutName: productName,
+    uninstallDisplayName: productName,
+    installerIcon: iconPath,
+    uninstallerIcon: iconPath,
+    installerHeaderIcon: iconPath,
+    include: path.join(__dirname, 'packaging', 'installer.nsh'),
+    deleteAppDataOnUninstall: false,
+    differentialPackage: false,
+    artifactName: `RouterPage-\${version}-${id}-\${arch}-setup.\${ext}`,
+  },
 };

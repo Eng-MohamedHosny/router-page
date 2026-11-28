@@ -24,9 +24,10 @@ export function buildReport(
   extra: { electron: string; chromium: string; os: string; attempts?: string[]; error?: string; note?: string },
 ): string {
   const c = d.connection;
+  const channelLabel = d.app.channel === 'modern' ? 'Modern' : 'Legacy';
   const lines = [
     'Router Page diagnostics',
-    `app: ${d.app.version} (${d.app.channel}), low-resource ${d.app.lowResource ? 'on' : 'off'}, hardware acceleration ${d.app.hardwareAcceleration ? 'on' : 'off'}`,
+    `app: ${d.app.version} · ${channelLabel} · ${d.app.installKind}, low-resource ${d.app.lowResource ? 'on' : 'off'}, hardware acceleration ${d.app.hardwareAcceleration ? 'on' : 'off'}`,
     `runtime: Electron ${extra.electron}, Chromium ${extra.chromium}, ${extra.os}`,
     `address: ${safeAddress(d.address)}`,
     c

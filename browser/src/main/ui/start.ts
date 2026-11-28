@@ -1,7 +1,7 @@
 /** Builds the services of the new UI and opens the first window. */
 import { app, nativeTheme, type SafeStorage } from 'electron';
 import path from 'node:path';
-import type { AppInfo, ChannelId, NetworkInfo } from '../../shared/contract';
+import type { AppInfo, ChannelId, InstallKind, NetworkInfo } from '../../shared/contract';
 import type { RuntimeConfig } from '../config';
 import type { Compat } from '../compat';
 import type { DiagnosticsStore } from '../diagnostics';
@@ -43,6 +43,7 @@ export interface StartOptions {
   safeStorage: SafeStorage;
   config: RuntimeConfig;
   channel: ChannelId;
+  installKind: InstallKind;
   tuning: Tuning;
   uiDir: string;
   preloadDir: string;
@@ -91,6 +92,7 @@ export function startUi(o: StartOptions): UiApp {
   const appInfo = (): AppInfo => ({
     version: app.getVersion(),
     channel: o.channel,
+    installKind: o.installKind,
     electron: process.versions.electron ?? '',
     chromium: process.versions.chrome ?? '',
     webgl3d: o.channel === 'modern' && !o.tuning.lowResource,

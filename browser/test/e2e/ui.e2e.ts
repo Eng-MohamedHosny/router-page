@@ -274,11 +274,14 @@ test('diagnostics: connection facts for the overlay; the copied report is saniti
   expect(d.connection).toMatchObject({ mode: 'tls-mitm', tlsVersion: 'TLS 1.0', cipher: 'AES256-SHA', rung: 1 });
   expect(d.connection.certProblems).toEqual(expect.arrayContaining(['expired', 'self-signed']));
   expect(d.app.channel).toBe(channelId);
+  expect(['portable', 'installed']).toContain(d.app.installKind);
+  const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
   const before = await ui.app.evaluate(({ clipboard }) => clipboard.readText());
   try {
     await ui.run('overlay', 'window.rp.diagnostics.copyReport()');
     const text = await ui.app.evaluate(({ clipboard }) => clipboard.readText());
     expect(text).toContain('Router Page diagnostics');
+    expect(text).toContain(`app: ${d.app.version} · ${channelLabel} · ${d.app.installKind},`);
     expect(text).toContain('rung 1');
     expect(text).toContain('127.0.0.x');
     expect(text).not.toMatch(/127\.0\.0\.1\b/);

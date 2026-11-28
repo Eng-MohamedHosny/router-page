@@ -1314,6 +1314,7 @@ export class AppWindow {
       app: {
         version: app.version,
         channel: app.channel,
+        installKind: app.installKind,
         lowResource: app.lowResource,
         hardwareAcceleration: this.s.tuning.hardwareAcceleration,
       },

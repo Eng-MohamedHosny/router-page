@@ -50,6 +50,28 @@
 
   window.requestAnimationFrame = schedule;
 
+  // The router is drawn a few hundred pixels wide: the model's 1024 px textures look the same at
+  // half the size, for a quarter of their memory.
+  var MAX_TEXTURE = 512;
+  var decode = window.createImageBitmap;
+  if (decode) {
+    window.createImageBitmap = function (source, options) {
+      return decode.apply(window, arguments).then(function (full) {
+        var side = Math.max(full.width, full.height);
+        if (!(source instanceof Blob) || side <= MAX_TEXTURE) return full;
+        var size = {
+          resizeWidth: Math.round(full.width * MAX_TEXTURE / side),
+          resizeHeight: Math.round(full.height * MAX_TEXTURE / side),
+          resizeQuality: 'high',
+        };
+        return decode.call(window, full, Object.assign({}, options, size)).then(function (small) {
+          full.close();
+          return small;
+        });
+      });
+    };
+  }
+
   window.R3DPace = {
     /** true: 60 fps; false: the bundle's own 30 fps. */
     smooth: function (on) { rate = on ? 2 : 1; },

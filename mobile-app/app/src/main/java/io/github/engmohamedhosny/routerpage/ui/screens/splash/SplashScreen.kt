@@ -5,10 +5,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,8 +36,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -104,6 +105,7 @@ import io.github.engmohamedhosny.routerpage.ui.screens.start.StartUiState
 import io.github.engmohamedhosny.routerpage.ui.screens.start.startHeroSpec
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 import kotlinx.coroutines.delay
+import kotlin.coroutines.coroutineContext
 
 /** The splash animations of board M1b, and the owner's mix of two of them. */
 enum class SplashConcept {
@@ -145,6 +147,30 @@ const val SPLASH_HERO_TAG = "splash-hero"
 
 private const val BOARD_CYCLE_SECONDS = 4.2f
 
+/** The most one frame moves the splash on. */
+private const val MAX_FRAME_MILLIS = 50f
+
+/**
+ * Plays [timeline] frame by frame, none counting for more than [MAX_FRAME_MILLIS]: when the phone
+ * stalls while the app starts, the splash waits instead of jumping over its middle (a plain tween
+ * follows the clock, and could skip the router's whole flight).
+ */
+private suspend fun Animatable<Float, AnimationVector1D>.playSteadily(timeline: SplashTimeline) {
+    val total = timeline.millis * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)
+    var last = withFrameNanos { it }
+    var played = 0f
+    while (played < total) {
+        val now = withFrameNanos { it }
+        played += ((now - last) / 1_000_000f).coerceIn(0f, MAX_FRAME_MILLIS)
+        last = now
+        snapTo(timeline.end * (played / total).coerceAtMost(1f))
+    }
+    snapTo(timeline.end)
+}
+
+/** Returns once what is composed now has been drawn. */
+private suspend fun awaitDrawnFrame() = repeat(2) { withFrameNanos {} }
+
 /**
  * Plays [concept] once and calls [onFinished]. With animations turned off in the system settings it
  * shows the end state instead (the board's reduced-motion rule).
@@ -168,16 +194,22 @@ fun SplashScreen(
     val timeline = splashTimeline(concept)
     val time = remember(concept) { Animatable(if (reduced) timeline.end else 0f) }
     val finished = rememberUpdatedState(onFinished)
+    // The start page and the 3D router's WebView are slow to make: the first frame goes without
+    // them, so that it follows the system's splash at once, and the clock starts after them.
+    var warm by remember(concept) { mutableStateOf(reduced) }
     LaunchedEffect(concept) {
         if (reduced) {
             delay(REDUCED_MOTION_MILLIS)
         } else {
-            time.animateTo(timeline.end, tween(timeline.millis, easing = LinearEasing))
+            awaitDrawnFrame()
+            warm = true
+            awaitDrawnFrame()
+            time.playSteadily(timeline)
         }
         finished.value()
     }
     Box(modifier.fillMaxSize()) {
-        SplashFrame(concept, { time.value }, hero = hero, start = start)
+        SplashFrame(concept, { time.value }, hero = hero, start = start, warm = warm)
         // nothing under the splash may be touched while it plays
         Box(
             Modifier
@@ -203,7 +235,11 @@ private fun rememberSplashEnd(@DrawableRes hero: Int): StartUiState? {
     }
 }
 
-/** One moment of [concept]; [time] runs from 0 to 1 over the board's cycle. */
+/**
+ * One moment of [concept]; [time] runs from 0 to 1 over the board's cycle.
+ *
+ * @param warm false for the very first frames: no start page and no router yet
+ */
 @Composable
 fun SplashFrame(
     concept: SplashConcept,
@@ -211,6 +247,7 @@ fun SplashFrame(
     modifier: Modifier = Modifier,
     @DrawableRes hero: Int = HeroRouterImage,
     start: StartUiState? = null,
+    warm: Boolean = true,
 ) {
     val colors = splashColors()
     val name = stringResource(R.string.app_name)
@@ -218,10 +255,10 @@ fun SplashFrame(
         .fillMaxSize()
         .semantics { contentDescription = name }
     when (concept) {
-        SplashConcept.D -> RouterLands(time, colors, hero, start, root)
+        SplashConcept.D -> RouterLands(time, colors, hero, start, warm, root)
         SplashConcept.E -> LineDrawsBrowser(time, colors, root)
-        SplashConcept.F -> GlassBecomesCard(time, colors, hero, start, root)
-        SplashConcept.DF -> GlassLandsRouter(time, colors, hero, start, root)
+        SplashConcept.F -> GlassBecomesCard(time, colors, hero, start, warm, root)
+        SplashConcept.DF -> GlassLandsRouter(time, colors, hero, start, warm, root)
     }
 }
 
@@ -433,6 +470,7 @@ private fun RouterLands(
     colors: SplashColors,
     @DrawableRes hero: Int,
     start: StartUiState?,
+    warm: Boolean,
     modifier: Modifier,
 ) {
     val card = remember { CardPlace() }
@@ -441,9 +479,9 @@ private fun RouterLands(
             val spec = startHeroSpec(maxWidth, maxHeight)
             val statusBar = statusBarHeight()
             val reveal = { ramp(time(), Ease, 0.52f, 0.72f) }
-            StartLayer(start, card, reveal)
+            if (warm) StartLayer(start, card, reveal)
             val alpha = { ramp(time(), Land, 0f, 0.22f) }
-            LandingRouter(
+            if (warm) LandingRouter(
                 hero = hero,
                 spec = spec,
                 statusBar = statusBar,
@@ -672,6 +710,7 @@ private fun GlassBecomesCard(
     colors: SplashColors,
     @DrawableRes hero: Int,
     start: StartUiState?,
+    warm: Boolean,
     modifier: Modifier,
 ) {
     val p = RouterPageTheme.palette
@@ -681,10 +720,10 @@ private fun GlassBecomesCard(
         val statusBar = statusBarHeight()
         val reveal = { ramp(time(), Ease, 0.58f, 0.76f) }
         FormingBlobs(time, colors)
-        StartLayer(start, card, reveal)
+        if (warm) StartLayer(start, card, reveal)
         GlassPane(time, colors, spec, statusBar, card, if (start == null) ({ 0f }) else reveal)
         val appear = { ramp(time(), Settle, 0.56f, 0.74f) }
-        LandingRouter(
+        if (warm) LandingRouter(
             hero = hero,
             spec = spec,
             statusBar = statusBar,
@@ -700,7 +739,8 @@ private fun GlassBecomesCard(
  * F's opening (blobs, the glass pane, the name spreading in) and D's ending: the name fades, the
  * router lands on the start page's hero while the pane grows into the start card, and the start page
  * comes up under them. D's keyframes run 4 % later here, so that its landing (40-62 %) is exactly
- * the pane's growth (44-66 %).
+ * the pane's growth (44-66 %). Unlike F, the pane and the name are there from the first frame, so
+ * that no empty screen follows the system's splash.
  */
 @Composable
 private fun GlassLandsRouter(
@@ -708,6 +748,7 @@ private fun GlassLandsRouter(
     colors: SplashColors,
     @DrawableRes hero: Int,
     start: StartUiState?,
+    warm: Boolean,
     modifier: Modifier,
 ) {
     val p = RouterPageTheme.palette
@@ -717,10 +758,10 @@ private fun GlassLandsRouter(
         val statusBar = statusBarHeight()
         val reveal = { ramp(time(), Ease, 0.60f, 0.78f) }
         FormingBlobs(time, colors)
-        StartLayer(start, card, reveal)
-        GlassPane(time, colors, spec, statusBar, card, if (start == null) ({ 0f }) else reveal)
+        if (warm) StartLayer(start, card, reveal)
+        GlassPane(time, colors, spec, statusBar, card, if (start == null) ({ 0f }) else reveal, formed = true)
         val alpha = { ramp(time(), Ease, 0.44f, 0.54f) }
-        LandingRouter(
+        if (warm) LandingRouter(
             hero = hero,
             spec = spec,
             statusBar = statusBar,
@@ -736,6 +777,7 @@ private fun GlassLandsRouter(
  * out: a frame of the animation redraws this one canvas and recomposes nothing.
  *
  * @param gone how far the real card has taken over
+ * @param formed the pane and the name are there from the start, instead of fading in
  */
 @Composable
 private fun GlassPane(
@@ -745,6 +787,7 @@ private fun GlassPane(
     statusBar: Dp,
     card: CardPlace,
     gone: () -> Float,
+    formed: Boolean = false,
 ) {
     val p = RouterPageTheme.palette
     val fill = glassFill()
@@ -766,7 +809,7 @@ private fun GlassPane(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                alpha = ramp(time(), Morph, 0.08f, 0.26f) * (1f - gone())
+                alpha = (if (formed) 1f else ramp(time(), Morph, 0.08f, 0.26f)) * (1f - gone())
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },
     ) {
@@ -809,10 +852,11 @@ private fun GlassPane(
             style = Stroke(2 * half),
         )
 
-        // the icon and the name, the letters drawing together from .35em to -.01em
-        val words = at(t, Ease, 0.14f to 0f, 0.32f to 1f, 0.44f to 1f, 0.54f to 0f)
+        // the icon and the name, the letters drawing together from .35em (.16em when [formed]) to -.01em
+        val words = at(t, Ease, 0.14f to if (formed) 1f else 0f, 0.32f to 1f, 0.44f to 1f, 0.54f to 0f)
         if (words <= 0f) return@Canvas
-        val extra = lerp(0.35f, -0.01f, ramp(t, Ease, 0.14f, 0.32f)) * 19.sp.toPx()
+        val spread = if (formed) 0.16f else 0.35f
+        val extra = lerp(spread, -0.01f, ramp(t, Ease, if (formed) 0f else 0.14f, 0.32f)) * 19.sp.toPx()
         val icon = 22.dp.toPx()
         val gap = 8.dp.toPx()
         val textWidth = word.size.width + extra * name.length

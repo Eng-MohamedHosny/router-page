@@ -35,3 +35,23 @@ Main = `d67ac58`, built fresh. Total PSS in MB (KB / 1024); swap PSS not include
 - Startup on the emulator: a blank frame for about 1-1.5 s between the system splash and the glass card, with `Choreographer: Skipped frames`.
   In 1 of 2 normal-speed recordings the router-in-card and flight phase never showed (card, then start page).
   With animator scale x5 the whole sequence is correct. Main's splash was not recorded, and no real phone was tried.
+
+## P-3D polish (WIP, cut off by a PC shutdown, 2026-11-28)
+Done:
+- Still picture when low-RAM device, `totalMem` under 3 GiB, or no WebGL (`Router3DSupport.useStill`, `Router3DSupportTest`).
+  Debug only, to force it: `adb shell setprop log.tag.RpStill3D VERBOSE`, then restart the app.
+- RAM trim: model textures decoded at 512 px max (`pace.js`). Pixel ratio was already capped at 1.5; antialias kept.
+  The WebView is still destroyed 400 ms after the last slot goes (`Router3DViewTest`).
+- Splash: glass pane and name from the first frame; start page and WebView are made after it; the clock then
+  advances at most 50 ms per frame, so the flight cannot be skipped. The poster stands in until WebGL draws,
+  then fades out (150 ms). No `AppActivity` or theme change needed.
+- Targeted tests 88/88 (before a last first-frame letter-spacing tweak; DF + hand-off tests passed again after it).
+  Debug and release builds pass. New snapshots `m1b_splash_df_first_frame_*`.
+
+Left (nothing below is verified on a device):
+1. Revyl (app "Router Page", `d60b4d3f-6c38-46c7-8912-430821ed6d9c`, builds `p3d-after-debug`, `p3d-after-release`,
+   `p3d-before-release` = 8804e83, uploaded): start a session, record the splash 3 times at normal speed,
+   drag the router, check the textures look unchanged, save small frames to `p3d/`, stop the session.
+2. RAM on the idle start page, before and after release builds. `revyl device perf` shows app RSS and system
+   memory only (not the renderer's PSS); `dumpsys meminfo` needs a local emulator.
+3. Append the results and the splash verdict here.

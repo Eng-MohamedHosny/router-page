@@ -216,6 +216,12 @@ class ScreensAScreenshotTest(private val mode: ThemeMode) {
     private fun splashDF(time: Float, name: String) =
         shot(name) { SplashFrame(SplashConcept.DF, { time }, start = Samples.start) }
 
+    /** The very first frame, before the start page and the router are made: never an empty screen. */
+    @Test
+    fun splashDFFirstFrame() = shot("m1b_splash_df_first_frame") {
+        SplashFrame(SplashConcept.DF, { 0f }, start = Samples.start, warm = false)
+    }
+
     @Test
     fun splashDFOpening() = splashDF(0.36f, "m1b_splash_df_open")
 

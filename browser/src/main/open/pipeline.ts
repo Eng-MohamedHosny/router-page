@@ -38,6 +38,8 @@ export interface PipelineDeps {
   reach?: (ip: string, ports: number[]) => Promise<Reach>;
   /** TLS ladder against (ip, port); records diagnostics. Throws LadderError. */
   probeTls: (ip: string, port: number, hostname: string) => Promise<UpstreamInfo>;
+  /** TLS label ("TLS 1.1") already negotiated for a URL (e.g. after an http->https redirect). */
+  tlsForUrl?: (url: string) => string | null;
   security: () => { allowLegacyTls: boolean; acceptOldCerts: boolean };
   network: () => Promise<NetworkInfo>;
   /** loads the URL in the router view; resolves when the first document finished or failed */
@@ -196,7 +198,8 @@ export async function runOpen(spec: OpenSpec, deps: PipelineDeps): Promise<OpenR
     if (!last.ok) return await fail(last.code ?? 'unreachable', last.error ?? 'load failed');
     await end();
     const finalUrl = last.url || first.url || url;
-    return { kind: 'ok', url: finalUrl, tls: finalUrl.startsWith('https:') ? (negotiated ?? 'TLS') : 'HTTP' };
+    const tls = /^https:/i.test(finalUrl) ? (deps.tlsForUrl?.(finalUrl) ?? negotiated ?? 'TLS') : 'HTTP';
+    return { kind: 'ok', url: finalUrl, tls };
   } catch (e) {
     if (e instanceof Cancelled) return { kind: 'cancelled' };
     // an unexpected error must still end on the error screen, never on a stuck spinner

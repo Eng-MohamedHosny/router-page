@@ -887,6 +887,7 @@ export class AppWindow {
             if (!stale()) tab.tls = tlsLabel(info.protocol);
             return info;
           },
+          tlsForUrl: (url) => this.securityLabel(url),
           security: () => s.settings.get().security,
           network: s.network,
           load: (url) => this.load(tab, url),
@@ -1321,11 +1322,27 @@ export class AppWindow {
   }
 
   diagnosticsChanged(): void {
+    this.syncBannerTls();
     if (this.overlay.kind !== 'diagnostics' || this.diagnosticsTimer) return;
     this.diagnosticsTimer = setTimeout(() => {
       this.diagnosticsTimer = undefined;
       void this.diagnosticsInfo().then((d) => this.emit('diagnostics.onChange', d));
     }, 200);
+  }
+
+  private syncBannerTls(): void {
+    if (this.disposed) return;
+    let changed = false;
+    for (const tab of this.tabs) {
+      if (tab.state !== 'router' || !tab.banner) continue;
+      const label = this.securityLabel(tab.url);
+      if (label && tab.banner.tls !== label) {
+        tab.banner = { ...tab.banner, tls: label };
+        if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
+        changed = true;
+      }
+    }
+    if (changed) this.pushTabs();
   }
 
   async copyReport(): Promise<void> {

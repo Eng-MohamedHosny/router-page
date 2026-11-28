@@ -10,6 +10,7 @@ import { buildReport } from '../../src/main/ui/report.ts';
 import { backgroundFor } from '../../src/main/ui/theme.ts';
 import { candidatePorts, chooseUrl, parseTarget, recentAddress } from '../../src/main/open/target.ts';
 import { codeForNetError, codeForProxyReason, runOpen, type PipelineDeps } from '../../src/main/open/pipeline.ts';
+import { S } from '../../src/renderer/ui/lib/strings.ts';
 import { netErrorText } from '../../src/main/net/net-errors.ts';
 import { LadderError } from '../../src/main/tls-ladder.ts';
 
@@ -361,6 +362,60 @@ describe('open pipeline', () => {
       const { result } = await run({ ...plain, load, cancelled: () => cancelled });
       expect(result).toEqual({ kind: 'cancelled' });
       expect(load).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('http -> https redirect TLS version for the banner', () => {
+    it('uses tlsForUrl when an explicit http:// target redirects to https without probing TLS upfront', async () => {
+      const probeTls = vi.fn();
+      const tlsForUrl = vi.fn((url: string) => (url === 'https://192.168.1.250/' ? 'TLS 1.1' : null));
+      const httpSpec = {
+        tabId: 't1',
+        target: parseTarget('http://192.168.1.250')!,
+        router: { id: null, name: 'R', ip: '192.168.1.250', icon: null },
+      };
+      const result = await runOpen(httpSpec, {
+        scope: async () => ({ kind: 'private', ip: '192.168.1.250' }),
+        portsFor: () => ({ https: 443, http: 80 }),
+        reach: async () => ({ open: [80], results: [{ port: 80, ok: true, ms: 1 }] }),
+        probeTls,
+        tlsForUrl,
+        security: () => ({ allowLegacyTls: true, acceptOldCerts: true }),
+        network: async () => network,
+        load: async () => ({ ok: true, url: 'https://192.168.1.250/' }),
+        signIn: async () => true,
+        settled: async () => ({ ok: true, url: 'https://192.168.1.250/' }),
+        progress: () => {},
+        cancelled: () => false,
+      });
+      expect(probeTls).not.toHaveBeenCalled();
+      expect(tlsForUrl).toHaveBeenCalledWith('https://192.168.1.250/');
+      expect(result).toEqual({ kind: 'ok', url: 'https://192.168.1.250/', tls: 'TLS 1.1' });
+      expect(S.bannerOpened((result as { tls: string }).tls)).toBe('Opened with legacy TLS 1.1 on your local network');
+    });
+
+    it('prefers tlsForUrl over an earlier probed port when the redirect lands on another https port', async () => {
+      const { result } = await run({
+        reach: async () => ({ open: [443, 80], results: [] }),
+        probeTls: async () => ({ rung: 1, protocol: 'TLSv1.2', cipher: 'AES256-SHA', attempts: [{ rung: 1, ok: true, ms: 5 }], fromCache: false }),
+        tlsForUrl: (url) => (url === 'https://192.168.1.250:8443/' ? 'TLS 1.0' : null),
+        load: async () => ({ ok: true, url: 'https://192.168.1.250:8443/' }),
+        settled: async () => ({ ok: true, url: 'https://192.168.1.250:8443/' }),
+      });
+      expect(result).toEqual({ kind: 'ok', url: 'https://192.168.1.250:8443/', tls: 'TLS 1.0' });
+    });
+
+    it('falls back to negotiated or generic TLS when tlsForUrl returns null, and HTTP when staying on http', async () => {
+      const fallbackProbed = await run({ tlsForUrl: () => null });
+      expect(fallbackProbed.result).toEqual({ kind: 'ok', url: 'https://192.168.1.250/', tls: 'TLS 1.1' });
+
+      const httpOnly = await run({
+        reach: async () => ({ open: [80], results: [] }),
+        tlsForUrl: () => 'TLS 1.1',
+        load: async () => ({ ok: true, url: 'http://192.168.1.250/' }),
+        settled: async () => ({ ok: true, url: 'http://192.168.1.250/' }),
+      });
+      expect(httpOnly.result).toEqual({ kind: 'ok', url: 'http://192.168.1.250/', tls: 'HTTP' });
     });
   });
 });

@@ -166,3 +166,22 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - auto-update;
   - final portable vs installer.
 - **Mobile:** not started (`mobile-app/`). Its own orchestrator thread; see docs/ORCHESTRATION.md.
+
+## Round 6 (2026-11-28): tester feedback, ZTE ZXHN H168N, merged
+- **Report:** http://192.168.1.1 never opened. The app showed "Can't reach" with `net error -354` (`ERR_CONTENT_LENGTH_MISMATCH`: the router declares a Content-Length and sends less).
+- **WS8, merged** (`t3/af9479fb`, plus `89b8b01`):
+  - **Lenient http-forward:** upstream Content-Length is dropped and the body re-framed. A short body is ended cleanly and noted as `short body: expected X got Y`. A cut-off `Content-Disposition: attachment` download still fails visibly.
+  - **HTTPS fallback:** a broken HTTP load is retried once on HTTPS when TLS was negotiated.
+  - **Error screen:** a new `bad-response` code, "answered, but its page arrived broken". An empty or garbled reply maps to `bad-upstream-response`.
+  - **Error names:** reports print the name, e.g. `ERR_CONTENT_LENGTH_MISMATCH (-354)`.
+- **Gate:**
+  - Legacy e2e: 129/129 on the second run.
+  - hg531: 3/3 on the second run.
+  - Modern e2e:
+    - The full run had 3 failures under machine load: a sandbox-probe timeout, the platform shims test, and a ui-window drag via `post-drag.ps1`.
+    - The targeted rerun of `platform`, `ui-window` and `app-ui` passed 45/45 with the probe OK.
+  - Unit counts were not captured.
+- **Not verified:**
+  - Not tested on a real H168N.
+  - The TLS-bridge (443) path doesn't share this leniency.
+- **Known issue:** `handleRequest` adds a socket listener per request on reused proxy connections (`MaxListenersExceededWarning`).

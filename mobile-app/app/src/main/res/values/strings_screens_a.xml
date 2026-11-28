@@ -18,7 +18,8 @@
     <string name="sa_start_sub">Built for old ISP routers that newer browsers block with security errors.</string>
     <string name="sa_start_field_hint">Enter the IP of your router — e.g. 192.168.1.1</string>
     <string name="sa_open">Open</string>
-    <string name="sa_chips_label">Recent and common addresses</string>
+    <string name="sa_chips_label">Recent and found addresses</string>
+    <string name="sa_connection_details">Connection details</string>
     <string name="sa_chip_opened_before">Opened before</string>
     <string name="sa_your_routers">Your routers</string>
     <string name="sa_see_all">See all %1$d</string>

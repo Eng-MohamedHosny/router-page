@@ -64,6 +64,11 @@ class AppActivity : ComponentActivity(), AppHost {
         if (::controller.isInitialized) controller.trimMemory(level)
     }
 
+    override fun onStop() {
+        controller.stopped()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         controller.destroy()
         super.onDestroy()

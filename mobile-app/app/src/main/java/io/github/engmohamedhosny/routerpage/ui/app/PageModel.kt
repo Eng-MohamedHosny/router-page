@@ -43,11 +43,56 @@ object Addresses {
     fun recorded(recents: List<String>, address: String): List<String> =
         (listOf(address) + recents.filterNot { it == address }).take(MAX_RECENTS)
 
-    /** The last 2 opened, then what discovery found just now, then the common ones; at most 5. */
+    /**
+     * What the start page offers under its field: only addresses opened before and routers found on
+     * this network, each once, at most 5. The last 2 opened come first, then what discovery found,
+     * then older ones while there is room.
+     */
     fun chips(recents: List<String>, found: List<String>): List<AddressChip> {
-        val opened = recents.distinct().take(MAX_RECENT_CHIPS)
-        val rest = (found + COMMON).distinct().filterNot { it in opened }
-        return (opened.map { AddressChip(it, openedBefore = true) } + rest.map { AddressChip(it) }).take(MAX_CHIPS)
+        val opened = recents.distinct()
+        val first = opened.take(MAX_RECENT_CHIPS)
+        return (first + found + opened)
+            .distinct()
+            .take(MAX_CHIPS)
+            .map { AddressChip(it, openedBefore = it in opened) }
+    }
+
+    /**
+     * What the address bar holds when it is tapped on [url]: the short form for plain http, the
+     * whole URL otherwise, so that Go on it asks for the same page.
+     */
+    fun editText(url: String): String {
+        if (!url.startsWith("http://", ignoreCase = true)) return url
+        val rest = url.substring("http://".length)
+        return if (rest.indexOf('/') == rest.length - 1) rest.dropLast(1) else rest
+    }
+}
+
+/** The address bar while it is typed in. [initial] is what it held when it was tapped. */
+data class AddressEdit(val initial: String, val text: String = initial)
+
+/** What "Go" in the address bar does. */
+sealed interface AddressGo {
+    /** nothing typed: just stop editing */
+    data object Close : AddressGo
+
+    /** the address was not changed: load the page again */
+    data object Reload : AddressGo
+
+    /** open what was typed, as the start page's field would */
+    data class Open(val input: String) : AddressGo
+
+    /** not a router address: say so and keep editing */
+    data object Invalid : AddressGo
+}
+
+fun addressGo(edit: AddressEdit): AddressGo {
+    val text = edit.text.trim()
+    return when {
+        text.isEmpty() -> AddressGo.Close
+        text == edit.initial -> AddressGo.Reload
+        Addresses.toUrl(text) == null -> AddressGo.Invalid
+        else -> AddressGo.Open(text)
     }
 }
 

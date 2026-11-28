@@ -53,17 +53,50 @@ class PageModelTest {
     }
 
     @Test
-    fun `chips are the last two opened, then found, then common, five at most`() {
+    fun `suggestions are only recent addresses and found routers, each once`() {
         val chips = Addresses.chips(
             recents = listOf("192.168.1.250", "192.168.1.1", "10.9.9.9"),
-            found = listOf("192.168.1.1", "192.168.1.3"),
+            found = listOf("192.168.1.1", "192.168.1.3", "192.168.1.3"),
         )
-        assertEquals(
-            listOf("192.168.1.250", "192.168.1.1", "192.168.1.3", "192.168.0.1", "192.168.1.254"),
-            chips.map { it.ip },
-        )
-        assertEquals(listOf(true, true, false, false, false), chips.map { it.openedBefore })
-        assertEquals(Addresses.COMMON, Addresses.chips(emptyList(), emptyList()).map { it.ip })
+        // the last two opened, what was found, then older ones while there is room
+        assertEquals(listOf("192.168.1.250", "192.168.1.1", "192.168.1.3", "10.9.9.9"), chips.map { it.ip })
+        assertEquals(listOf(true, true, false, true), chips.map { it.openedBefore })
+    }
+
+    @Test
+    fun `at most five suggestions, and none made up`() {
+        val found = (1..6).map { "192.168.1.$it" }
+        val chips = Addresses.chips(listOf("10.0.0.1", "10.0.0.2", "10.0.0.3"), found)
+        assertEquals(listOf("10.0.0.1", "10.0.0.2", "192.168.1.1", "192.168.1.2", "192.168.1.3"), chips.map { it.ip })
+        assertEquals(Addresses.MAX_CHIPS, chips.size)
+        assertTrue(Addresses.chips(emptyList(), emptyList()).isEmpty())
+        assertEquals(listOf("10.0.0.9"), Addresses.chips(emptyList(), listOf("10.0.0.9")).map { it.ip })
+        assertEquals(listOf("10.0.0.9"), Addresses.chips(listOf("10.0.0.9"), listOf("10.0.0.9")).map { it.ip })
+    }
+
+    @Test
+    fun `the address bar holds what Go would open again`() {
+        assertEquals("192.168.1.1", Addresses.editText("http://192.168.1.1/"))
+        assertEquals("192.168.1.1/html/index.asp?x=1", Addresses.editText("http://192.168.1.1/html/index.asp?x=1"))
+        assertEquals("https://192.168.1.250/", Addresses.editText("https://192.168.1.250/"))
+        for (url in listOf("http://192.168.1.1/", "https://192.168.1.250:8443/a")) {
+            val typed = Addresses.toUrl(Addresses.editText(url))!!
+            assertEquals(url.removeSuffix("/"), typed.removeSuffix("/"))
+        }
+    }
+
+    @Test
+    fun `Go submits a changed address, reloads an unchanged one and keeps a bad one`() {
+        val shown = AddressEdit("192.168.1.1")
+        assertEquals("192.168.1.1", shown.text)
+        assertEquals(AddressGo.Reload, addressGo(shown))
+        assertEquals(AddressGo.Open("192.168.1.250"), addressGo(shown.copy(text = " 192.168.1.250 ")))
+        assertEquals(AddressGo.Close, addressGo(shown.copy(text = "  ")))
+        assertEquals(AddressGo.Close, addressGo(AddressEdit("")))
+        // the scope rules are the start page field's: only router addresses
+        for (bad in listOf("my router", "ftp://192.168.1.1", "user@192.168.1.1")) {
+            assertEquals(bad, AddressGo.Invalid, addressGo(shown.copy(text = bad)))
+        }
     }
 
     @Test

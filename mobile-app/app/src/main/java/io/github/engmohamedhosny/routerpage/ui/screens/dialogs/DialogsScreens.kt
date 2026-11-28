@@ -368,6 +368,8 @@ fun RouterPopupSheet(
     state: RouterPopupSheetState,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Not null: the header drags the sheet, and shows the sheets' handle. */
+    drag: Modifier? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = RouterPageTheme.palette
@@ -390,6 +392,18 @@ fun RouterPopupSheet(
             .sheetTopBorder(cornerRadius = 24.dp, strokeWidth = 1.dp, color = palette.glassLine),
     ) {
         // Header: height 56dp, gap 6dp, padding-inline: 16dp 4dp, bottom 1dp divider
+        Box(drag ?: Modifier) {
+        if (drag != null) {
+            // over the header's own top padding, so that the board's heights stay
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.track),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -437,6 +451,7 @@ fun RouterPopupSheet(
                     modifier = Modifier.size(16.dp),
                 )
             }
+        }
         }
         HorizontalDivider(thickness = 1.dp, color = palette.divider)
 

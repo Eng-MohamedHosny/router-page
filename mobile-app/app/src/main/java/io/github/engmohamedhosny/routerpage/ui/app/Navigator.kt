@@ -76,6 +76,8 @@ data class BackState(
     val screen: AppScreen,
     val canPop: Boolean,
     val overlay: AppOverlay? = null,
+    /** the address bar is being typed in */
+    val addressEditing: Boolean = false,
     /** the router menu sheet of My routers */
     val routerMenuOpen: Boolean = false,
     /** the onboarding is past its first step */
@@ -95,6 +97,7 @@ data class BackState(
 
 enum class BackAction {
     CloseOverlay,
+    CancelAddressEdit,
     CloseRouterMenu,
     DismissTabDialog,
     DenySignIn,
@@ -109,9 +112,10 @@ enum class BackAction {
     Exit,
 }
 
-/** Sheets and dialogs close first, then screens, then web history, then the router. */
+/** Sheets and dialogs close first, then the address bar, screens, web history and the router. */
 fun backAction(s: BackState): BackAction = when {
     s.overlay != null -> BackAction.CloseOverlay
+    s.addressEditing -> BackAction.CancelAddressEdit
     s.screen == AppScreen.Browser -> when {
         s.tabDialog -> BackAction.DismissTabDialog
         s.httpAuth -> BackAction.CancelHttpAuth

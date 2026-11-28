@@ -46,6 +46,9 @@ data class TabsModel(
         return if (id != selectedId) without else without.select(rest[index.coerceAtMost(rest.lastIndex)].id)
     }
 
+    /** [before] a close, as it was; ids handed out since stay used. */
+    fun reopened(before: TabsModel): TabsModel = before.copy(nextId = maxOf(nextId, before.nextId))
+
     /** What the tab [id] shows from now on; null is the start page. */
     fun setTarget(id: Int, target: TabTarget?): TabsModel =
         copy(tabs = tabs.map { if (it.id == id) it.copy(target = target) else it })

@@ -1,6 +1,12 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.start
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +90,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.cardShadowColor
 import io.github.engmohamedhosny.routerpage.ui.components.chipFill
 import io.github.engmohamedhosny.routerpage.ui.components.cssShadow
 import io.github.engmohamedhosny.routerpage.ui.components.glassFill
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
 import io.github.engmohamedhosny.routerpage.ui.components.rpStyle
 import io.github.engmohamedhosny.routerpage.ui.components.screenBlobs
 import io.github.engmohamedhosny.routerpage.ui.components.tightLines
@@ -306,7 +313,13 @@ private fun OpenCard(
                     .padding(top = 8.dp),
             )
             AddressField(state.address, callbacks, sizes)
-            if (state.chips.isNotEmpty()) {
+            // discovery may find the first suggestion after the page is up
+            AnimatedVisibility(
+                visible = state.chips.isNotEmpty(),
+                enter = expandVertically(tween(Motion.SCREEN, easing = Motion.Decelerate), clip = false) +
+                    fadeIn(tween(Motion.SCREEN)),
+                exit = shrinkVertically(tween(Motion.DIALOG_OUT), clip = false) + fadeOut(tween(Motion.DIALOG_OUT)),
+            ) {
                 Chips(state.chips, callbacks.onChip, sizes.padSide)
             }
         }

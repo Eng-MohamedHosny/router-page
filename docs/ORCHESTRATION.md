@@ -40,3 +40,27 @@ Debate threads:
 - Size is secondary.
 - Everything must work on weak PCs and Windows 7 (the Legacy build).
 - He likes fast, parallel progress and short Arabic status updates with clear "test this" steps.
+
+## Handoff (mandatory, every thread)
+Long chats die mid-work at the usage limit, and resuming them re-reads the whole context at a cache miss. Each product line keeps ONE short handoff file, so a FRESH chat can continue from it instead:
+- **Desktop:** `docs/HANDOFF-desktop.md`
+- **Mobile:** `docs/mobile/HANDOFF.md`
+
+Rules:
+- **Keep it current as you go, not at the end:**
+  - after every merge or round;
+  - after every owner decision;
+  - before starting any long run (full gate, dist, a delegate);
+  - whenever the chat feels long.
+  - Commit it each time.
+- **Keep it under ~120 lines.** It's a snapshot that points to STATUS/roadmap for history and replaces stale lines; never append a log.
+- **Fixed sections:**
+  - Now (what is in flight: branches, delegate thread ids, background runs);
+  - Last done;
+  - Next steps (ordered);
+  - Open decisions for the owner;
+  - Gotchas learned (things that cost time);
+  - Builds (paths, dates).
+- **A new chat starts with:**
+  > Read docs/ORCHESTRATION.md and docs/HANDOFF-<line>.md (and only what they point to), then continue from "Next steps". Reply to the owner in Arabic.
+- When the owner says the chat is getting long, or you notice it is: refresh the handoff, commit it, and tell the owner it's safe to open a new chat.

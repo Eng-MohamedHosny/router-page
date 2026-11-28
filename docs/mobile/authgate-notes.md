@@ -45,3 +45,14 @@ All four are registered on the control port (`18609`) for `/stats` and `/rotate?
 1. In `onReceivedHttpAuthRequest(host, realm)` (for router hosts, not proxy 407): call `proxy.noteAuthChallenge(host)` before answering.
 2. On every answer path (auto sign-in, manual dialog, "allow and update"): call `proxy.armAuth(host)` **before** `handler.proceed(user, pass)`.
 3. On tab close, Forget, router switch, wrong-password outcome, or session wipe: call `proxy.disarmAuth(host)` and `proxy.closeTunnels(host)`.
+
+## Router-switch wipe fix (§5 / §18)
+- Previously, switching routers inside a tab while other tabs were open wiped only the **new** host (`WipeScope.Host` on `next`), leaving the **previous** router's cookies and WebStorage behind.
+- `SessionIsolation.kt` now exposes `wipeForOpen(next, previous, others)` (`OpenWipePlan.Everything` / `OpenWipePlan.Hosts`), and `RouterSessions.kt` tracks `lastOpened` per `RouterSession`:
+  - When no other tab is open, runs the full wipe (`Wipes.everything`).
+  - When other tabs are open, wipes the previous host (unless still open in another tab) **and** the new host (unless the same saved router is shared with another tab), deduplicating same-host switches and calling `httpAuth.disarm(host)` (`disarmAuth` + `closeTunnels`), cookie expiry, and `WebStorage.deleteOrigin` (including non-default ports).
+- Covered by `session/SessionIsolationTest.kt` (8 JVM tests).
+
+## Instrumented Verification (`rp-api24`, `-writable-system`, WebView 113, `directDial=true`)
+- `AuthGateFlowTest`: **8 / 8 PASS** (217.4 s) — Basic/Digest over https & plain http, wrong-password one-attempt + manual recovery, keep-alive `GET /` then `/admin` (`18608`), alternate port (`18610`), and explicit `http://` → `307` → `https://` redirect landing on a 401 (`18603`).
+- `SignInFlowTest`: **11 / 11 PASS** (156.1 s).

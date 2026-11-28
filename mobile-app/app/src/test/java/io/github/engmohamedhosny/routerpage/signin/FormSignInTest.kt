@@ -369,6 +369,22 @@ class FormSignInTest {
     }
 
     @Test
+    fun aTimedOutFirstProbeDoesNotSkipAKnownModel() {
+        val h = Harness()
+        h.page.probes["huawei-hg531"] = {
+            // JSON null simulates evaluate() returning null (timeout) past detectWindowMs (2500 ms)
+            if (h.clock.now < 3_000L) "null" else "\"ok\""
+        }
+        h.page.passwordBox = { "true" }
+        val signIn = h.open()
+        h.page.onSubmit = { h.navigate(signIn, "$HTTPS/html/content.html") }
+        run(h, signIn)
+
+        assertEquals(SignInOutcome.Success, h.outcome)
+        assertEquals(0, h.count<SignInEvent.NotSupported>())
+    }
+
+    @Test
     fun anErrorPageOrAnotherHostDoesNotUseUpTheSearch() {
         val h = Harness()
         val signIn = hg531(h)

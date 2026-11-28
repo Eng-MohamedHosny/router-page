@@ -195,6 +195,7 @@ class SignInOrchestrator(
         var starting = false
         var candidate: String? = null
         var candidateAt = 0L
+        var probed = false
         while (!used) {
             val current = routerOrigin(address) ?: return null
             if (current != origin) {
@@ -202,11 +203,13 @@ class SignInOrchestrator(
                 models = deps.models.forOrigin(current.toString())
                 since = deps.clock()
                 candidate = null
+                probed = false
             }
             var waiting = false
+            var timedOut = false
             for (model in models) {
                 if (model.generic) {
-                    if (waiting) {
+                    if (waiting || timedOut) {
                         candidate = null
                         continue
                     }
@@ -214,6 +217,10 @@ class SignInOrchestrator(
                 }
                 val value = evaluate(model.probeScript)
                 if (used) return null
+                if (value == null) {
+                    timedOut = true
+                    continue
+                }
                 if (model.generic) {
                     when (val seen = GenericForm.readProbe(value)) {
                         FormProbe.Captcha -> {
@@ -241,10 +248,14 @@ class SignInOrchestrator(
                 }
             }
             val now = deps.clock()
+            if (!timedOut && !probed) {
+                probed = true
+                since = now
+            }
             // a form seen once gets time for its second look (but one that keeps changing not forever)
             val confirming = candidate != null && now - since < timings.detectWindowMs + 4 * timings.genericGapMs
             if (now - started >= timings.detectMaxMs ||
-                (!starting && !confirming && now - since >= timings.detectWindowMs)
+                (probed && !starting && !confirming && now - since >= timings.detectWindowMs)
             ) {
                 break
             }

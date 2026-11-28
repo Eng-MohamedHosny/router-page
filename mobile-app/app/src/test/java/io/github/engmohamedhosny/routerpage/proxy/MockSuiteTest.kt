@@ -76,7 +76,10 @@ class MockSuiteTest {
         assertEquals("Basic realm=\"Mock Router\"", challenge.head.first("WWW-Authenticate"))
         assertNull("the router's 401 is not the proxy's", challenge.head.first("Proxy-Authenticate"))
         assertNull(challenge.head.first(ProxyError.HEADER))
+        assertTrue("plain-http 401 self-registers the auth gate (plan §18)", client.proxy.isAuthGated("127.0.0.1"))
 
+        // Once the session authorizes the host, the credential passes through untouched.
+        client.proxy.armAuth("127.0.0.1")
         val answered = fetch("/login-basic", headers = "Authorization: Basic cm9vdDpyb290\r\n")
         assertEquals("Basic cm9vdDpyb290", answered.body)
     }
@@ -85,7 +88,9 @@ class MockSuiteTest {
     fun `Digest 401 and the answer pass through untouched`() {
         val challenge = fetch("/login-digest")
         assertEquals(MockRouter.DIGEST_CHALLENGE, challenge.head.first("WWW-Authenticate"))
+        assertTrue("plain-http Digest 401 self-registers the auth gate (plan §18)", client.proxy.isAuthGated("127.0.0.1"))
 
+        client.proxy.armAuth("127.0.0.1")
         val digest = "Digest username=\"admin\", realm=\"Mock Router\", nonce=\"n-1\", uri=\"/login-digest\", " +
             "qop=auth, nc=00000001, cnonce=\"c\", response=\"0123456789abcdef0123456789abcdef\""
         assertEquals(digest, fetch("/login-digest", headers = "Authorization: $digest\r\n").body)

@@ -49,7 +49,7 @@ Done:
   Debug and release builds pass. New snapshots `m1b_splash_df_first_frame_*`.
 
 Verified on Revyl (2026-11-28, cloud Android emulator, 1080x2400, 8 GB, software GL; build `p3d-polish-262e345-debug`):
-- Splash DF at normal speed, 3 recordings (fresh install): the glass card is on screen from the first app frame
+- Splash DF at normal speed (`p3d/splash-df-revyl.mp4`), 3 recordings (fresh install): the glass card is on screen from the first app frame
   (no blank gap after the system splash), the router lands into the card in 3/3, then onboarding. On this slow
   emulator the blob phase runs ~3 s because of the 50 ms step cap; that is the intended trade (no skipped flight).
 - Start page: drag rotates the 3D router both ways, smooth; 512 px textures look unchanged.

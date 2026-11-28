@@ -2,3 +2,6 @@ gradlew text eol=lf
 *.sh text eol=lf
 *.bat text eol=crlf
 *.jar binary
+app/src/main/assets/r3d/*.js text eol=lf
+app/src/main/assets/r3d/*.html text eol=lf
+app/src/main/assets/r3d/*.glb binary

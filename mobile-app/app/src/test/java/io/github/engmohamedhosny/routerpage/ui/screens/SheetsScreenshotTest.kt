@@ -18,8 +18,10 @@ import io.github.engmohamedhosny.routerpage.ui.screens.common.MockRouterPageBack
 import io.github.engmohamedhosny.routerpage.ui.screens.common.TopBarBadge
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.BrowserMenuSheet
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.BrowserMenuSheetState
+import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsRow
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsSheet
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsSheetState
+import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsValueTone
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.FindOnPageBar
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.FindOnPageBarState
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
@@ -127,6 +129,28 @@ class SheetsScreenshotTest {
         SheetBackdropFrame(menuHighlighted = false) {
             DiagnosticsSheet(
                 state = DiagnosticsSheetState(),
+                onCopyDiagnostics = {},
+            )
+        }
+    }
+
+    /** A certificate name longer than the sheet: it wraps, and the label stays on one line. */
+    @Test
+    fun sheets_diagnostics_long_values() = capture("sheets_diagnostics_long", ThemeMode.Light) {
+        SheetBackdropFrame(menuHighlighted = false) {
+            DiagnosticsSheet(
+                state = DiagnosticsSheetState(
+                    rows = listOf(
+                        DiagnosticsRow("TLS version", "TLS 1.0", DiagnosticsValueTone.Warn),
+                        DiagnosticsRow("Cipher", "ECDHE_RSA_WITH_AES_256_CBC_SHA384"),
+                        DiagnosticsRow(
+                            "Issued to",
+                            "CN=HG531 V1.home.gateway,OU=Home Gateway Product Line,O=Huawei Technologies,C=CN",
+                        ),
+                        DiagnosticsRow("Secure renegotiation", "No", DiagnosticsValueTone.Warn),
+                        DiagnosticsRow("Network", "Wi-Fi network with a rather long name · VPN on"),
+                    ),
+                ),
                 onCopyDiagnostics = {},
             )
         }

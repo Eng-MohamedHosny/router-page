@@ -25,6 +25,9 @@ sealed interface RouterToast {
     data object WrongPassword : RouterToast
 
     data class Answered(val routerName: String, val millis: Long) : RouterToast
+
+    /** Anything the boards have no toast of their own for. */
+    data class Message(val text: String, val warn: Boolean = false) : RouterToast
 }
 
 /** Toasts stacked at the bottom, 16 dp from the sides and 24 dp up. */
@@ -61,5 +64,6 @@ private fun Toast(toast: RouterToast, onEdit: () -> Unit) {
         )
         is RouterToast.Answered ->
             BoardToast(stringResource(R.string.sa_toast_answered, toast.routerName, toast.millis), p.ok)
+        is RouterToast.Message -> BoardToast(toast.text, if (toast.warn) p.warn else p.ok)
     }
 }

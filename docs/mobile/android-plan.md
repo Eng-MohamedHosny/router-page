@@ -328,3 +328,36 @@ mobile-app/
 - **§11:**
   - Developer verification reaches Egypt and direct APK installs in the global rollout that starts January 2027 (API 26+ certified devices). adb installs are exempt.
   - The free Limited Distribution account (50 devices) doesn't fit GitHub Releases. **The owner should open a Google Play Console account ($25 once)**, which registers both Play and off-Play apps.
+
+## 18. HTTP auth cache gate (debate round 3, AGREED 2026-11-28)
+**Problem:** Chromium's in-memory HttpAuthCache keeps Basic/Digest credentials after the session wipe or Forget, so a reopened 401 router gets the old credentials with no challenge, bypassing §7.
+
+**Rejected:** WebView Multi-Profile. A profile loaded in the process can't be deleted (`kInUse`), so every open would leak RAM; it also needs WebView ≥ 119 multi-process (not API 24–25) and breaks the CookieManager/WebStorage/popup defaults.
+
+**The fix, one mechanism for API 24–37, in the proxy:**
+- **Two sets, in memory only:**
+  - `hostsWithAuthCache` holds the hosts that challenged in this process. The app reports a host in `onReceivedHttpAuthRequest` before answering; the plain-http forward path also self-registers on `401` + `WWW-Authenticate: Basic|Digest`.
+  - `authArmed` holds the hosts the current session has authorized.
+  - Both are keyed by the **canonical bare host**: lowercase, no port, IPv6 without brackets.
+- **Arming:** every answer path (auto sign-in, the manual dialog including after a wrong-password disarm, "allow and update") calls `proxy.armAuth(host)` BEFORE `handler.proceed`.
+- **Disarming:** clear the host from `authArmed` and call `proxy.closeTunnels(host)` (active + idle, every port) on any of:
+  - closing the tab;
+  - Forget;
+  - switching routers;
+  - a wrong-password outcome;
+  - a session wipe.
+- **Fast path, unchanged:** a host not in `hostsWithAuthCache`, or armed, gets a raw MITM pipe. HG531/ZyXEL form logins never touch the codec.
+- **Unarmed 401 hosts:**
+  - Strip `Authorization` only when its scheme is `Basic`/`Digest`; Bearer and other schemes pass.
+  - Plain http does this in `ForwardHandler`.
+  - On https, the decrypted legs go through `HttpFraming` for EVERY request on the connection.
+  - Strip existing `Connection`/`Keep-Alive` tokens and inject `Connection: close` on the request and on the final non-1xx response. Requests with `Upgrade` don't get it on the request, and `101` hands off to the raw pipe.
+- **Why it works:** the router sees no credentials and answers 401. Chromium evicts the rejected cached identity (`InvalidateRejectedAuthFromCache`) and calls `onReceivedHttpAuthRequest`, so §7 applies again.
+- **Tests:**
+  - JVM: the strip rules (Bearer kept, case/whitespace), per-request inspection on keep-alive, `closeTunnels`, the arming order.
+  - Instrumented, on the mock Basic + Digest routers over http and https, API 24 + 36:
+    - right password → close/Forget → reopen gets a fresh challenge;
+    - keep-alive `GET /` then `/admin`;
+    - http→https redirect landing on a 401;
+    - a non-standard port;
+    - a wrong password is still exactly one attempt.

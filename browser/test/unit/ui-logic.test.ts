@@ -130,10 +130,32 @@ describe('shortcuts', () => {
     expect(key('KeyW', { control: true })).toBe('closeTab');
     expect(key('ArrowLeft', { alt: true })).toBe('back');
     expect(key('Digit0', { control: true })).toBe('zoomReset');
+    expect(key('Tab', { control: true })).toBe('nextTab');
     expect(key('Tab', { control: true, shift: true })).toBe('previousTab');
+    for (let n = 1; n <= 8; n++) {
+      expect(key(`Digit${n}`, { control: true })).toBe(`selectTab${n}`);
+      expect(key(`Numpad${n}`, { control: true })).toBe(`selectTab${n}`);
+    }
+    expect(key('Digit3', { control: true }, '٣')).toBe('selectTab3');
+    expect(key('Digit9', { control: true })).toBe('selectLastTab');
+    expect(key('Numpad9', { control: true })).toBe('selectLastTab');
+    expect(key('PageUp', { control: true, shift: true })).toBe('moveTabLeft');
+    expect(key('PageDown', { control: true, shift: true })).toBe('moveTabRight');
+    expect(key('Numpad9', { control: true, shift: true }, 'PageUp')).toBe('moveTabLeft');
+    expect(key('Numpad3', { control: true, shift: true }, 'PageDown')).toBe('moveTabRight');
   });
   it('ignores typing, AltGr and key-up', () => {
     expect(key('KeyT')).toBeNull();
+    expect(key('Digit1')).toBeNull();
+    expect(key('Digit9')).toBeNull();
+    expect(key('PageUp')).toBeNull();
+    expect(key('PageDown')).toBeNull();
+    expect(key('Digit1', { shift: true }, '!')).toBeNull();
+    expect(key('Digit1', { control: true, shift: true })).toBeNull();
+    expect(key('Digit1', { alt: true })).toBeNull();
+    expect(key('Digit1', { control: true, alt: true })).toBeNull();
+    expect(key('PageUp', { control: true })).toBeNull();
+    expect(key('PageDown', { control: true })).toBeNull();
     expect(key('KeyC', { control: true })).toBeNull();
     expect(key('KeyT', { control: true, alt: true })).toBeNull();
     expect(key('Delete')).toBeNull();

@@ -18,6 +18,17 @@ export type Shortcut =
   | 'closeTab'
   | 'nextTab'
   | 'previousTab'
+  | 'selectTab1'
+  | 'selectTab2'
+  | 'selectTab3'
+  | 'selectTab4'
+  | 'selectTab5'
+  | 'selectTab6'
+  | 'selectTab7'
+  | 'selectTab8'
+  | 'selectLastTab'
+  | 'moveTabLeft'
+  | 'moveTabRight'
   | 'showRouters'
   | 'addRouter'
   | 'focusAddress'
@@ -53,15 +64,44 @@ export function matchShortcut(input: KeyInput): Shortcut | null {
     if (input.key === 'F12') return 'devtools';
     return null;
   }
-  if (code === 'Tab') return shift ? 'previousTab' : 'nextTab';
+  if (code === 'Tab' || input.key === 'Tab') return shift ? 'previousTab' : 'nextTab';
   if (shift) {
     if (code === 'KeyO') return 'showRouters';
     if (code === 'Delete' || input.key === 'Delete') return 'clearData';
     if (code === 'KeyI') return 'devtools';
     if (code === 'Equal') return 'zoomIn'; // Ctrl+"+" on a US layout
+    if (code === 'PageUp' || input.key === 'PageUp') return 'moveTabLeft';
+    if (code === 'PageDown' || input.key === 'PageDown') return 'moveTabRight';
     return null;
   }
   switch (code) {
+    case 'Digit1':
+    case 'Numpad1':
+      return 'selectTab1';
+    case 'Digit2':
+    case 'Numpad2':
+      return 'selectTab2';
+    case 'Digit3':
+    case 'Numpad3':
+      return 'selectTab3';
+    case 'Digit4':
+    case 'Numpad4':
+      return 'selectTab4';
+    case 'Digit5':
+    case 'Numpad5':
+      return 'selectTab5';
+    case 'Digit6':
+    case 'Numpad6':
+      return 'selectTab6';
+    case 'Digit7':
+    case 'Numpad7':
+      return 'selectTab7';
+    case 'Digit8':
+    case 'Numpad8':
+      return 'selectTab8';
+    case 'Digit9':
+    case 'Numpad9':
+      return 'selectLastTab';
     case 'KeyT':
       return 'newTab';
     case 'KeyW':

@@ -696,6 +696,23 @@ export class AppWindow {
     this.activate(this.tabs[(i + step + this.tabs.length) % this.tabs.length]!.id);
   }
 
+  private selectTab(index: number): void {
+    const tab = this.tabs[index];
+    if (tab && tab.id !== this.activeId) this.activate(tab.id);
+  }
+
+  private selectLastTab(): void {
+    const tab = this.tabs.at(-1);
+    if (tab && tab.id !== this.activeId) this.activate(tab.id);
+  }
+
+  private shiftTab(step: -1 | 1): void {
+    const from = this.tabs.findIndex((t) => t.id === this.activeId);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= this.tabs.length) return;
+    this.moveTab(this.activeId, to);
+  }
+
   // ---------------------------------------------------------------- navigation
 
   private pushEntry(tab: Tab, entry: Entry): void {
@@ -1582,6 +1599,28 @@ export class AppWindow {
         return this.cycleTab(1);
       case 'previousTab':
         return this.cycleTab(-1);
+      case 'selectTab1':
+        return this.selectTab(0);
+      case 'selectTab2':
+        return this.selectTab(1);
+      case 'selectTab3':
+        return this.selectTab(2);
+      case 'selectTab4':
+        return this.selectTab(3);
+      case 'selectTab5':
+        return this.selectTab(4);
+      case 'selectTab6':
+        return this.selectTab(5);
+      case 'selectTab7':
+        return this.selectTab(6);
+      case 'selectTab8':
+        return this.selectTab(7);
+      case 'selectLastTab':
+        return this.selectLastTab();
+      case 'moveTabLeft':
+        return this.shiftTab(-1);
+      case 'moveTabRight':
+        return this.shiftTab(1);
       case 'showRouters':
         return this.showPage('routers');
       case 'addRouter':

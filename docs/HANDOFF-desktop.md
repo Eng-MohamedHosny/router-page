@@ -16,7 +16,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - **WS9:** a PDF.js print preview on both channels, with no site isolation. It's lazy-loaded: +0 MB idle, about +76 MB while open on Legacy.
   - **WS10:** portable zip plus an NSIS `-setup.exe` per channel. Modern and Legacy install side by side, `installKind` shows in About and in the report, and the installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
   - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
-    - **The LinkedIn URL is a guess** (`linkedin.com/in/eng-mohamedhosny`). The owner was asked for the real one; replace it when he answers.
+    - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
 - **Full gate:** running after these merges. Then: Round 7 in STATUS, push `main`, and build to `H:\Side Projects\RouterPage-release`. The dist script appends `<channel>`, so do NOT add `\modern` yourself.
 - **Watch in the gate:** Legacy `ui-window.e2e.ts:529` (tear-off: `torn.views` missing `chrome`) failed once in WS9's run.
 
@@ -31,7 +31,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
 6. The real Win7 test on the owner's 2 GB Pentium (`docs/win7-test.md`), including the Legacy installer.
 
 ## Open decisions for the owner
-- The real LinkedIn URL.
+- None right now.
 
 ## Gotchas learned
 - **The full e2e gate flakes under machine load:**

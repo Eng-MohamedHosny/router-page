@@ -31,7 +31,7 @@ Debate threads:
 - Passwords live in `safeStorage` only. They never go to a renderer or a log, and they're passed as CDP call arguments.
 - Don't run `npm run start:*` on the owner's profile from automation. Use test harness profiles.
 - Never capture the owner's whole screen.
-- Commit locally only; never push unless asked. Commit messages end with the Co-Authored-By line for the model that wrote them.
+- Remote: private repo `https://github.com/Eng-MohamedHosny/router-page` (owner approved, 2026-11-28). Push `main` only (`git push origin main`) after a merge, round or handoff update, so another machine can continue. Never push task branches, never force-push, never make the repo public. Commit messages end with the Co-Authored-By line for the model that wrote them.
 - **Don't raise image licences.** The owner handles them himself, so put no notes in READMEs or builds.
 - Private info (the owner's email) never goes to external services.
 

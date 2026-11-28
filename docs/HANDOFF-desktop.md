@@ -9,7 +9,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
 
 ## Now (in flight)
 - **Running:** nothing.
-- **Remote:** none yet. A private GitHub repo was proposed so work can continue from a server; waiting for the owner's OK before creating or pushing.
+- **Remote:** private `https://github.com/Eng-MohamedHosny/router-page`; push `main` after each handoff update. The owner has another machine linked in T3 Code: open a thread there only when he says so.
 - **Mobile report:** `docs/reports/2026-11-28-zte-h168n-short-body.md`, for the owner to hand to the mobile thread. Android has the same short-body bug in `proxy/ForwardHandler.kt` + `HttpFraming.copyExactly`.
 
 ## Last done
@@ -47,7 +47,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
 
 ## Open decisions for the owner
 - The 4 in roadmap B.
-- The private GitHub repo: name, and whether to push all history (`.git` is ~140 MB).
+
 
 ## Gotchas learned
 - The full e2e gate flakes under machine load:

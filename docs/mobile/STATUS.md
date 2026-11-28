@@ -132,3 +132,4 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Running:**
   - M2-wire (Sonnet): a new launcher `AppActivity` + `ui/app/**`; MainActivity stays a debug activity for the harness. Thread `thread:delegated-task:command%3Amcp%3A8fc059e2-cb3b-4b2d-80d7-942d67df1685%3Adelegate-task%3Ac3c7e6c9-5b8b-4950-9f99-5b1aa318d895`.
   - Neon: the SignInFlowTest fix (cause: the emulator screen was off/locked; a1 passes now).
+- **Owner (2026-11-28):** tab count = option 1 (final). Splash: torn between D (the 3D router + its smooth hand-off) and F (name + icon), so a hybrid **DF** (F opening → D ending) is being built as the default; D/F stay selectable so he can compare on his phone.

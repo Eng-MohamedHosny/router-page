@@ -574,7 +574,14 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
   await ui.page.getByRole('button', { name: 'About', exact: true }).click();
   await expect(address()).toHaveValue('routerpage://settings/about');
   await expect(tour).toHaveCount(0);
-  const runtime = await ui.app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  const runtime = await ui.app.evaluate(({ app }) => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+    installKind: (globalThis as any).__rp.info.installKind as string,
+  }));
+  const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
+  await expect(ui.page.locator('.about-head .card-sub')).toHaveText(`${runtime.version} · ${channelLabel} · ${runtime.installKind}`);
   await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
   await expect(ui.page.locator('.author')).toHaveText('Created by Eng. Mohamed Hosny');
   await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);

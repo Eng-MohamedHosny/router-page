@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readConfig } from './config';
+import { detectInstallKind } from './install-kind';
 import { resolveUserDataDir } from './paths';
 import { CertAuthority } from './ca';
 import { createProxyState } from './proxy/state';
@@ -41,13 +42,26 @@ function log(message: string): void {
 const tuning = decideTuning({ channel, totalMemBytes: os.totalmem(), env: process.env, argv: process.argv });
 applyTuning(app, tuning);
 
-// Portable userData (plan section 11 #6). Unpackaged dev runs keep Electron's default unless asked.
+const exeDir = path.dirname(app.getPath('exe'));
+const installKind = detectInstallKind({
+  exeDir,
+  isPackaged: app.isPackaged,
+  env: process.env,
+});
+
+// Portable vs installed userData (installed uses %APPDATA% per channel; portable stays next to the exe).
+// Unpackaged dev runs keep Electron's default unless ROUTERPAGE_PORTABLE=1 or ROUTERPAGE_USER_DATA is set.
 if (config.userDataOverride) {
   app.setPath('userData', config.userDataOverride);
 } else if (app.isPackaged || process.env.ROUTERPAGE_PORTABLE === '1') {
   app.setPath(
     'userData',
-    resolveUserDataDir({ exeDir: path.dirname(app.getPath('exe')), appDataDir: app.getPath('appData') }),
+    resolveUserDataDir({
+      exeDir,
+      appDataDir: app.getPath('appData'),
+      installKind,
+      channel,
+    }),
   );
 }
 
@@ -55,7 +69,8 @@ const selftest = new SelfTestLog(
   resolveSelfTestLogPath({
     override: process.env.ROUTERPAGE_SELFTEST_LOG || undefined,
     isPackaged: app.isPackaged,
-    exeDir: path.dirname(app.getPath('exe')),
+    installKind,
+    exeDir,
     userDataDir: app.getPath('userData'),
   }),
 );
@@ -63,7 +78,8 @@ const selftest = new SelfTestLog(
 function writeEnvironmentInfo(): void {
   const v = process.versions;
   selftest.raw(`Router Page self-test log - ${new Date().toISOString()}`);
-  selftest.add('app', `Router Page ${app.getVersion()} (${app.isPackaged ? 'packaged' : 'unpackaged'})`);
+  selftest.add('app', `Router Page ${app.getVersion()} (${app.isPackaged ? 'packaged' : 'unpackaged'}, ${installKind})`);
+  selftest.add('install-kind', installKind);
   selftest.add('channel', `${channel}${runtimeMatchesChannel(channel) ? '' : ' (WARNING: this Electron does not match the channel)'}`);
   selftest.add('versions', { electron: v.electron, chromium: v.chrome, node: v.node });
   selftest.add('os', `${os.type()} ${os.release()} ${typeof os.version === 'function' ? os.version() : ''}`.trim());
@@ -229,6 +245,7 @@ async function main(): Promise<void> {
       safeStorage,
       config,
       channel,
+      installKind,
       tuning,
       uiDir,
       preloadDir: path.join(__dirname, '..', 'preload'),
@@ -286,7 +303,7 @@ async function main(): Promise<void> {
       diagnostics,
       proxyPort: proxy.port,
       state: { publicTunnelHosts: state.publicTunnelHosts },
-      info: { channel, tuning, selftestFile: selftest.file, compat: compat.describe(), ui: uiMode },
+      info: { channel, installKind, tuning, selftestFile: selftest.file, compat: compat.describe(), ui: uiMode },
       allowPublicHosts,
     };
   }

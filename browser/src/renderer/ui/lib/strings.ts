@@ -139,7 +139,7 @@ export const S = {
   routersCardSub: (n: number) => `${n} saved. Open, edit, or remove them in My routers.`,
   openMyRouters: 'Open My routers',
   aboutTitle: 'Router Page',
-  aboutVersion: (v: string, ch: string) => `Version ${v} · ${ch} build`,
+  aboutVersion: (v: string, ch: string, kind: string) => `${v} · ${ch} · ${kind}`,
   aboutLead: "A browser for your router's settings page, old or new.",
   aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · ${ch} channel`,
   createdBy: 'Created by Eng. Mohamed Hosny',
@@ -231,7 +231,7 @@ export const S = {
   diagModes: { 'tls-mitm': 'Legacy TLS bridge', 'http-forward': 'Plain HTTP', 'raw-tunnel': 'Direct tunnel', blocked: 'Blocked' },
   diagNetwork: 'This PC',
   diagWifi: 'Network', diagPc: 'PC address', diagGateway: 'Gateway',
-  diagApp: 'App', diagAppLine: (v: string, ch: string, low: boolean, hw: boolean) => `${v} · ${ch}${low ? ' · low-resource' : ''}${hw ? '' : ' · no GPU'}`,
+  diagApp: 'App', diagAppLine: (v: string, ch: string, kind: string, low: boolean, hw: boolean) => `${v} · ${ch} · ${kind}${low ? ' · low-resource' : ''}${hw ? '' : ' · no GPU'}`,
   copyReport: 'Copy report',
   // confirm sign-in
   csAskTitle: (name: string) => `Sign in to ${name}?`,

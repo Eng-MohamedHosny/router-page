@@ -157,7 +157,7 @@ export function settingsScreen(c: Ctx): Node[] {
   const channelName = st.info.channel === 'modern' ? 'Modern' : 'Legacy';
   const about = () => [
     h('div', { class: 'card glass' },
-      iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName)),
+      iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName, st.info.installKind)),
       h('div', { class: 'card-sub', style: { 'margin-top': '12px' } }, S.aboutLead),
       h('div', { class: 'about-versions' }, S.aboutRuntime(st.info.electron, st.info.chromium, channelName))),
     h('div', { class: 'card glass author' },

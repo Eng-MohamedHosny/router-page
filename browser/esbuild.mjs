@@ -65,8 +65,8 @@ writeFileSync(
   `${out}/package.json`,
   JSON.stringify(
     {
-      name: pkg.name,
-      productName: 'Router Page',
+      name: channelId === 'legacy' ? `${pkg.name}-legacy` : pkg.name,
+      productName: channelId === 'legacy' ? 'Router Page (Legacy)' : 'Router Page',
       version: pkg.version,
       description: pkg.description,
       license: pkg.license,

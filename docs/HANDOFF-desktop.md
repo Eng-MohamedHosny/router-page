@@ -18,9 +18,9 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
   - both portable and installer;
   - add the Legacy print preview;
   - keep the 3D hero spin as it is.
-  - Auto-logout: the owner didn't understand the question, so I re-explained it; waiting for the answer.
+  - Auto-logout: dropped (it only helps known models, not a general fix).
 - **Remote:** private `https://github.com/Eng-MohamedHosny/router-page`; push `main` after each handoff update. The owner has another machine linked in T3 Code: open a thread there only when he says so.
-- **Mobile report:** `docs/reports/2026-11-28-zte-h168n-short-body.md`, for the owner to hand to the mobile thread. Android has the same short-body bug in `proxy/ForwardHandler.kt` + `HttpFraming.copyExactly`.
+- **Mobile:** a new mobile orchestrator chat, "Router Page: Mobile (Android) app – Chat 2" (`mcp:3c8efd41-dba2-4596-9067-5135db85d5a5`), was launched 2026-11-28 to recover from the old 790k-context chat and to fix the ZTE short-body bug from `docs/reports/2026-11-28-zte-h168n-short-body.md`.
 
 ## Last done
 - **Round 6 / WS8:** ZTE ZXHN H168N `net error -354` (`ERR_CONTENT_LENGTH_MISMATCH`).
@@ -56,7 +56,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
    - optional signing.
 
 ## Open decisions for the owner
-- Auto-logout on close (roadmap B, first item), re-explained 2026-11-28.
+- None right now.
 
 
 ## Gotchas learned

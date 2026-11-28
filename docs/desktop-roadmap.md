@@ -52,7 +52,7 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
   - [x] **ZTE ZXHN H168N** (tester, 2026-11-28): http://192.168.1.1 never opens, wrong "Can't reach" screen, `net error -354` (ERR_CONTENT_LENGTH_MISMATCH, short body). Fix merged (WS8, Round 6): lenient http-forward, https fallback, "page arrived broken" screen. **Confirmed by the tester on the real router: page opens, auto sign-in works.** Report for mobile: `docs/reports/2026-11-28-zte-h168n-short-body.md`.
 
 ### B. Owner decisions still open (ask, don't assume)
-- [ ] Auto-logout on tab/app close for single-session routers such as ZyXEL (avoids "already in use"). The owner asked what this means; explained 2026-11-28, waiting for the answer.
+- [x] ~~Auto-logout on tab/app close for single-session routers~~: **dropped by the owner** (2026-11-28). It would only work for known models (ZyXEL, HG531), not as a general fix.
 - [x] 3D hero: **keep the current full spin** (owner, 2026-11-28).
 - [x] Legacy print preview: **add it** (owner, 2026-11-28), but without turning site isolation back on. In progress: WS9 (Neon).
 - [x] Final distribution: **both portable zip and installer**, per channel (owner, 2026-11-28). In progress: WS10 (Neon).

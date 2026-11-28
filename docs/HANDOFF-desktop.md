@@ -19,8 +19,11 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
 - **Overnight 2026-11-28 (Linux box, owner asleep, asked to finish everything possible):**
   - The new desktop debate thread on Linux is `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`. Auto-update design AGREED, see `docs/auto-update-design.md`. Reuse this thread for future desktop debates.
-  - **WS12** (Arabic UI + RTL + language setting) is running with Neon in a worktree: `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Adbc0b1f9-4633-48b4-b1df-03697084a831`.
-  - Plan: once the debate says AGREED, WS13 (auto-update) is implemented by Neon. After that, review + merge + typecheck/unit + push. The Windows gate stays pending.
+  - **WS12 is MERGED on main:** Arabic UI + RTL + Settings → Language (System/English/العربية).
+    - Neon hit its quota mid-task; Opus finished the CSS, tests and review.
+    - On Linux: typecheck OK, unit 454/457 (only `ci-guard` fails, as expected), and esbuild builds both channels.
+    - Still needs a Windows visual check of RTL (chrome tab strip, popovers, tear-off, print preview, the Arabic font on Win7) and the e2e gate (e2e selectors may depend on English text).
+  - **Next: WS13 auto-update**, implemented by Neon per `docs/auto-update-design.md` (once Neon's quota resets).
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
   - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).

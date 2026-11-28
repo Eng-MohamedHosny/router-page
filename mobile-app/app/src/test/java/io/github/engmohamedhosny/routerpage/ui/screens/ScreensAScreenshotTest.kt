@@ -210,4 +210,12 @@ class ScreensAScreenshotTest(private val mode: ThemeMode) {
     @Test
     @Config(qualifiers = "w320dp-h712dp-xhdpi")
     fun splashFEnd() = splash(SplashConcept.F, 0.93f, "m1b_splash_f_end")
+
+    // the owner's mix, at a real phone's size so that it compares with the start page
+
+    @Test
+    fun splashDFMiddle() = shot("m1b_splash_df_mid") { SplashFrame(SplashConcept.DF, { 0.5f }) }
+
+    @Test
+    fun splashDFEnd() = shot("m1b_splash_df_end") { SplashFrame(SplashConcept.DF, { 0.93f }) }
 }

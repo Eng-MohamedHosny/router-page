@@ -1,5 +1,6 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.start
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -107,6 +109,8 @@ data class StartUiState(
     val address: String = "",
     val chips: List<AddressChip> = emptyList(),
     val routers: List<StartRouter> = emptyList(),
+    /** The router on top of the card (Settings › Appearance). */
+    @param:DrawableRes val hero: Int = HeroRouterImage,
 )
 
 @Immutable
@@ -134,6 +138,55 @@ private class StartSizes(
     val buttonHeight: Dp,
 )
 
+/**
+ * Where the start page draws its router: the splash lands on exactly this rect. All from the top of
+ * the page; [cardTop] is below the status bar.
+ */
+data class StartHeroSpec(
+    /** the card's top: the 56 dp bar, its 1 dp line and the page's top padding */
+    val cardTop: Dp,
+    val cardSide: Dp,
+    val cardPadTop: Dp,
+    val cardMaxWidth: Dp,
+    /** the hero's top, relative to [cardTop] (negative: it stands above the card) */
+    val heroTop: Dp,
+    val heroWidth: Dp,
+    val heroHeight: Dp,
+    /** the glow's centre, relative to [cardTop] */
+    val glowCenter: Dp,
+    val glowWidth: Dp,
+    val glowHeight: Dp,
+)
+
+private fun sizesFor(width: Dp, height: Dp): StartSizes =
+    if (width < 340.dp || height < 680.dp) Small320 else Regular360
+
+/** [StartHeroSpec] of a start page that is [width] x [height], status bar included. */
+fun startHeroSpec(width: Dp, height: Dp): StartHeroSpec {
+    val sizes = sizesFor(width, height)
+    return StartHeroSpec(
+        cardTop = TopBarHeight + sizes.top,
+        cardSide = sizes.cardSide,
+        cardPadTop = sizes.padTop + 1.dp,
+        cardMaxWidth = CardMaxWidth,
+        heroTop = sizes.heroTop + 1.dp,
+        heroWidth = sizes.heroWidth,
+        heroHeight = sizes.heroHeight,
+        glowCenter = GlowTop + GlowHeight / 2,
+        glowWidth = GlowWidth,
+        glowHeight = GlowHeight,
+    )
+}
+
+/** Test tag of the hero picture. */
+const val START_HERO_TAG = "start-hero"
+
+private val TopBarHeight = 57.dp
+private val CardMaxWidth = 420.dp
+private val GlowTop = (-89).dp
+private val GlowWidth = 340.dp
+private val GlowHeight = 220.dp
+
 private val Regular360 = StartSizes(96.dp, 16.dp, 112.dp, 18.dp, (-86).dp, 300.dp, 190.dp, 28f, 14f, 56.dp, 44.dp)
 private val Small320 = StartSizes(70.dp, 12.dp, 84.dp, 14.dp, (-66).dp, 230.dp, 146.dp, 23f, 13f, 52.dp, 42.dp)
 
@@ -146,7 +199,7 @@ fun StartScreen(
 ) {
     BoardBackground(modifier = modifier.fillMaxSize(), blobs = screenBlobs(380.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val sizes = if (maxWidth < 340.dp || maxHeight < 680.dp) Small320 else Regular360
+            val sizes = sizesFor(maxWidth, maxHeight)
             Column(
                 Modifier
                     .fillMaxSize()
@@ -165,7 +218,7 @@ fun StartScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val column = Modifier
-                        .widthIn(max = 420.dp)
+                        .widthIn(max = CardMaxWidth)
                         .fillMaxWidth()
                         .padding(horizontal = sizes.cardSide)
                     OpenCard(state, callbacks, sizes, column)
@@ -202,8 +255,8 @@ private fun OpenCard(
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-89).dp)
-                .requiredSize(340.dp, 220.dp)
+                .offset(y = GlowTop)
+                .requiredSize(GlowWidth, GlowHeight)
                 .drawBehind {
                     val radius = size.width / 2f
                     scale(1f, size.height / size.width, pivot = center) {
@@ -219,11 +272,12 @@ private fun OpenCard(
                 },
         )
         RouterPicture(
-            HeroRouterImage,
+            state.hero,
             Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = sizes.heroTop + 1.dp)
                 .requiredSize(sizes.heroWidth, sizes.heroHeight)
+                .testTag(START_HERO_TAG)
                 .semantics { contentDescription = heroLabel },
         )
         Column(

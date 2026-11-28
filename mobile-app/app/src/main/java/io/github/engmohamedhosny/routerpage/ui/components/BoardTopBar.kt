@@ -85,8 +85,7 @@ data class TopBarCallbacks(
 )
 
 /**
- * The light-mode tab-count button (board M3b, the owner picks one). Dark always uses the style of
- * the boards' dark rows.
+ * The light-mode tab-count button (board M3b). Dark always uses the style of the boards' dark rows.
  */
 enum class TabCountVariant {
     /** 1: white glass like the address pill, thin grey edge, dark number. */
@@ -99,7 +98,7 @@ enum class TabCountVariant {
     QuietOutline,
 }
 
-/** The one switch for the owner's pick. */
+/** Final (owner, 2026-11-28): option 1. The others stay for the board comparison snapshots. */
 val DefaultTabCountVariant = TabCountVariant.Mirror
 
 val LocalTabCountVariant = compositionLocalOf { DefaultTabCountVariant }

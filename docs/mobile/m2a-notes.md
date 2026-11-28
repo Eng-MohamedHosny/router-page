@@ -28,11 +28,11 @@ M1 icon and splash are resources: `mipmap-*/ic_launcher*`, `drawable/ic_launcher
 `values*/colors_screens_a.xml`, `values*/themes_screens_a.xml`. The manifest sets `icon`, `roundIcon` and
 `Theme.RouterPage.Splash`.
 
-## The two owner switches
+## The two owner switches (decided 2026-11-28, built in M2-wire)
 
-- Splash concept: `DefaultSplashConcept` in `ui/screens/splash/SplashScreen.kt` (D, E or F; D now).
-- Light tab-count button: `DefaultTabCountVariant` in `ui/components/BoardTopBar.kt`
-  (`Mirror` = option 1 now, `SoftTint` = 2, `QuietOutline` = 3). Dark ignores it.
+- Splash concept: `DefaultSplashConcept` in `ui/screens/splash/SplashScreen.kt` is `DF` (F's opening, D's
+  ending). D and F stay selectable in debug builds (Settings > Appearance).
+- Light tab-count button: option 1 (`Mirror`) is final. Dark ignores it.
 
 ## For the wiring task
 
@@ -77,8 +77,8 @@ launcher icon and splash on top of the previous code. Wiring will add about 153 
    translate 26.4` to `1.66 / 34.1` in `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml`.
 7. **System splash:** no background blobs; the tile shadow is a radial gradient. Android 12+ places the
    "Router Page" wordmark itself (branding area), not exactly 48 dp from the bottom.
-8. **Splash concepts** keep the board's 320x712 positions and play its 4.2 s cycle in 1.4 s. On a 360x800 phone,
-   D's router ends a few dp higher and smaller than the start page's hero, so the hand-off will jump slightly.
+8. **Splash concepts** play the board's 4.2 s cycle in 1.4 s (DF: 1.5 s). D and DF now end on the start page's
+   own geometry (see `m2wire-notes.md`), so the router does not jump; E and F keep the board's positions.
 9. **Text** is rasterised by Android: line rounding differs by under 1 dp, and lines can break differently at a
    hyphen ("Wi-Fi").
 10. **Touch targets** keep the board sizes, some below 48 dp (chips 36, tab ✕ 38, strip ✕ 32, switches 26–28).

@@ -2,6 +2,8 @@ package io.github.engmohamedhosny.routerpage.ui.screens.splash
 
 import android.graphics.BlurMaskFilter
 import android.os.Build
+import android.provider.Settings
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -15,11 +17,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -46,12 +51,16 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.delay
 import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.ui.components.BlobSpec
 import io.github.engmohamedhosny.routerpage.ui.components.BoardBackground
@@ -64,9 +73,11 @@ import io.github.engmohamedhosny.routerpage.ui.components.blurredDiskProfile
 import io.github.engmohamedhosny.routerpage.ui.components.cssShadow
 import io.github.engmohamedhosny.routerpage.ui.components.drawBlurredDisk
 import io.github.engmohamedhosny.routerpage.ui.components.rpStyle
+import io.github.engmohamedhosny.routerpage.ui.screens.start.StartHeroSpec
+import io.github.engmohamedhosny.routerpage.ui.screens.start.startHeroSpec
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
-/** The three splash animations of board M1b; the owner picks one. */
+/** The splash animations of board M1b, and the owner's mix of two of them. */
 enum class SplashConcept {
     /** The router lands in its start-page spot. */
     D,
@@ -76,30 +87,55 @@ enum class SplashConcept {
 
     /** Glass forms the name, then becomes the start card. */
     F,
+
+    /** The owner's pick: F's opening, D's ending. */
+    DF,
 }
 
-/** The one switch for the owner's pick. */
-val DefaultSplashConcept = SplashConcept.D
+/** The one switch for the owner's pick (2026-11-28: D and F combined). */
+val DefaultSplashConcept = SplashConcept.DF
 
 /** The app plays one cycle of the board's 4.2 s loop in this time. */
 const val SPLASH_MILLIS = 1400
 
+/** DF has the most to show. */
+const val SPLASH_DF_MILLIS = 1500
+
+/** How long the end state stays when the phone has animations turned off. */
+private const val REDUCED_MOTION_MILLIS = 300L
+
+/** Test tag of the router that lands on the start page's hero. */
+const val SPLASH_HERO_TAG = "splash-hero"
+
 private const val BOARD_CYCLE_SECONDS = 4.2f
 
-/** Plays [concept] once and calls [onFinished]. */
+/**
+ * Plays [concept] once and calls [onFinished]. With animations turned off in the system settings it
+ * shows the end state instead (the board's reduced-motion rule).
+ *
+ * @param hero the start page's router, which D and DF land on
+ */
 @Composable
 fun SplashScreen(
     modifier: Modifier = Modifier,
     concept: SplashConcept = DefaultSplashConcept,
+    @DrawableRes hero: Int = HeroRouterImage,
     onFinished: () -> Unit = {},
 ) {
-    val time = remember(concept) { Animatable(0f) }
+    val resolver = LocalContext.current.contentResolver
+    val reduced = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val time = remember(concept) { Animatable(if (reduced) 1f else 0f) }
     val finished = rememberUpdatedState(onFinished)
     LaunchedEffect(concept) {
-        time.animateTo(1f, tween(SPLASH_MILLIS, easing = LinearEasing))
+        if (reduced) {
+            delay(REDUCED_MOTION_MILLIS)
+        } else {
+            val millis = if (concept == SplashConcept.DF) SPLASH_DF_MILLIS else SPLASH_MILLIS
+            time.animateTo(1f, tween(millis, easing = LinearEasing))
+        }
         finished.value()
     }
-    SplashFrame(concept, { time.value }, modifier)
+    SplashFrame(concept, { time.value }, modifier, hero)
 }
 
 /** One moment of [concept]; [time] runs from 0 to 1 over the board's cycle. */
@@ -108,6 +144,7 @@ fun SplashFrame(
     concept: SplashConcept,
     time: () -> Float,
     modifier: Modifier = Modifier,
+    @DrawableRes hero: Int = HeroRouterImage,
 ) {
     val colors = splashColors()
     val name = stringResource(R.string.app_name)
@@ -115,9 +152,10 @@ fun SplashFrame(
         .fillMaxSize()
         .semantics { contentDescription = name }
     when (concept) {
-        SplashConcept.D -> RouterLands(time, colors, root)
+        SplashConcept.D -> RouterLands(time, colors, hero, root)
         SplashConcept.E -> LineDrawsBrowser(time, colors, root)
         SplashConcept.F -> GlassBecomesCard(time, colors, root)
+        SplashConcept.DF -> GlassLandsRouter(time, colors, hero, root)
     }
 }
 
@@ -268,12 +306,14 @@ private fun SkeletonText(time: () -> Float, colors: SplashColors) {
 
 /** The skeleton start-page top bar: the address pill and the tab-count square. */
 @Composable
-private fun SkeletonBar(colors: SplashColors, modifier: Modifier) {
+private fun SkeletonBar(colors: SplashColors, modifier: Modifier, topInset: Dp = 0.dp) {
     val p = RouterPageTheme.palette
     Column(
         modifier
             .fillMaxWidth()
-            .background(p.toolbar),
+            .background(p.toolbar)
+            // under the status bar, like the real one
+            .padding(top = topInset),
     ) {
         Row(
             Modifier
@@ -338,13 +378,14 @@ private fun SkeletonCard(
     height: Dp,
     paddingTop: Dp,
     modifier: Modifier,
+    side: Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {
     val p = RouterPageTheme.palette
     val shape = RoundedCornerShape(28.dp)
     Column(
         modifier = Modifier
-            .padding(start = 14.dp, end = 14.dp, top = top)
+            .padding(start = side, end = side, top = top)
             .then(modifier)
             .fillMaxWidth()
             .height(height)
@@ -359,69 +400,115 @@ private fun SkeletonCard(
     }
 }
 
+// ------------------------------------------------------------------ the router landing
+
+/** Board D's router before it moves: its centre and the height of its picture (170 x 1.25). */
+private val LandFromCenter = 351.dp
+private val LandFromHeight = 212.5.dp
+
+/** Board D's glow before it moves. */
+private val GlowFromCenter = 356.dp
+private val GlowFromWidth = 300.dp
+private val GlowFromHeight = 240.dp
+
+@Composable
+private fun statusBarHeight(): Dp = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+
+/**
+ * The glow and the router, moving from board D's pose to the exact rect of the start page's hero
+ * ([progress] 0 to 1), so that the hand-off does not jump.
+ *
+ * @param rise D's first slide up, in dp
+ */
+@Composable
+private fun BoxScope.LandingRouter(
+    @DrawableRes hero: Int,
+    spec: StartHeroSpec,
+    statusBar: Dp,
+    alpha: () -> Float,
+    progress: () -> Float,
+    rise: () -> Float = { 0f },
+) {
+    val glow = RouterPageTheme.palette.glow
+    val cardTop = statusBar + spec.cardTop
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val p = progress()
+                val width = lerp(GlowFromWidth.toPx(), spec.glowWidth.toPx(), p)
+                val height = lerp(GlowFromHeight.toPx(), spec.glowHeight.toPx(), p)
+                val from = (statusBar + GlowFromCenter).toPx() + rise().dp.toPx()
+                val centre = Offset(size.width / 2f, lerp(from, (cardTop + spec.glowCenter).toPx(), p))
+                scale(1f, height / width, pivot = centre) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(glow, glow.copy(alpha = 0f)),
+                            center = centre,
+                            radius = width / 2f,
+                        ),
+                        radius = width / 2f,
+                        center = centre,
+                        alpha = alpha(),
+                    )
+                }
+            },
+    )
+    val endTop = cardTop + spec.heroTop
+    val endCentre = endTop + spec.heroHeight / 2
+    val startScale = LandFromHeight / spec.heroHeight
+    // TODO(plan §8): turntable frames of the router instead of the still
+    RouterPicture(
+        hero,
+        Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = endTop)
+            .requiredSize(spec.heroWidth, spec.heroHeight)
+            .graphicsLayer {
+                val p = progress()
+                this.alpha = alpha()
+                translationY = lerp((statusBar + LandFromCenter - endCentre).toPx(), 0f, p) + rise().dp.toPx()
+                scaleX = lerp(startScale, 1f, p)
+                scaleY = scaleX
+            }
+            .testTag(SPLASH_HERO_TAG),
+    )
+}
+
 // ------------------------------------------------------------------ D
 
 @Composable
-private fun RouterLands(time: () -> Float, colors: SplashColors, modifier: Modifier) {
+private fun RouterLands(time: () -> Float, colors: SplashColors, @DrawableRes hero: Int, modifier: Modifier) {
     BoardBackground(modifier, blobs(colors.blobA, colors.blobB)) {
-        SkeletonBar(colors, Modifier.enter(time, 0.50f, 0.62f, dy = -8f))
-        SkeletonCard(
-            top = 200.dp,
-            height = 270.dp,
-            paddingTop = 92.dp,
-            modifier = Modifier.enter(time, 0.52f, 0.66f, dy = 24f, fromScale = 0.97f, easing = Settle),
-        ) {
-            SkeletonText(time, colors)
-            SkeletonField()
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val spec = startHeroSpec(maxWidth, maxHeight)
+            val statusBar = statusBarHeight()
+            val cardTop = statusBar + spec.cardTop
+            SkeletonBar(colors, Modifier.enter(time, 0.50f, 0.62f, dy = -8f), topInset = statusBar)
+            SkeletonCard(
+                top = cardTop,
+                height = 270.dp,
+                paddingTop = spec.cardPadTop - 1.dp,
+                modifier = Modifier.enter(time, 0.52f, 0.66f, dy = 24f, fromScale = 0.97f, easing = Settle),
+                side = spec.cardSide,
+            ) {
+                SkeletonText(time, colors)
+                SkeletonField()
+            }
+            SkeletonStrip(
+                Modifier
+                    .padding(top = cardTop + 290.dp)
+                    .enter(time, 0.60f, 0.74f, dy = 16f),
+            )
+            LandingRouter(
+                hero = hero,
+                spec = spec,
+                statusBar = statusBar,
+                alpha = { at(time(), Land, 0f to 0f, 0.22f to 1f) },
+                progress = { at(time(), Land, 0.40f to 0f, 0.62f to 1f) },
+                rise = { at(time(), Land, 0f to 40f, 0.22f to 0f) },
+            )
         }
-        SkeletonStrip(
-            Modifier
-                .padding(top = 490.dp)
-                .enter(time, 0.60f, 0.74f, dy = 16f),
-        )
-        // the glow follows the router up
-        Box(
-            Modifier
-                .padding(start = 10.dp, end = 10.dp, top = 236.dp)
-                .fillMaxWidth()
-                .height(240.dp)
-                .graphicsLayer {
-                    val t = time()
-                    alpha = at(t, Ease, 0f to 0f, 0.22f to 1f, 0.40f to 1f, 0.62f to 0.6f)
-                    val move = at(t, Ease, 0f to 0f, 0.62f to 1f)
-                    translationY = (-196).dp.toPx() * move
-                    scaleX = lerp(1f, 0.8f, move)
-                    scaleY = scaleX
-                }
-                .drawBehind {
-                    val radius = size.width / 2f
-                    scale(1f, size.height / size.width, pivot = center) {
-                        drawCircle(
-                            Brush.radialGradient(
-                                listOf(colors.glow, colors.glow.copy(alpha = 0f)),
-                                center = center,
-                                radius = radius,
-                            ),
-                            radius = radius,
-                        )
-                    }
-                },
-        )
-        // TODO(plan §8): turntable frames of the router instead of the still
-        RouterPicture(
-            HeroRouterImage,
-            Modifier
-                .padding(start = 30.dp, end = 30.dp, top = 266.dp)
-                .fillMaxWidth()
-                .height(170.dp)
-                .graphicsLayer {
-                    val t = time()
-                    alpha = at(t, Land, 0f to 0f, 0.22f to 1f)
-                    translationY = at(t, Land, 0f to 40f, 0.22f to 0f, 0.40f to 0f, 0.62f to -196f).dp.toPx()
-                    scaleX = at(t, Land, 0f to 1.25f, 0.40f to 1.25f, 0.62f to 0.8f)
-                    scaleY = scaleX
-                },
-        )
     }
 }
 
@@ -533,47 +620,52 @@ private fun glowPaint(color: Color, cssBlurPx: Float) =
         )
     }
 
-// ------------------------------------------------------------------ F
+// ------------------------------------------------------------------ F and DF
+
+/** F's two blobs, which swell in, the second 0.15 s behind. */
+@Composable
+private fun FormingBlobs(time: () -> Float, colors: SplashColors) {
+    val profileA = remember { blurredDiskProfile(180f, 60f) }
+    val profileB = remember { blurredDiskProfile(160f, 70f) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                fun blob(t: Float, centerX: Float, centerY: Float, radius: Float, sigma: Float, color: Color, profile: FloatArray) {
+                    val progress = at(t, Ease, 0f to 0f, 0.30f to 1f)
+                    val grow = lerp(0.6f, 1f, progress)
+                    drawBlurredDisk(
+                        Offset(centerX, centerY),
+                        radius.dp.toPx() * grow,
+                        sigma.dp.toPx() * grow,
+                        color.copy(alpha = color.alpha * progress),
+                        profile,
+                    )
+                }
+                val t = time()
+                // A: 360 dp at left -140, top 340; B: 320 dp at right -130, top 60
+                blob(t, 40.dp.toPx(), 520.dp.toPx(), 180f, 60f, colors.strongBlobA, profileA)
+                blob(
+                    (t - 0.15f / BOARD_CYCLE_SECONDS).coerceAtLeast(0f),
+                    size.width - 30.dp.toPx(),
+                    220.dp.toPx(),
+                    160f,
+                    70f,
+                    colors.strongBlobB,
+                    profileB,
+                )
+            },
+    )
+}
 
 @Composable
 private fun GlassBecomesCard(time: () -> Float, colors: SplashColors, modifier: Modifier) {
     val p = RouterPageTheme.palette
-    val profileA = remember { blurredDiskProfile(180f, 60f) }
-    val profileB = remember { blurredDiskProfile(160f, 70f) }
     BoxWithConstraints(modifier.background(p.bg).clipToBounds()) {
         val width = maxWidth
-        // the two blobs swell in, the second 0.15 s behind
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    fun blob(t: Float, centerX: Float, centerY: Float, radius: Float, sigma: Float, color: Color, profile: FloatArray) {
-                        val progress = at(t, Ease, 0f to 0f, 0.30f to 1f)
-                        val grow = lerp(0.6f, 1f, progress)
-                        drawBlurredDisk(
-                            Offset(centerX, centerY),
-                            radius.dp.toPx() * grow,
-                            sigma.dp.toPx() * grow,
-                            color.copy(alpha = color.alpha * progress),
-                            profile,
-                        )
-                    }
-                    val t = time()
-                    // A: 360 dp at left -140, top 340; B: 320 dp at right -130, top 60
-                    blob(t, 40.dp.toPx(), 520.dp.toPx(), 180f, 60f, colors.strongBlobA, profileA)
-                    blob(
-                        (t - 0.15f / BOARD_CYCLE_SECONDS).coerceAtLeast(0f),
-                        size.width - 30.dp.toPx(),
-                        220.dp.toPx(),
-                        160f,
-                        70f,
-                        colors.strongBlobB,
-                        profileB,
-                    )
-                },
-        )
+        FormingBlobs(time, colors)
         SkeletonBar(colors, Modifier.enter(time, 0.56f, 0.70f))
-        GlassPane(time, colors, width)
+        GlassPane(time, colors, width, endWidth = width - 28.dp, startTop = 286.dp, endTop = 152.dp, contentTop = 93.dp)
         Column(
             Modifier
                 .padding(top = 472.dp)
@@ -584,22 +676,71 @@ private fun GlassBecomesCard(time: () -> Float, colors: SplashColors, modifier: 
     }
 }
 
+/**
+ * F's opening (blobs, the glass pane, the name spreading in) and D's ending: the name fades, the
+ * router lands on the start page's hero while the pane grows into the start card, and the bar and
+ * strip skeletons fade in. D's keyframes run 4 % later here, so that its landing (40-62 %) is
+ * exactly the pane's growth (44-66 %).
+ */
+@Composable
+private fun GlassLandsRouter(time: () -> Float, colors: SplashColors, @DrawableRes hero: Int, modifier: Modifier) {
+    val p = RouterPageTheme.palette
+    BoxWithConstraints(modifier.background(p.bg).clipToBounds()) {
+        val width = maxWidth
+        val spec = startHeroSpec(maxWidth, maxHeight)
+        val statusBar = statusBarHeight()
+        val cardTop = statusBar + spec.cardTop
+        FormingBlobs(time, colors)
+        SkeletonBar(colors, Modifier.enter(time, 0.54f, 0.66f, dy = -8f), topInset = statusBar)
+        GlassPane(
+            time,
+            colors,
+            width,
+            endWidth = minOf(width, spec.cardMaxWidth) - spec.cardSide * 2,
+            startTop = statusBar + 286.dp,
+            endTop = cardTop,
+            contentTop = spec.cardPadTop,
+        )
+        SkeletonStrip(
+            Modifier
+                .padding(top = cardTop + 320.dp)
+                .enter(time, 0.64f, 0.78f, dy = 16f),
+        )
+        LandingRouter(
+            hero = hero,
+            spec = spec,
+            statusBar = statusBar,
+            alpha = { at(time(), Land, 0.44f to 0f, 0.54f to 1f) },
+            progress = { at(time(), Land, 0.44f to 0f, 0.66f to 1f) },
+        )
+    }
+}
+
 /** The pane that forms around the name, then grows into the start card. */
 @Composable
-private fun BoxScope.GlassPane(time: () -> Float, colors: SplashColors, width: Dp) {
+private fun BoxScope.GlassPane(
+    time: () -> Float,
+    colors: SplashColors,
+    width: Dp,
+    endWidth: Dp,
+    startTop: Dp,
+    endTop: Dp,
+    /** where the card's own skeleton starts, inside the pane */
+    contentTop: Dp,
+) {
     val p = RouterPageTheme.palette
     val t = time()
     val grow = at(t, Morph, 0.44f to 0f, 0.66f to 1f)
-    val top = lerp(286f, 152f, grow).dp
+    val top = lerp(startTop.value, endTop.value, grow).dp
     // content-box sizes plus the 1 dp border
     val height = lerp(142f, 302f, grow).dp
-    val side = lerp(70f, 14f, grow).dp
+    val paneWidth = lerp((width - 140.dp).value, endWidth.value, grow).dp
     val shape = RoundedCornerShape(lerp(36f, 28f, grow).dp)
     Box(
         modifier = Modifier
             .offset(y = top)
             .align(Alignment.TopCenter)
-            .size(width - side * 2, height)
+            .size(paneWidth, height)
             .graphicsLayer { alpha = at(time(), Morph, 0.08f to 0f, 0.26f to 1f) }
             .cssShadow(colors.shadow, blur = 60.dp, offsetY = 30.dp, shape = shape)
             .clip(shape)
@@ -629,7 +770,7 @@ private fun BoxScope.GlassPane(time: () -> Float, colors: SplashColors, width: D
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .wrapContentSize(Alignment.TopCenter, unbounded = true)
-                .padding(top = 93.dp)
+                .padding(top = contentTop)
                 .width(266.dp)
                 .enter(time, 0.62f, 0.76f, dy = 8f),
             horizontalAlignment = Alignment.CenterHorizontally,

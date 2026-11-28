@@ -109,3 +109,9 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Owner rules added to HANDOFF:**
   - exact numbers from the board source (1 px = 1 dp);
   - the Arabic rows = the dark-mode style reference only.
+- **Emulator gate for M3-wire (my run on rp-api36):** `SignInFlowTest` 2/11 pass.
+  - All 9 failures are "no view tagged rp-*" (a UI lookup in the harness).
+  - The mocks did receive sign-in traffic.
+  - The password-leak test (z1) PASSES.
+  - Fix delegated to Neon: thread `thread:delegated-task:command%3Amcp%3A966412b7-395b-431f-ba72-c2e36dc606e0%3Adelegate-task%3A98e58aa6-de1d-4b99-b6fc-7289dea53b5e`.
+  - No APK for the owner until this passes.

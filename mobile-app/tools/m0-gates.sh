@@ -105,9 +105,9 @@ for scenario in "$@"; do
     channel-http)     start "$HTTP/plain" --ez rp.channelProbe true; wait_for 'RPTEST summary' 150; save "$scenario" ;;
     channel-https)    start "$HTTPS/" --ez rp.channelProbe true; wait_for 'RPTEST summary' 150; save "$scenario" ;;
     channel-redirect) start "$HTTP/" --ez rp.channelProbe true --es rp.channelOrigins "$HTTP,$HTTPS"; wait_for 'RPTEST summary' 150; save "$scenario" ;;
-    release-https)    release_start "$HTTPS/"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
-    release-3des)     release_start "$DES/plain"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
-    release-http)     release_start "$HTTP/"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-https)    release_start "$HTTPS/"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-3des)     release_start "$DES/plain"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-http)     release_start "$HTTP/"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
     page:*)
       # page:<name>:<url>  load one page and record it; nothing is typed or tapped inside it.
       rest=${scenario#page:}

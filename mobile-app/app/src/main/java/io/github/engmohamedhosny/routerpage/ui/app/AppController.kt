@@ -100,7 +100,7 @@ class AppController(
 
     /** The LAN path of the proxy, shared by discovery, check connection and downloads. */
     private val transport = app.transport
-    private val edits = SavedRouterEdits(repository, ::closeTabsOf)
+    private val edits = SavedRouterEdits(repository, app.transport.httpAuth::disarm, ::closeTabsOf)
 
     override val sessions = RouterSessions(activity, app, scope)
     private val lowRam =

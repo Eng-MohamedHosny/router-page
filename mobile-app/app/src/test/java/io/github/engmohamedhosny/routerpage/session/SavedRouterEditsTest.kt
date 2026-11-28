@@ -16,7 +16,8 @@ class SavedRouterEditsTest {
     private val dir = tempDir()
     private val routers = RouterRepository(File(dir, "routers.json"), Vault(File(dir, "vault.json"), FakeKeys()))
     private val ended = ArrayList<String>()
-    private val edits = SavedRouterEdits(routers) { ended += it }
+    private val disarmed = ArrayList<String>()
+    private val edits = SavedRouterEdits(routers, { disarmed += it }) { ended += it }
 
     private fun add(password: String? = "pw-123"): String =
         (routers.add("Home", "192.168.1.1", "admin", password?.toCharArray()) as SaveResult.Saved).router.id
@@ -60,6 +61,7 @@ class SavedRouterEditsTest {
         val id = add()
         save(id, name = "Renamed")
         assertTrue(ended.isEmpty())
+        assertTrue(disarmed.isEmpty())
         assertTrue(routers.get(id)!!.hasPassword)
 
         save(id, user = "root")
@@ -78,5 +80,7 @@ class SavedRouterEditsTest {
         edits.remove(id)
         assertTrue(routers.list().isEmpty())
         assertEquals(listOf(id, id), ended)
+        // the HTTP auth of its address goes too, open or not
+        assertEquals(listOf("192.168.1.1", "192.168.1.1"), disarmed)
     }
 }

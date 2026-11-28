@@ -54,7 +54,9 @@ class MainActivity : ComponentActivity(), SignInActions, RouterSessionHost {
 
     /** Editing the open router changes what may be sent: that open ends first. */
     private val edits by lazy {
-        SavedRouterEdits(routerRepository) { id -> if (session.target?.routerId == id) closeRouter() }
+        SavedRouterEdits(routerRepository, transport.httpAuth::disarm) { id ->
+            if (session.target?.routerId == id) closeRouter()
+        }
     }
 
     private var url by mutableStateOf("")

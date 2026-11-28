@@ -19,6 +19,8 @@ class RouterSessions(
     val app: App,
     val scope: CoroutineScope,
 ) {
+    private val httpAuth = app.transport.httpAuth
+
     /** The in-flight certificate pin, shared by all sessions. */
     val pin: PinControl = SharedPin(app.transport.signInPin)
 
@@ -32,7 +34,7 @@ class RouterSessions(
      */
     fun start(onReady: (Boolean) -> Unit = {}) {
         startup = scope.async {
-            wipeLock.withLock { Wipes.everything(activity, null) }
+            wipeLock.withLock { Wipes.everything(activity, null, httpAuth) }
             val proxied = app.transport.ready.await()
             onReady(proxied)
             proxied
@@ -49,14 +51,15 @@ class RouterSessions(
         sessions.remove(session)
     }
 
-    /** Closes every session, without wiping: the next start wipes. */
+    /** Closes every session, without wiping: the next start wipes. No HTTP auth stays armed. */
     fun closeAll() {
         sessions.forEach { it.close() }
+        httpAuth.disarmAll()
     }
 
     /** Wipes everything now ("Clear browsing data"). Close the sessions first. */
     suspend fun wipeEverything() {
-        wipeLock.withLock { Wipes.everything(activity, null) }
+        wipeLock.withLock { Wipes.everything(activity, null, httpAuth) }
     }
 
     private fun targetsBut(session: RouterSession): List<RouterTarget> =
@@ -66,8 +69,8 @@ class RouterSessions(
     internal suspend fun wipeBeforeOpen(session: RouterSession, view: android.webkit.WebView, next: RouterTarget) {
         wipeLock.withLock {
             when (wipeBeforeOpening(next, targetsBut(session))) {
-                WipeScope.Everything -> Wipes.everything(activity, view)
-                WipeScope.Host -> Wipes.host(hostOf(next.url))
+                WipeScope.Everything -> Wipes.everything(activity, view, httpAuth)
+                WipeScope.Host -> Wipes.host(hostOf(next.url), httpAuth)
                 WipeScope.Nothing -> {}
             }
         }
@@ -78,14 +81,17 @@ class RouterSessions(
             wipeLock.withLock {
                 // decided under the lock: another router may have been opened meanwhile
                 when (wipeAfterLeaving(left, targetsBut(session))) {
-                    WipeScope.Everything -> Wipes.everything(activity, null)
-                    WipeScope.Host -> Wipes.host(hostOf(left.url))
+                    WipeScope.Everything -> Wipes.everything(activity, null, httpAuth)
+                    WipeScope.Host -> Wipes.host(hostOf(left.url), httpAuth)
                     WipeScope.Nothing -> {}
                 }
             }
             done()
         }
     }
+
+    internal fun sharesAuth(session: RouterSession, left: RouterTarget): Boolean =
+        sharesAuth(left, targetsBut(session))
 
     /** Another session may still send the saved sign-in of [routerId]. */
     internal fun signingInElsewhere(session: RouterSession, routerId: String): Boolean =

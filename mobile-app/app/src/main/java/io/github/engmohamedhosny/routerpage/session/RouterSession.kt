@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.engmohamedhosny.routerpage.RpLog
+import io.github.engmohamedhosny.routerpage.proxy.canonicalAuthHost
 import io.github.engmohamedhosny.routerpage.signin.ConfirmAnswer
 import io.github.engmohamedhosny.routerpage.signin.PageEvent
 import io.github.engmohamedhosny.routerpage.signin.RouterAddress
@@ -17,6 +18,7 @@ import io.github.engmohamedhosny.routerpage.signin.SaveResult
 import io.github.engmohamedhosny.routerpage.signin.SearchEnd
 import io.github.engmohamedhosny.routerpage.signin.SignInDeps
 import io.github.engmohamedhosny.routerpage.signin.SignInEvent
+import io.github.engmohamedhosny.routerpage.signin.SignInOutcome
 import io.github.engmohamedhosny.routerpage.web.ChildWindowRegistry
 import io.github.engmohamedhosny.routerpage.web.MainFrameTracker
 import io.github.engmohamedhosny.routerpage.web.RenderCrashRecovery
@@ -40,8 +42,8 @@ class Popup(val id: Int, val webView: WebView) {
 data class AuthChallenge(val host: String, val realm: String)
 
 /**
- * One router window: its WebViews, the one sign-in of the open, the HTTP auth prompt, the page
- * error and the recovery from a dead renderer (plan §5, §7, §16). Both screens use it; the
+ * One router window: its WebViews, the one sign-in of the open, the HTTP auth prompt and gate, the
+ * page error and the recovery from a dead renderer (plan §5, §7, §16, §18). Both screens use it; the
  * observable properties can be read straight from Compose. Main thread only. Make one with
  * [RouterSessions.create].
  */
@@ -93,6 +95,9 @@ class RouterSession internal constructor(
     /** This open already asked or sent something: a reload of it makes no second attempt. */
     private var signInUsed = false
     private var authHandler: HttpAuthHandler? = null
+
+    /** The hosts this open answered an HTTP auth challenge of, armed at the proxy (plan §18). */
+    private val armedHosts = HashSet<String>()
     private var remember: PendingRemember? = null
     private var openJob: Job? = null
     private var loadedAt = 0L
@@ -119,6 +124,8 @@ class RouterSession internal constructor(
     fun open(next: RouterTarget, prepare: () -> Unit = {}, beforeLoad: (WebView) -> Unit = {}) {
         openJob?.cancel()
         endSession()
+        // a switch: whatever opens next must be asked for a password again
+        releaseAuth()
         destroyWebView()
         dismissError()
         target = next
@@ -174,6 +181,7 @@ class RouterSession internal constructor(
     fun close() {
         openJob?.cancel()
         endSession()
+        releaseAuth()
         destroyWebView()
         dismissError()
         target = null
@@ -406,6 +414,8 @@ class RouterSession internal constructor(
             is SignInEvent.Finished -> {
                 question = null
                 RpLog.event("signin.${SignInText.word(event.outcome)}") { event.outcome.toString() }
+                // the router refused what was sent
+                if (event.outcome is SignInOutcome.Failed) disarmRefused()
             }
         }
         host.onSignInEvent(event)
@@ -440,21 +450,26 @@ class RouterSession internal constructor(
     // ------------------------------------------------------------------ HTTP auth
 
     private fun onRouterAuth(view: WebView, handler: HttpAuthHandler, authHost: String, realm: String) {
+        // before any answer: from here on this host gets only what a session armed
+        app.transport.httpAuth.challenged(authHost)
         // popups get no sign-in, and a prompt would sit hidden behind them
         if (view !== webView) return handler.cancel()
         val current = signIn
         if (current == null) {
             askManually(handler, authHost, realm)
         } else {
-            current.onHttpAuth(handler, authHost, realm) { askManually(handler, authHost, realm) }
+            current.onHttpAuth(handler, authHost, realm, answering = { armAuth(authHost) }) {
+                askManually(handler, authHost, realm)
+            }
         }
     }
 
     private fun askManually(handler: HttpAuthHandler, authHost: String, realm: String) {
         // one prompt at a time, and none over the sign-in question
         if (authHandler != null || question != null) return handler.cancel()
-        // asked again: whatever was typed before was refused, so it is not saved
+        // asked again: whatever was answered before was refused, so it is not saved nor sent
         dropRemembered()
+        if (armedHosts.remove(canonicalAuthHost(authHost))) app.transport.httpAuth.disarm(authHost)
         authHandler = handler
         authChallenge = AuthChallenge(authHost, realm)
         host.onManualAuth()
@@ -466,9 +481,11 @@ class RouterSession internal constructor(
      */
     fun submitAuth(user: String, password: String, rememberIt: Boolean = false) {
         val handler = authHandler ?: return
+        val challenge = authChallenge ?: return
         authHandler = null
         authChallenge = null
         if (rememberIt && password.isNotEmpty()) remember = PendingRemember(user, password.toCharArray())
+        armAuth(challenge.host)
         handler.proceed(user, password)
     }
 
@@ -478,6 +495,31 @@ class RouterSession internal constructor(
         authChallenge = null
         handler.cancel()
     }
+
+    // ------------------------------------------------------------------ the HTTP auth gate
+
+    private fun armAuth(authHost: String) {
+        armedHosts.add(canonicalAuthHost(authHost))
+        app.transport.httpAuth.arm(authHost)
+    }
+
+    private fun disarmRefused() {
+        armedHosts.forEach(app.transport.httpAuth::disarm)
+        armedHosts.clear()
+    }
+
+    /**
+     * Leaving the open router (closed, or another one opened): its hosts are disarmed and their
+     * connections dropped, unless another session has the same router open.
+     */
+    private fun releaseAuth() {
+        val leaving = target ?: return
+        val hosts = armedHosts + canonicalAuthHost(hostOf(leaving.url))
+        armedHosts.clear()
+        if (!sessions.sharesAuth(this, leaving)) hosts.forEach(app.transport.httpAuth::disarm)
+    }
+
+    // ------------------------------------------------------------------ "remember for this router"
 
     private fun saveRemembered() {
         val pending = remember ?: return

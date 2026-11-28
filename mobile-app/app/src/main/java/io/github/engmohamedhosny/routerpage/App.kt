@@ -20,6 +20,8 @@ import io.github.engmohamedhosny.routerpage.proxy.ProxyServer
 import io.github.engmohamedhosny.routerpage.proxy.Scope
 import io.github.engmohamedhosny.routerpage.proxy.TlsLadder
 import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
+import io.github.engmohamedhosny.routerpage.session.AuthGatePort
+import io.github.engmohamedhosny.routerpage.session.HttpAuthGate
 import io.github.engmohamedhosny.routerpage.session.UpstreamTlsRecords
 import io.github.engmohamedhosny.routerpage.signin.ModelRegistry
 import io.github.engmohamedhosny.routerpage.signin.PinControl
@@ -91,6 +93,19 @@ class RouterTransport(context: Context) {
         onAuthenticated = { authGate.onAuthenticated() },
         dialer = switchable,
         listener = upstream,
+    )
+
+    /** The proxy's HTTP auth cache gate (plan §18). */
+    val httpAuth = HttpAuthGate(
+        object : AuthGatePort {
+            override fun noteAuthChallenge(host: String) = proxy.noteAuthChallenge(host)
+
+            override fun armAuth(host: String) = proxy.armAuth(host)
+
+            override fun disarmAuth(host: String) = proxy.disarmAuth(host)
+
+            override fun closeTunnels(host: String) = proxy.closeTunnels(host)
+        },
     )
 
     /** The proxy's TLS ladder; downloads share its warm rungs. */

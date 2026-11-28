@@ -12,6 +12,7 @@ import io.github.engmohamedhosny.routerpage.web.Shims
  * What keeps one router's session away from the next, in one place: how a router WebView is made
  * and what is removed between routers. Nothing else in the app creates a router WebView or calls
  * [SessionWipe] (plan §5), so a change to either (another wipe, WebView profiles) lands here.
+ * Every wipe also disarms the HTTP auth gate (plan §18): Chromium's own auth cache has no wipe.
  */
 
 object RouterWebViews {
@@ -56,9 +57,18 @@ fun wipeAfterLeaving(left: RouterTarget, others: List<RouterTarget>): WipeScope 
     else -> WipeScope.Host
 }
 
+/**
+ * Whether the HTTP auth of [left] stays in use: another session has the same router open. Stricter
+ * than the cookies' rule: another router at the same address does not count.
+ */
+fun sharesAuth(left: RouterTarget, others: List<RouterTarget>): Boolean =
+    others.any { it.routerId == left.routerId && hostOf(it.url) == hostOf(left.url) }
+
 object Wipes {
     /** [view] null: a throwaway WebView is made for the calls that need one. */
-    suspend fun everything(context: Context, view: WebView?) {
+    suspend fun everything(context: Context, view: WebView?, httpAuth: HttpAuthGate) {
+        // at once, before anything that suspends
+        httpAuth.disarmAll()
         val target = view ?: RouterWebView.create(context)
         try {
             SessionWipe.run(context.applicationContext, target)
@@ -67,9 +77,10 @@ object Wipes {
         }
     }
 
-    /** Expires the cookies of one host and drops its web storage. */
-    fun host(host: String) {
+    /** Disarms one host, expires its cookies and drops its web storage. */
+    fun host(host: String, httpAuth: HttpAuthGate) {
         if (host.isEmpty()) return
+        httpAuth.disarm(host)
         val name = if (':' in host) "[$host]" else host
         val cookies = CookieManager.getInstance()
         for (scheme in listOf("http", "https")) {

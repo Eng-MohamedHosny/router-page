@@ -5,10 +5,12 @@ import io.github.engmohamedhosny.routerpage.signin.SaveResult
 
 /**
  * Changes to saved routers. Whatever changes what may be sent first ends the opens of that router,
- * through [endSessionsOf].
+ * through [endSessionsOf], and takes back the HTTP auth of its address (plan §18) with
+ * [disarm].
  */
 class SavedRouterEdits(
     private val routers: RouterRepository,
+    private val disarm: (host: String) -> Unit,
     private val endSessionsOf: (routerId: String) -> Unit,
 ) {
     sealed interface Outcome {
@@ -39,7 +41,7 @@ class SavedRouterEdits(
                 old.address != address.trim() || old.user != user ||
                     password.isNotEmpty() || remember != old.hasPassword
                 )
-            if (id != null && changed) endSessionsOf(id)
+            if (id != null && changed) release(id)
             val result = if (id == null) {
                 routers.add(name, address, user, kept)
             } else {
@@ -55,12 +57,18 @@ class SavedRouterEdits(
     }
 
     fun forgetSignIn(id: String) {
-        endSessionsOf(id)
+        release(id)
         routers.forgetSignIn(id)
     }
 
     fun remove(id: String) {
-        endSessionsOf(id)
+        release(id)
         routers.remove(id)
+    }
+
+    private fun release(id: String) {
+        endSessionsOf(id)
+        // also with no tab of it open: another one may share the address
+        routers.get(id)?.parsedAddress?.host?.let(disarm)
     }
 }

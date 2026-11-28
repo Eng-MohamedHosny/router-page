@@ -1,12 +1,15 @@
 /**
  * Electron wiring of the security policy (plan 5.4, section 11 #1/#4/#5).
  *
- * Three sessions:
+ * Four sessions:
  *  - ui     : our own UI views only. Every http/https/ws/wss request is cancelled.
  *  - router : in-memory partition (no "persist:" prefix => cookies/auth never hit disk), routed
  *             exclusively through the in-app proxy, locked down below.
  *  - preview: in-memory partition for the PDF viewer of the print preview only. No network at all, no
  *             permissions, and nothing of the router session (cookies, proxy, saved auth).
+ *  - updater: in-memory partition for the auto-updater only (`net.request`, never attached to any
+ *             WebContents). System proxy, default Chromium TLS (no verify proc), denyAllPermissions,
+ *             and an `onBeforeRequest` allowlist matching the pinned update repo + GitHub asset hosts.
  */
 import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
 import type { ResolvedLanguage } from '../shared/contract';
@@ -18,10 +21,12 @@ import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
 import { stripReferrerHeaders } from './proxy/headers';
 import { mainStrings } from './ui/strings-main';
+import { validateUpdateUrl, type UpdateUrlPolicyOptions } from './updater/url-policy';
 
 export const ROUTER_PARTITION = 'router';
 export const UI_PARTITION = 'ui';
 export const PREVIEW_PARTITION = 'preview';
+export const UPDATER_PARTITION = 'updater';
 
 export interface SecurityContext {
   config: RuntimeConfig;
@@ -57,12 +62,15 @@ export interface SecurityContext {
   allowPublicHosts: Set<string>;
   /** Attaches the shim injector (DevTools protocol, main world) to a router popup's contents. */
   injectShims: (wc: WebContents) => void;
+  /** Allowlist policy for `sessions.updater` (omitted when updater is disabled => all requests cancelled). */
+  updaterUrlPolicy?: UpdateUrlPolicyOptions;
 }
 
 export interface Sessions {
   ui: Session;
   router: Session;
   preview: Session;
+  updater: Session;
 }
 
 const NETWORK_URLS = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*', 'ftp://*/*'];
@@ -104,7 +112,7 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
   });
 
   installWebRequestPolicy(router, ctx);
-  installLoginHandler(ctx);
+  installLoginHandler(router, ctx);
   installWebContentsPolicy(router, ctx);
 
   // the print preview shows a local PDF: it needs no network, so it gets none (a link in a PDF goes nowhere)
@@ -115,16 +123,42 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
     ctx.log(`preview session: cancelled ${details.method} ${details.url}`);
     callback({ cancel: true });
   });
-  return { ui, router, preview };
+
+  // Auto-updater session: isolated, system proxy, default Chromium TLS (no verify proc), never attached to a WebContents.
+  const updater = session.fromPartition(UPDATER_PARTITION);
+  denyAllPermissions(updater);
+  await updater.setProxy({ mode: 'system' });
+  updater.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    if (details.method !== 'GET' || !ctx.updaterUrlPolicy) {
+      ctx.log(`updater session: cancelled ${details.method} ${details.url}`);
+      callback({ cancel: true });
+      return;
+    }
+    const check = validateUpdateUrl(details.url, ctx.updaterUrlPolicy);
+    if (!check.ok) {
+      ctx.log(`updater session: blocked ${details.url} (${check.reason})`);
+      callback({ cancel: true });
+      return;
+    }
+    callback({});
+  });
+
+  return { ui, router, preview, updater };
 }
 
 /**
- * Supplies the proxy secret ONLY to our own proxy. A router's 401 is answered by the tab's saved
- * sign-in (one answer per open), or by the test credentials in test mode; anything else is cancelled.
+ * Supplies the proxy secret ONLY to our own proxy, and ONLY for the router session.
+ * Any other session (e.g. updater) short-circuits with `callback()` immediately.
+ * A router's 401 is answered by the tab's saved sign-in (one answer per open), or by
+ * the test credentials in test mode; anything else is cancelled.
  */
-function installLoginHandler(ctx: SecurityContext): void {
+function installLoginHandler(router: Session, ctx: SecurityContext): void {
   app.on('login', (event, wc, request, authInfo, callback) => {
     event.preventDefault();
+    if (!wc || wc.session !== router) {
+      callback();
+      return;
+    }
     if (authInfo.isProxy) {
       if (authInfo.host === '127.0.0.1' && authInfo.port === ctx.state.port) {
         callback(PROXY_USERNAME, ctx.state.secret);

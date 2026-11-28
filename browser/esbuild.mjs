@@ -11,6 +11,10 @@ const channelId = process.argv[2] ?? 'modern';
 const ch = channelOf(channelId);
 const out = `dist/${channelId}`;
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const updateRepo = (process.env.UPDATE_REPO ?? '').trim();
+const updateKeys = existsSync('packaging/update-keys.json')
+  ? JSON.parse(readFileSync('packaging/update-keys.json', 'utf8'))
+  : {};
 
 rmSync(out, { recursive: true, force: true });
 const common = {
@@ -20,7 +24,17 @@ const common = {
   target: ch.nodeTarget,
   define: { __RP_CHANNEL__: JSON.stringify(channelId) },
 };
-const node = { ...common, platform: 'node', format: 'cjs', external: ['electron'] };
+const node = {
+  ...common,
+  platform: 'node',
+  format: 'cjs',
+  external: ['electron'],
+  define: {
+    ...common.define,
+    __RP_UPDATE_REPO__: JSON.stringify(updateRepo),
+    __RP_UPDATE_KEYS__: JSON.stringify(updateKeys),
+  },
+};
 
 await build({ ...node, entryPoints: ['src/main/index.ts'], outfile: `${out}/main/index.js` });
 await build({ ...node, entryPoints: ['src/preload/toolbar.ts'], outfile: `${out}/preload/toolbar.js` });

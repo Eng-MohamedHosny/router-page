@@ -4,7 +4,7 @@ import { rp } from '../lib/app';
 import { iconSrc } from '../lib/catalog';
 import { quickChips } from '../lib/chips';
 import { h, icon } from '../lib/dom';
-import { S } from '../lib/strings';
+import { t as tr } from '../lib/strings';
 import { addFound, anchorFrom, type Ctx, footer, runScan, savedFor, statusOf, toWindow } from './ctx';
 
 function openFromEvent(r: SavedRouter, e: MouseEvent): void {
@@ -26,6 +26,7 @@ function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
 
 /** "Find my router" results: the same rows as onboarding step 3, and a click opens the device. */
 function scanPanel(c: Ctx): Node | null {
+  const S = tr();
   const { st } = c;
   const scan: string | undefined = st.ui.scan;
   if (!scan) return null;
@@ -43,13 +44,14 @@ function scanPanel(c: Ctx): Node | null {
               const target = e.ctrlKey || e.metaKey ? 'newTab' : 'current';
               if (saved) rp().nav.openRouter(saved.id, target); else rp().nav.open(f.ip, target);
             } },
-            icon('router', 18, 2), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, name),
-            f.tls ? h('span', { class: 'bd' }, f.tls) : null, icon('chevron', 14, 2.4)),
+            icon('router', 18, 2), h('span', { class: 'ip', dir: 'ltr' }, f.ip), h('span', { class: 'nm' }, name),
+            f.tls ? h('span', { class: 'bd', dir: 'ltr' }, f.tls) : null, icon('chevron', 14, 2.4)),
           saved ? null : addFound(f));
       })]);
 }
 
 export function startScreen(c: Ctx): Node[] {
+  const S = tr();
   const { st } = c;
   const bridge = rp();
   const ip: string = c.st.ui.ip ?? '';
@@ -68,13 +70,13 @@ export function startScreen(c: Ctx): Node[] {
     h('p', { class: 'lead' }, S.startLead),
     h('div', { class: 'ipfield' },
       icon('router', 20, 2),
-      h('input', { type: 'text', 'aria-label': S.routerAddress, placeholder: S.ipPlaceholder, value: ip, spellcheck: 'false', autocomplete: 'off', 'data-k': 'start-ip',
+      h('input', { type: 'text', dir: 'ltr', 'aria-label': S.routerAddress, placeholder: S.ipPlaceholder, value: ip, spellcheck: 'false', autocomplete: 'off', 'data-k': 'start-ip',
         onInput: (e: Event) => { c.st.ui.ip = (e.target as HTMLInputElement).value; },
         onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') submit(e.altKey ? 'newTab' : 'current'); } }),
       h('button', { class: 'btn-primary', onClick: (e: MouseEvent) => submit(e.ctrlKey ? 'newTab' : 'current') }, S.open, icon('arrow', 16, 2.2))),
     h('div', { class: 'chips' }, chips.map((x) =>
       h('button', { class: 'chip', title: x.recent ? S.openedBefore : S.commonAddress, onClick: () => { c.st.ui.ip = x.ip; c.render(); } },
-        x.recent ? icon('clock', 12, 2.4, { label: S.openedBefore }) : null, x.ip)),
+        x.recent ? icon('clock', 12, 2.4, { label: S.openedBefore }) : null, h('span', { dir: 'ltr' }, x.ip))),
       h('button', { class: 'chip find-btn', 'data-k': 'find-router', 'aria-busy': busy ? 'true' : null, onClick: find },
         busy ? icon('spinner', 13, 3, { class: 'spin' }) : icon('search', 13, 2.4),
         busy ? S.scanning : st.ui.scan === 'done' ? S.scanAgain : S.findRouter)),
@@ -86,7 +88,7 @@ export function startScreen(c: Ctx): Node[] {
       onClick: (e: MouseEvent) => openFromEvent(r, e), onAuxclick: (e: MouseEvent) => { if (e.button === 1) openFromEvent(r, e); },
       onContextmenu: (e: MouseEvent) => routerMenu(r, e, false), onKeydown: (e: KeyboardEvent) => routerKeys(r, e) },
       h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null }),
-      h('span', { class: 't' }, h('span', { class: 'n' }, r.name), h('span', { class: 'ip' }, h('span', { class: ['dot', off && 'off'] }), r.ip)));
+      h('span', { class: 't' }, h('span', { class: 'n' }, r.name), h('span', { class: 'ip' }, h('span', { class: ['dot', off && 'off'] }), h('span', { dir: 'ltr' }, r.ip))));
   });
 
   return [
@@ -100,6 +102,7 @@ export function startScreen(c: Ctx): Node[] {
 }
 
 export function routersScreen(c: Ctx): Node[] {
+  const S = tr();
   const { st } = c;
   const bridge = rp();
   const q: string = (st.ui.q ?? '').trim().toLowerCase();
@@ -114,7 +117,7 @@ export function routersScreen(c: Ctx): Node[] {
         h('span', { class: ['tile-status', off && 'off', s === 'checking' && 'checking'] }, s === 'online' ? S.online : off ? S.offline : S.checking),
         h('span', { class: 'thumb' }, h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null })),
         h('span', { class: 'tile-name' }, r.name),
-        h('span', { class: 'tile-ip' }, r.ip),
+        h('span', { class: 'tile-ip', dir: 'ltr' }, r.ip),
         h('span', { class: ['tile-cred', r.creds && 'on'] }, icon(r.creds ? 'key' : 'lock', 13, 2.2), r.creds ? S.signsInAs(r.user || 'admin') : S.asksForSignIn)),
       h('button', { class: 'tile-more', 'aria-label': S.moreFor(r.name), 'aria-haspopup': 'menu', onClick: (e: MouseEvent) => routerMenu(r, e, true) }, icon('dotsH', 22)));
   });

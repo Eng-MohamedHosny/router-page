@@ -10,8 +10,9 @@
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { currentArtId } from '../../renderer/ui/lib/catalog';
-import type { SavedRouter, SaveResult } from '../../shared/contract';
+import type { ResolvedLanguage, SavedRouter, SaveResult } from '../../shared/contract';
 import { addressOwner, addressTaken, LIMITS, routerDraft, routerIp } from '../validate';
+import { mainStrings } from '../ui/strings-main';
 import type { FormFingerprint } from '../signin/generic';
 import type { Binding, NetworkId } from '../signin/policy';
 import { JsonFile } from './json-file';
@@ -65,10 +66,10 @@ export interface RouterStoreDeps {
   icons: () => ReadonlySet<string>;
   /** the network the PC is on right now (recorded when a password is saved) */
   currentNetwork?: () => NetworkId | undefined;
+  /** active UI language for user-facing validation messages (default 'en') */
+  lang?: () => ResolvedLanguage;
   log?: (m: string) => void;
 }
-
-const NO_ENCRYPTION = 'Windows encryption is not available on this PC, so the password was not saved. Turn "Remember sign-in" off to save the router.';
 
 export class RouterStore {
   private records: RouterRecord[];
@@ -119,15 +120,17 @@ export class RouterStore {
   }
 
   save(raw: unknown): SaveResult {
-    const checked = routerDraft(raw, { testMode: this.deps.testMode, icons: this.deps.icons() });
+    const lang = this.deps.lang?.() ?? 'en';
+    const m = mainStrings(lang);
+    const checked = routerDraft(raw, { testMode: this.deps.testMode, icons: this.deps.icons(), lang });
     if (!checked.ok) return checked;
     const d = checked.draft;
     const previous = d.id ? this.records.find((r) => r.id === d.id) : undefined;
-    if (d.id && !previous) return { ok: false, field: 'general', message: 'That router no longer exists.' };
+    if (d.id && !previous) return { ok: false, field: 'general', message: m.valRouterGone };
     const owner = addressOwner(this.records, d.ip, d.id);
-    if (owner) return { ok: false, field: 'ip', message: addressTaken(owner.name) };
+    if (owner) return { ok: false, field: 'ip', message: addressTaken(owner.name, lang) };
     if (!previous && this.records.length >= LIMITS.maxRouters) {
-      return { ok: false, field: 'general', message: `You can save up to ${LIMITS.maxRouters} routers.` };
+      return { ok: false, field: 'general', message: m.valMaxRouters(LIMITS.maxRouters) };
     }
 
     const next: RouterRecord = {
@@ -146,7 +149,7 @@ export class RouterStore {
       // An omitted (or blank) password on edit keeps the stored one.
       const fresh = d.password !== undefined && d.password !== '' ? d.password : undefined;
       if (fresh === undefined) {
-        if (!previous?.secret) return { ok: false, field: 'password', message: 'Enter the router password.' };
+        if (!previous?.secret) return { ok: false, field: 'password', message: m.valEnterPassword };
         next.secret = previous.secret;
         if (previous.user === user) {
           next.binding = previous.binding;
@@ -156,19 +159,19 @@ export class RouterStore {
           next.binding = this.freshBinding(); // other account: trust again from the first use
         }
       } else {
-        if (!this.encryptionAvailable()) return { ok: false, field: 'password', message: NO_ENCRYPTION };
+        if (!this.encryptionAvailable()) return { ok: false, field: 'password', message: m.valNoEncryption };
         try {
           next.secret = this.deps.secrets.encryptString(fresh).toString('base64');
         } catch (e) {
           this.deps.log?.(`encryptString failed: ${(e as Error).message}`);
-          return { ok: false, field: 'password', message: NO_ENCRYPTION };
+          return { ok: false, field: 'password', message: m.valNoEncryption };
         }
         next.binding = this.freshBinding(); // new credentials: a new trust-on-first-use
       }
     }
 
     const records = previous ? this.records.map((r) => (r.id === next.id ? next : r)) : [...this.records, next];
-    if (!this.commit(records)) return { ok: false, field: 'general', message: 'Could not write to disk.' };
+    if (!this.commit(records)) return { ok: false, field: 'general', message: m.valDiskWriteFailed };
     return { ok: true, router: toPublic(next) };
   }
 

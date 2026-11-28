@@ -4,11 +4,12 @@
  * supplies the side effects (probing, loading the router view, signing in), so this file has no
  * Electron imports and unit-tests with fakes.
  */
-import type { NetworkInfo, OpenError, OpenErrorCode, OpenProgress } from '../../shared/contract';
+import type { NetworkInfo, OpenError, OpenErrorCode, OpenProgress, ResolvedLanguage } from '../../shared/contract';
 import { reach as realReach, unreachableCode, type Ports, type Reach } from '../net/reach';
 import { tlsLabel } from '../net/format';
 import { LadderError, OldCertificateError, RUNGS, type RungAttempt, type UpstreamInfo } from '../tls-ladder';
 import type { Binding } from '../signin/policy';
+import { mainStrings } from '../ui/strings-main';
 import { candidatePorts, chooseUrl, urlFor, type Target } from './target';
 
 export type StageId = OpenProgress['stages'][number]['id'];
@@ -51,6 +52,8 @@ export interface PipelineDeps {
   progress: (p: OpenProgress) => void;
   /** true once the tab moved on: stop silently */
   cancelled: () => boolean;
+  /** UI language for the four loading stage labels (default 'en'). */
+  lang?: ResolvedLanguage;
   /** test only: minimum duration of a stage, so the loading screen is visible */
   stageFloorMs?: number;
   now?: () => number;
@@ -70,11 +73,12 @@ export async function runOpen(spec: OpenSpec, deps: PipelineDeps): Promise<OpenR
   const now = deps.now ?? Date.now;
   const started = now();
   const host = spec.target.host;
+  const m = mainStrings(deps.lang);
   const labels: Record<StageId, string> = {
-    find: `Finding ${spec.router.ip} on your network`,
-    tls: 'Agreeing on the router’s old security',
-    signin: spec.signInUser ? `Signing in as ${spec.signInUser}` : 'Loading the sign-in page',
-    page: 'Opening the page',
+    find: m.stageFind(spec.router.ip),
+    tls: m.stageTls,
+    signin: spec.signInUser ? m.stageSignInAs(spec.signInUser) : m.stageSignInPage,
+    page: m.stagePage,
   };
   const states: Record<StageId, StageState> = { find: 'pending', tls: 'pending', signin: 'pending', page: 'pending' };
   const emit = () =>
@@ -157,7 +161,7 @@ export async function runOpen(spec: OpenSpec, deps: PipelineDeps): Promise<OpenR
         const info = await deps.probeTls(scope.ip, httpsPort, host);
         technical.tlsAttempts = info.attempts.map(attemptText);
         negotiated = tlsLabel(info.protocol);
-        if (negotiated) labels.tls += ` (${negotiated})`;
+        if (negotiated) labels.tls = m.stageTlsWith(negotiated);
       } catch (e) {
         if (e instanceof LadderError) technical.tlsAttempts = e.attempts.map(attemptText);
         // plain http still works without it: only a failure when the page needs https
@@ -172,7 +176,7 @@ export async function runOpen(spec: OpenSpec, deps: PipelineDeps): Promise<OpenR
       }
     }
     check();
-    if (!needsTls && !negotiated) labels.tls = 'No encryption: plain HTTP';
+    if (!needsTls && !negotiated) labels.tls = m.stageTlsPlain;
     await end();
 
     // ---- 3. signin ----------------------------------------------------------------------------

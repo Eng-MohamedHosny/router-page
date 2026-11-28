@@ -6,6 +6,7 @@
 // main refuses), the strip is redrawn from its tab list, so no tab can stay out of its slot; the way back
 // is an animation on the freshly drawn tabs that leaves nothing behind.
 import { TAB_STRIP_HEIGHT } from '../../../main/ui/layout';
+import { tabDragStep } from '../lib/rtl';
 
 /** movement before a press becomes a drag */
 const START = 5;
@@ -88,25 +89,13 @@ export function createTabDrag(actions: DragActions) {
     if (out !== p.out) actions.preview(out ? p.id : null);
     p.out = out;
     p.el.classList.toggle('detaching', out);
-    const first = p.boxes[0]!;
-    const last = p.boxes[p.boxes.length - 1]!;
-    // held outside, the tab waits in its own slot: nothing in the strip moves until the drop
-    const dx = out ? 0 : Math.max(first.left - own.left, Math.min(e.clientX - p.x, last.left + last.width - own.width - own.left));
-    const left = own.left + dx;
-    // a neighbour gives way once the dragged tab's leading edge passes its middle
-    let to = p.from;
-    if (!out) {
-      p.boxes.forEach((b, i) => {
-        const middle = b.left + b.width / 2;
-        if (i > p.from && left + own.width > middle) to++;
-        else if (i < p.from && left < middle) to--;
-      });
-    }
-    p.to = to;
+    const rtl = getComputedStyle(p.strip).direction === 'rtl';
+    const step = tabDragStep(p.boxes, p.from, e.clientX - p.x, out, rtl);
+    p.to = step.to;
     p.tabs.forEach((t, i) => {
-      if (i !== p.from) shift(t, i > p.from && i <= to ? -own.width : i < p.from && i >= to ? own.width : 0);
+      if (i !== p.from) shift(t, step.shifts[i] ?? 0);
     });
-    shift(p.el, dx);
+    shift(p.el, step.dx);
   }
 
   function end(commit: boolean): void {

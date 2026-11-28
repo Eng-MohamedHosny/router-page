@@ -10,14 +10,17 @@ import type {
   InternalPage,
   OpenTarget,
   OverlayRequest,
+  ResolvedLanguage,
   RouterDraft,
   SettingsPatch,
   SettingsSection,
   SignInAnswer,
   Toast,
 } from '../shared/contract';
+import { LANGUAGE_SETTINGS } from '../shared/locale';
 import { CATALOG, currentArtId } from '../renderer/ui/lib/catalog';
 import { classifyAddress } from './scope-policy';
+import { mainStrings } from './ui/strings-main';
 
 export const LIMITS = {
   routerName: 60,
@@ -82,7 +85,7 @@ export function addressOwner<T extends { id: string; ip: string }>(routers: read
   return routers.find((r) => r.ip === ip && r.id !== self);
 }
 
-export const addressTaken = (name: string): string => `Already saved as ${name}`;
+export const addressTaken = (name: string, lang: ResolvedLanguage = 'en'): string => mainStrings(lang).valAddressTaken(name);
 
 // ------------------------------------------------------------------ icons
 
@@ -117,40 +120,41 @@ export type DraftCheck =
   | { ok: true; draft: RouterDraft }
   | { ok: false; field: 'name' | 'ip' | 'user' | 'password' | 'general'; message: string };
 
-export function routerDraft(raw: unknown, opts: { testMode: boolean; icons: ReadonlySet<string> }): DraftCheck {
-  if (!isObject(raw)) return { ok: false, field: 'general', message: 'Invalid request.' };
+export function routerDraft(raw: unknown, opts: { testMode: boolean; icons: ReadonlySet<string>; lang?: ResolvedLanguage }): DraftCheck {
+  const m = mainStrings(opts.lang);
+  if (!isObject(raw)) return { ok: false, field: 'general', message: m.valInvalidRequest };
   let existing: string | undefined;
   if (raw.id !== undefined && raw.id !== null) {
     const i = id(raw.id);
-    if (!i) return { ok: false, field: 'general', message: 'Unknown router.' };
+    if (!i) return { ok: false, field: 'general', message: m.valUnknownRouter };
     existing = i;
   }
   const name = str(raw.name, 512)?.replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  if (!name) return { ok: false, field: 'name', message: 'Add a name.' };
-  if (name.length > LIMITS.routerName) return { ok: false, field: 'name', message: 'That name is too long.' };
+  if (!name) return { ok: false, field: 'name', message: m.valAddName };
+  if (name.length > LIMITS.routerName) return { ok: false, field: 'name', message: m.valNameTooLong };
   const ip = routerIp(raw.ip, opts.testMode);
   if (!ip) {
     const filled = typeof raw.ip === 'string' && raw.ip.trim() !== '';
     return {
       ok: false,
       field: 'ip',
-      message: filled ? 'Enter a local network IP address, such as 192.168.1.1.' : 'Add an IP address.',
+      message: filled ? m.valEnterLocalIp : m.valAddIp,
     };
   }
   const icon = iconId(typeof raw.icon === 'string' ? currentArtId(raw.icon) : raw.icon, opts.icons);
-  if (!icon) return { ok: false, field: 'general', message: 'Choose an icon.' };
+  if (!icon) return { ok: false, field: 'general', message: m.valChooseIcon };
   const rememberSignIn = raw.rememberSignIn === true;
   const draft: RouterDraft = { name, ip, icon, rememberSignIn };
   if (existing) draft.id = existing;
   if (rememberSignIn) {
     if (raw.user !== undefined) {
       const user = str(raw.user, LIMITS.user);
-      if (user === null) return { ok: false, field: 'user', message: 'That username is too long.' };
+      if (user === null) return { ok: false, field: 'user', message: m.valUserTooLong };
       draft.user = user.trim();
     }
     if (raw.password !== undefined) {
       const password = str(raw.password, LIMITS.password);
-      if (password === null) return { ok: false, field: 'password', message: 'That password is too long.' };
+      if (password === null) return { ok: false, field: 'password', message: m.valPassTooLong };
       draft.password = password;
     }
   }
@@ -164,7 +168,7 @@ const APPEARANCE_KEYS = ['theme', 'mode', 'zoomPercent', 'hero'] as const;
 /** Settings.hero: only an id of the art catalog the UI ships (3D models and 2D routers). */
 export const HERO_IDS: ReadonlySet<string> = new Set(CATALOG.map((c) => c.id));
 /** Settings keys that exist but are NOT part of "appearance": a restricted role naming one is rejected. */
-export const NON_APPEARANCE_KEYS = ['security', 'onboardingDone', 'recentIps', 'systemDark', 'strictPublic'] as const;
+export const NON_APPEARANCE_KEYS = ['security', 'onboardingDone', 'recentIps', 'systemDark', 'strictPublic', 'language', 'systemLanguage'] as const;
 
 export function clampZoom(v: number): number {
   return Math.min(LIMITS.zoomMax, Math.max(LIMITS.zoomMin, Math.round(v)));
@@ -177,6 +181,8 @@ export function settingsPatch(raw: unknown): SettingsPatch {
   if (theme) out.theme = theme;
   const mode = oneOf(raw.mode, ['light', 'dark', 'system'] as const);
   if (mode) out.mode = mode;
+  const language = oneOf(raw.language, LANGUAGE_SETTINGS);
+  if (language) out.language = language;
   if (typeof raw.zoomPercent === 'number' && Number.isFinite(raw.zoomPercent)) out.zoomPercent = clampZoom(raw.zoomPercent);
   if (typeof raw.onboardingDone === 'boolean') out.onboardingDone = raw.onboardingDone;
   if (typeof raw.hero === 'string' && HERO_IDS.has(raw.hero)) out.hero = raw.hero;

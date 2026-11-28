@@ -211,6 +211,7 @@ export class DragPreview {
       ...this.data,
       theme: settings.theme,
       mode: isDark(settings) ? 'dark' : 'light',
+      language: this.s.settings.resolvedLanguage(),
       solid: this.solid,
     });
     if (content === this.written) {

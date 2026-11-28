@@ -31,4 +31,6 @@
     <string name="app_scanning">Looking for routers…</string>
     <string name="app_scan_found">Routers on this network</string>
     <string name="app_scan_again">Scan again</string>
+    <string name="app_tab_closed">Closed %1$s</string>
+    <string name="app_undo">Undo</string>
 </resources>

@@ -1,5 +1,8 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.routers
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +73,8 @@ import io.github.engmohamedhosny.routerpage.ui.components.Medium
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
-import io.github.engmohamedhosny.routerpage.ui.components.Scrim
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.SheetHost
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.SvgGlyph
 import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
@@ -131,12 +135,17 @@ fun RoutersScreen(
     modifier: Modifier = Modifier,
 ) {
     val menuRouter = state.routers.firstOrNull { it.id == state.menuRouterId }
+    val blur by animateDpAsState(
+        if (menuRouter != null) 4.dp else 0.dp,
+        tween(Motion.SHEET_OUT),
+        label = "menuBlur",
+    )
     Box(modifier.fillMaxSize()) {
         BoardBackground(
             // `backdrop-filter: blur(3px)` of the scrim: blur the page itself (API 31+)
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (menuRouter != null) Modifier.blur(4.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
+                .then(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Rectangle) else Modifier),
             blobs = screenBlobs(420.dp),
         ) {
             Column(
@@ -161,14 +170,15 @@ fun RoutersScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(state.routers, key = { it.id }) { router ->
-                        Tile(router, menuOpen = router.id == state.menuRouterId, callbacks = callbacks)
+                        Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                            Tile(router, menuOpen = router.id == state.menuRouterId, callbacks = callbacks)
+                        }
                     }
                 }
             }
         }
-        if (menuRouter != null) {
-            Scrim(callbacks.onDismissMenu, Modifier.fillMaxSize())
-            RouterMenuSheet(menuRouter, callbacks, Modifier.align(Alignment.BottomCenter))
+        SheetHost(value = menuRouter, onDismiss = callbacks.onDismissMenu) { router, _ ->
+            RouterMenuSheet(router, callbacks, Modifier)
         }
     }
 }
@@ -281,13 +291,20 @@ private fun Tile(router: RouterCardUi, menuOpen: Boolean, callbacks: RoutersCall
     val openLabel = stringResource(R.string.sa_open_router, router.name)
     val moreLabel = stringResource(R.string.sa_more_for, router.name)
 
+    // the card whose menu is open lights up while the sheet comes
+    val line by animateColorAsState(if (menuOpen) p.accent else p.glassLine, tween(Motion.MENU), label = "line")
+    val more by animateColorAsState(
+        if (menuOpen) p.soft else p.soft.copy(alpha = 0f),
+        tween(Motion.MENU),
+        label = "more",
+    )
     Box(
         Modifier
             .fillMaxWidth()
             .cssShadow(cardShadowColor(), blur = 36.dp, offsetY = 16.dp, shape = shape)
             .clip(shape)
             .background(glassFill())
-            .border(border, if (menuOpen) p.accent else p.glassLine, shape),
+            .border(border, line, shape),
     ) {
         Column(
             Modifier
@@ -375,7 +392,7 @@ private fun Tile(router: RouterCardUi, menuOpen: Boolean, callbacks: RoutersCall
                 Modifier
                     .size(30.dp)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (menuOpen) p.soft else Color.Transparent),
+                    .background(more),
                 contentAlignment = Alignment.Center,
             ) {
                 SvgIcon(BoardGlyphs.MoreHorizontal, 16.dp, p.muted)

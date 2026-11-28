@@ -1,5 +1,12 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -24,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,7 +43,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.signin.ConfirmAnswer
+import io.github.engmohamedhosny.routerpage.ui.components.BoardBackground
 import io.github.engmohamedhosny.routerpage.ui.components.BoardButton
+import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
+import io.github.engmohamedhosny.routerpage.ui.components.motion.DialogPresence
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Presence
+import io.github.engmohamedhosny.routerpage.ui.components.motion.SheetHost
+import io.github.engmohamedhosny.routerpage.ui.components.motion.dialogCard
+import io.github.engmohamedhosny.routerpage.ui.components.screenBlobs
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.Scrim
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
@@ -57,7 +76,7 @@ import io.github.engmohamedhosny.routerpage.ui.screens.loading.LoadingCallbacks
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.LoadingScreen
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.LoadingUiState
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.SignInPromptCallbacks
-import io.github.engmohamedhosny.routerpage.ui.screens.loading.SignInPromptScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.loading.SignInPromptSheet
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.SignInPromptUiState
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.DimmedRouter
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.FindOnPageBar
@@ -142,12 +161,17 @@ fun RouterPageView(
                 )
             }
         }
-        ui.loading?.let {
+        // a cover arrives at once (nothing of the page may be seen) and only leaves softly
+        Presence(ui.loading, enter = EnterTransition.None, exit = fadeOut(tween(Motion.DIALOG_IN))) {
             Cover {
                 LoadingScreen(it, LoadingCallbacks(topBar = actions.view.topBar, onCancel = actions.onCancelLoading))
             }
         }
-        ui.find?.let { find ->
+        Presence(
+            value = ui.find,
+            enter = slideInVertically(tween(Motion.SHEET_OUT, easing = Motion.Decelerate)) { -it },
+            exit = slideOutVertically(tween(Motion.DIALOG_OUT, easing = Motion.Accelerate)) { -it },
+        ) { find ->
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -164,7 +188,7 @@ fun RouterPageView(
                 )
             }
         }
-        ui.auth?.let { auth ->
+        Presence(ui.auth, enter = fadeIn(tween(Motion.DIALOG_IN)), exit = fadeOut(tween(Motion.DIALOG_OUT))) { auth ->
             Cover {
                 HttpAuthScreen(
                     topBar = top,
@@ -181,42 +205,100 @@ fun RouterPageView(
                 )
             }
         }
-        ui.prompt?.let { prompt ->
-            Cover {
-                SignInPromptScreen(
-                    topBar = top,
-                    state = prompt,
-                    callbacks = SignInPromptCallbacks(
-                        topBar = actions.view.topBar,
-                        onNotNow = { actions.onAnswer(ConfirmAnswer.DENY) },
-                        onSignIn = { actions.onAnswer(ConfirmAnswer.ALLOW) },
-                    ),
-                )
+        PromptLayer(top, ui.prompt, actions)
+        PopupLayer(ui.popup, actions.onClosePopup, popupContent)
+        DialogPresence(ui.confirm?.let { it to ui.confirmWarns }) { (confirm, warns) ->
+            Dialog(onDismiss = { actions.onAnswer(ConfirmAnswer.DENY) }, cardModifier = dialogCard()) {
+                ConfirmQuestion(confirm, warns, actions.onAnswer)
             }
         }
-        ui.popup?.let { popup ->
-            Box(Modifier.fillMaxSize()) {
-                Scrim(actions.onClosePopup, Modifier.fillMaxSize())
-                SystemBars(Modifier.padding(top = 20.dp)) {
-                    RouterPopupSheet(popup, actions.onClosePopup, content = popupContent)
-                }
-            }
-        }
-        ui.confirm?.let { confirm ->
-            Dialog(onDismiss = { actions.onAnswer(ConfirmAnswer.DENY) }) {
-                ConfirmQuestion(confirm, ui.confirmWarns, actions.onAnswer)
-            }
-        }
-        ui.externalLink?.let {
-            Dialog(onDismiss = actions.onCancelExternal) {
+        DialogPresence(ui.externalLink) {
+            Dialog(onDismiss = actions.onCancelExternal, cardModifier = dialogCard()) {
                 ExternalLinkDialog(it, actions.onCancelExternal, actions.onOpenExternal)
             }
         }
-        ui.saveFile?.let {
-            Dialog(onDismiss = actions.onCancelSave) {
+        DialogPresence(ui.saveFile) {
+            Dialog(onDismiss = actions.onCancelSave, cardModifier = dialogCard()) {
                 SaveFileDialog(it, actions.onCancelSave, actions.onSave)
             }
         }
+    }
+}
+
+/**
+ * Board M7's "Sign in to …?": the top bar, the router dimmed and blurred, and the question as a
+ * sheet. Dragging or tapping it away answers "Not now".
+ */
+@Composable
+private fun PromptLayer(top: TopBarState, prompt: SignInPromptUiState?, actions: RouterPageActions) {
+    Presence(prompt, enter = fadeIn(tween(Motion.DIALOG_IN)), exit = fadeOut(tween(Motion.SHEET_OUT))) { shown ->
+        val callbacks = SignInPromptCallbacks(
+            topBar = actions.view.topBar,
+            onNotNow = { actions.onAnswer(ConfirmAnswer.DENY) },
+            onSignIn = { actions.onAnswer(ConfirmAnswer.ALLOW) },
+        )
+        val leaving = transition.targetState != EnterExitState.Visible
+        Cover {
+            BoardBackground(modifier = Modifier.fillMaxSize(), blobs = screenBlobs(420.dp)) {
+                Column(Modifier.fillMaxSize()) {
+                    BrowserTopBar(top, callbacks.topBar)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .blur(4.dp, BlurredEdgeTreatment.Rectangle),
+                        ) {
+                            DimmedRouter(shown.routerName, shown.image)
+                        }
+                        SheetHost(
+                            value = shown.takeUnless { leaving },
+                            onDismiss = callbacks.onNotNow,
+                            appear = true,
+                        ) { state, _ ->
+                            SignInPromptSheet(state, callbacks)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The router's pop-up window: a sheet down from 20 dp under the status bar. The page inside needs
+ * its own vertical drags, so only the header drags the sheet.
+ */
+@Composable
+private fun PopupLayer(
+    popup: RouterPopupSheetState?,
+    onClose: () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    SheetHost(
+        value = popup,
+        onDismiss = onClose,
+        sheetModifier = Modifier
+            .statusBarsPadding()
+            .padding(top = 20.dp),
+        dragAnywhere = false,
+    ) { shown, handle ->
+        Box(
+            Modifier
+                .weight(1f)
+                .swallowTouches(),
+        ) {
+            RouterPopupSheet(shown, onClose, drag = handle, content = content)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(RouterPageTheme.palette.dialog)
+                .windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)),
+        )
     }
 }
 
@@ -253,11 +335,11 @@ fun SystemBars(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
 
 /** A centred card over a scrim. */
 @Composable
-fun Dialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun Dialog(onDismiss: () -> Unit, cardModifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Scrim(onDismiss, Modifier.fillMaxSize())
         Box(
-            Modifier
+            cardModifier
                 .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 .padding(horizontal = 24.dp)
                 .swallowTouches(),

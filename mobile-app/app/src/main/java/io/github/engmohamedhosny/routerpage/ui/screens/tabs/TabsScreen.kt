@@ -1,6 +1,10 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.tabs
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -42,6 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,6 +68,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.ui.components.BarButton
+import io.github.engmohamedhosny.routerpage.ui.components.BoardToast
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Presence
+import io.github.engmohamedhosny.routerpage.ui.components.motion.swipeToClose
 import io.github.engmohamedhosny.routerpage.ui.components.BoardBackground
 import io.github.engmohamedhosny.routerpage.ui.components.BoardGlyphs
 import io.github.engmohamedhosny.routerpage.ui.components.BoardHeader
@@ -119,6 +131,8 @@ data class TabsUiState(
     val tabs: List<TabCardUi>,
     /** 4 tabs, 2 on low-RAM phones. */
     val limit: Int,
+    /** The title of the tab just closed, which "Undo" brings back; null: no snackbar. */
+    val closed: String? = null,
 ) {
     val atLimit: Boolean get() = tabs.size >= limit
 }
@@ -129,6 +143,9 @@ data class TabsCallbacks(
     val onNewTab: () -> Unit = {},
     val onSelect: (String) -> Unit = {},
     val onCloseTab: (String) -> Unit = {},
+    val onUndo: () -> Unit = {},
+    /** Where a card is, from the root: the page shrinks into the current one. */
+    val onCardPlaced: (id: String, bounds: Rect) -> Unit = { _, _ -> },
 )
 
 /** Board M4: the tab switcher. */
@@ -139,6 +156,13 @@ fun TabsScreen(
     modifier: Modifier = Modifier,
 ) {
     BoardBackground(modifier = modifier.fillMaxSize(), blobs = screenBlobs(420.dp)) {
+        UndoSnackbar(
+            state.closed,
+            callbacks.onUndo,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(1f),
+        )
         Column(Modifier.fillMaxSize()) {
             Header(state, callbacks)
             LazyVerticalGrid(
@@ -158,10 +182,29 @@ fun TabsScreen(
                 if (state.atLimit) {
                     item(key = "limit", span = { GridItemSpan(maxLineSpan) }) {
                         // 16 dp above the first row, like the board (the grid adds 14)
-                        LimitBanner(state.limit, Modifier.padding(bottom = 2.dp))
+                        LimitBanner(
+                            state.limit,
+                            Modifier
+                                .animateItem()
+                                .padding(bottom = 2.dp),
+                        )
                     }
                 }
-                items(state.tabs, key = { it.id }) { tab -> TabCard(tab, callbacks) }
+                items(state.tabs, key = { it.id }) { tab ->
+                    TabCard(
+                        tab,
+                        callbacks,
+                        Modifier
+                            // the other cards slide over to fill the gap
+                            .animateItem(
+                                fadeInSpec = tween(Motion.SHEET_IN, easing = Motion.Decelerate),
+                                placementSpec = tween(Motion.SHEET_IN, easing = Motion.Emphasized),
+                                fadeOutSpec = tween(Motion.DIALOG_OUT, easing = Motion.Accelerate),
+                            )
+                            .swipeToClose(tab.id) { callbacks.onCloseTab(tab.id) }
+                            .onGloballyPositioned { callbacks.onCardPlaced(tab.id, it.boundsInRoot()) },
+                    )
+                }
             }
         }
     }
@@ -231,8 +274,31 @@ private fun LimitBanner(limit: Int, modifier: Modifier) {
     }
 }
 
+/** "Closed …" with "Undo", slid up from the bottom for as long as the close can be undone. */
 @Composable
-private fun TabCard(tab: TabCardUi, callbacks: TabsCallbacks) {
+private fun UndoSnackbar(closed: String?, onUndo: () -> Unit, modifier: Modifier) {
+    Presence(
+        value = closed,
+        enter = slideInVertically(tween(Motion.SHEET_OUT, easing = Motion.Decelerate)) { it } +
+            fadeIn(tween(Motion.SHEET_OUT)),
+        exit = slideOutVertically(tween(Motion.DIALOG_OUT, easing = Motion.Accelerate)) { it } +
+            fadeOut(tween(Motion.DIALOG_OUT)),
+        modifier = modifier,
+    ) { title ->
+        BoardToast(
+            text = stringResource(R.string.app_tab_closed, title),
+            dot = RouterPageTheme.palette.accent,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            actionLabel = stringResource(R.string.app_undo),
+            onAction = onUndo,
+        )
+    }
+}
+
+@Composable
+private fun TabCard(tab: TabCardUi, callbacks: TabsCallbacks, modifier: Modifier) {
     val p = RouterPageTheme.palette
     val isStart = tab.kind is TabKind.Start
     val newTab = stringResource(R.string.sa_new_tab)
@@ -240,7 +306,7 @@ private fun TabCard(tab: TabCardUi, callbacks: TabsCallbacks) {
     val shape = RoundedCornerShape(20.dp)
     val border = if (tab.selected) 2.dp else 1.dp
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .cssShadow(cardShadowColor(), blur = 36.dp, offsetY = 16.dp, shape = shape)
             .clip(shape)

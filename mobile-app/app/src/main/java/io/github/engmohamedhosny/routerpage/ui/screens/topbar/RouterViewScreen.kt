@@ -1,6 +1,10 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.topbar
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
@@ -46,6 +50,8 @@ import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
 import io.github.engmohamedhosny.routerpage.ui.components.cssShadow
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Presence
 import io.github.engmohamedhosny.routerpage.ui.components.rpStyle
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
@@ -95,7 +101,8 @@ fun RouterViewScreen(
             enter = expandVertically(expandFrom = Alignment.Bottom),
             exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
         ) {
-            Column {
+            // the legacy note closes smoothly
+            Column(Modifier.animateContentSize()) {
                 BrowserTopBar(state.topBar, callbacks.topBar)
                 state.legacyStrip?.let { LegacyStrip(it, callbacks.onCloseStrip) }
             }
@@ -111,31 +118,40 @@ fun RouterViewScreen(
                     .clipToBounds(),
                 content = page,
             )
-            if (state.showPinchHint) {
+            Hint(state.showPinchHint, Modifier.align(Alignment.BottomEnd)) {
                 PinchHint(
                     Modifier
-                        .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .padding(end = 12.dp, bottom = 16.dp),
                 )
             }
-            if (state.showScrollUpHint) {
+            Hint(state.showScrollUpHint, Modifier.align(Alignment.BottomCenter)) {
                 ScrollUpHint(
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(bottom = 20.dp),
                 )
             }
-            if (state.showReloadedHint) {
+            Hint(state.showReloadedHint, Modifier.align(Alignment.TopCenter)) {
                 ReloadedHint(
                     callbacks.onDismissReloaded,
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(start = 12.dp, end = 12.dp, top = 11.dp),
+                    Modifier.padding(start = 12.dp, end = 12.dp, top = 11.dp),
                 )
             }
         }
+    }
+}
+
+/** The notes over the page fade in and out. */
+@Composable
+private fun Hint(visible: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    Presence(
+        value = Unit.takeIf { visible },
+        enter = fadeIn(tween(Motion.DIALOG_IN)),
+        exit = fadeOut(tween(Motion.DIALOG_OUT)),
+        modifier = modifier,
+    ) {
+        content()
     }
 }
 

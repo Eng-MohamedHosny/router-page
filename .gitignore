@@ -3,6 +3,8 @@ dist/
 out/
 .env
 *.log
+*.pem
+*.key
 test-results/
 playwright-report/
 .tmp/

@@ -6,7 +6,7 @@ import {
   type AppInfo, type ChannelId, type DiagnosticsInfo, type FindResult, type FoundRouter, type InternalPage, type NetworkInfo,
   type OpenError, type OpenProgress, type OpenTarget, type OverlayRequest, type PageBanner, type RouterDraft, type RouterStatus,
   type SaveResult, type SavedRouter, type ScreenState, type Settings, type SettingsPatch, type SettingsSection, type TabInfo,
-  type Toast, type UiRole, type SignInAnswer,
+  type Toast, type UiRole, type SignInAnswer, type UpdaterState,
 } from '../../../shared/contract';
 
 
@@ -39,8 +39,9 @@ export class Hub {
   settings: Settings = {
     theme: 'sky', mode: 'light', systemDark: false, language: 'system', systemLanguage: 'en', zoomPercent: 100,
     security: { allowLegacyTls: true, acceptOldCerts: true, strictPublic: true, askBeforeSavedSignIn: false },
-    recentIps: ['192.168.1.250', '192.168.1.1'], onboardingDone: true, hero: 'glb:rezus',
+    recentIps: ['192.168.1.250', '192.168.1.1'], onboardingDone: true, autoCheckUpdates: true, hero: 'glb:rezus',
   };
+  updaterState: UpdaterState = { status: 'disabled', reason: 'unconfigured' };
   routers: (SavedRouter & { up: boolean })[] = [
     { id: 'r1', name: 'Home router', ip: '192.168.1.250', icon: 'white2c', creds: true, user: 'admin', up: true },
     { id: 'r2', name: 'Living room AP', ip: '192.168.1.2', icon: 'setA3', creds: false, user: '', up: true },
@@ -417,6 +418,14 @@ export class Hub {
     'window.toggleMaximize': () => { this.maximized = !this.maximized; this.emit('maximized', this.maximized); },
     'window.close': () => undefined,
     'window.onMaximized': (cb: (m: boolean) => void) => { const off = this.on('maximized', cb as (v: unknown) => void); queueMicrotask(() => cb(this.maximized)); return off; },
+    'updater.getState': () => clone(this.updaterState),
+    'updater.onChange': (cb: (s: UpdaterState) => void) => { const off = this.on('updater', cb as (v: unknown) => void); queueMicrotask(() => cb(clone(this.updaterState))); return off; },
+    'updater.checkNow': () => clone(this.updaterState),
+    'updater.download': () => clone(this.updaterState),
+    'updater.cancel': () => undefined,
+    'updater.apply': () => clone(this.updaterState),
+    'updater.reveal': () => clone(this.updaterState),
+    'updater.openNotes': () => undefined,
   };
 
   /** One call from a view. Throws like ipc-guard when the role may not make it. */

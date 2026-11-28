@@ -58,8 +58,10 @@ export class WindowManager implements WindowHost {
       const a = next.security;
       const b = previous.security;
       if (a.allowLegacyTls !== b.allowLegacyTls || a.acceptOldCerts !== b.acceptOldCerts) this.securityChanged();
+      if (next.autoCheckUpdates !== previous.autoCheckUpdates) s.updater.setAutoCheck(next.autoCheckUpdates);
       for (const w of this.windows.values()) w.onSettings();
     });
+    s.updater.onChange((st) => this.broadcast('updater.onChange', st));
     nativeTheme.on('updated', () => s.settings.notify());
     s.routers.onChange((list) => {
       for (const id of [...this.statuses.keys()]) if (!list.some((r) => r.id === id)) this.statuses.delete(id);
@@ -461,6 +463,13 @@ export class WindowManager implements WindowHost {
       'window.minimize': (w) => w.window.minimize(),
       'window.toggleMaximize': (w) => (w.window.isMaximized() ? w.window.unmaximize() : w.window.maximize()),
       'window.close': (w) => w.window.close(),
+      'updater.getState': () => s.updater.getState(),
+      'updater.checkNow': () => s.updater.checkNow(),
+      'updater.download': () => s.updater.download(),
+      'updater.cancel': () => void s.updater.cancel(),
+      'updater.apply': () => s.updater.apply(),
+      'updater.reveal': () => s.updater.reveal(),
+      'updater.openNotes': () => s.updater.openNotes(),
     };
   }
 
@@ -509,6 +518,7 @@ export class WindowManager implements WindowHost {
         settings: () => this.s.settings.get(),
         routers: () => this.s.routers.list(),
         statuses: () => this.statusList(),
+        updater: () => this.s.updater.getState(),
       };
       replay(name, state, (value) => {
         if (!event.sender.isDestroyed()) event.sender.send(`rp:event:${name}`, value);

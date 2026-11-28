@@ -382,8 +382,17 @@ describe('SettingsStore', () => {
       security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false, strictPublic: true },
       recentIps: [],
       onboardingDone: false,
+      autoCheckUpdates: true,
       hero: 'glb:rezus',
     });
+  });
+
+  it('autoCheckUpdates defaults to true and persists boolean patches', () => {
+    const store = new SettingsStore(file());
+    expect(store.get().autoCheckUpdates).toBe(true);
+    expect(store.apply({ autoCheckUpdates: false }).autoCheckUpdates).toBe(false);
+    expect(new SettingsStore(file()).get().autoCheckUpdates).toBe(false);
+    expect(store.apply({ autoCheckUpdates: 'yes' }).autoCheckUpdates).toBe(false);
   });
 
   it('hero is stored; an unknown id is ignored, in a patch and in the file', () => {

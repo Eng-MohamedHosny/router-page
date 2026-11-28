@@ -23,7 +23,11 @@ import { decideUiMode, resolveUiDir } from './ui/mode';
 import { startUi, type UiApp } from './ui/start';
 import { SettingsStore } from './store/settings-store';
 import { resolveSystemLanguage } from '../shared/locale';
+import { formatUpdaterDiagnostics } from '../shared/updater';
 import { mainStrings } from './ui/strings-main';
+import { bakedUpdateKeys, bakedUpdateRepo } from './updater/baked';
+import { resolveUpdaterConfig } from './updater/overrides';
+import { UpdaterService } from './updater/service';
 
 const config = readConfig();
 const channel = currentChannel();
@@ -164,6 +168,14 @@ async function main(): Promise<void> {
   });
   log(`proxy listening on 127.0.0.1:${proxy.port} testMode=${config.testMode} channel=${channel}`);
 
+  const updaterConfig = resolveUpdaterConfig({
+    isPackaged: app.isPackaged,
+    testMode: config.testMode,
+    bakedRepo: bakedUpdateRepo(),
+    bakedKeys: bakedUpdateKeys(),
+    env: process.env,
+  });
+
   const shimSource = buildShimSource(fs.readFileSync(path.join(__dirname, '..', 'shims', 'router-shims.js'), 'utf8'), {
     probe: config.testHooks,
   });
@@ -179,6 +191,9 @@ async function main(): Promise<void> {
     compat,
     channel: policy,
     injectShims: (wc) => void attachShimInjector(wc, shimSource, { log }),
+    updaterUrlPolicy: updaterConfig.enabled
+      ? { repo: updaterConfig.repo, loopbackOrigin: updaterConfig.loopbackOrigin }
+      : undefined,
     onBlockedNavigation: (url, decision, webContentsId) => {
       if (ui) return ui.manager.onBlockedNavigation(url, decision, webContentsId);
       if (decision.action === 'external') void confirmOpenExternal(shellWindow, url, readSystemLanguage());
@@ -200,6 +215,25 @@ async function main(): Promise<void> {
       }
     }
   }
+
+  const updater = new UpdaterService({
+    config: updaterConfig,
+    session: sessions.updater,
+    channel,
+    arch: channel === 'legacy' ? 'ia32' : 'x64',
+    installKind,
+    currentVersion: app.getVersion(),
+    userDataDir: app.getPath('userData'),
+    initialAutoCheck: settings?.get().autoCheckUpdates ?? true,
+    flushSettings: () => settings?.flush(),
+    log,
+  });
+  selftest.add('updater', formatUpdaterDiagnostics(updater.getState()));
+  updater.onChange((st) => {
+    if (st.status === 'available' || st.status === 'ready' || st.status === 'error') {
+      selftest.add('updater', formatUpdaterDiagnostics(st));
+    }
+  });
 
   let toolbarHandle: Record<string, unknown> = {};
   /** The minimal M1 toolbar window (until the designer's UI is merged). */
@@ -253,6 +287,7 @@ async function main(): Promise<void> {
       proxy,
       resolver,
       settings,
+      updater,
       safeStorage,
       config,
       channel,
@@ -321,6 +356,7 @@ async function main(): Promise<void> {
 
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
+    updater.dispose();
     ui?.manager.dispose();
     void proxy.close();
   });

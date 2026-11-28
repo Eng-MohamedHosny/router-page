@@ -17,6 +17,7 @@ import { attachShimInjector } from '../shim-injector';
 import { ViewRegistry } from '../ipc-guard';
 import { RouterStore } from '../store/router-store';
 import type { SettingsStore } from '../store/settings-store';
+import type { UpdaterService } from '../updater/service';
 import { createNetworkReader } from '../net/network-info';
 import { readMac } from '../net/neighbor';
 import { DEFAULT_PORTS, parseTestPorts } from '../net/reach';
@@ -40,6 +41,7 @@ export interface StartOptions {
   proxy: RunningProxy;
   resolver: Resolver;
   settings: SettingsStore;
+  updater: UpdaterService;
   safeStorage: SafeStorage;
   config: RuntimeConfig;
   channel: ChannelId;
@@ -115,6 +117,7 @@ export function startUi(o: StartOptions): UiApp {
     resolver: o.resolver,
     settings: o.settings,
     routers,
+    updater: o.updater,
     registry: new ViewRegistry(),
     testMode,
     test,

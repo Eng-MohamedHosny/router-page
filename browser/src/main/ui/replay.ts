@@ -14,6 +14,7 @@ import type {
   Settings,
   SettingsSection,
   TabInfo,
+  UpdaterState,
 } from '../../shared/contract';
 
 /** 'area.onName' of every subscription in the bridge. */
@@ -52,6 +53,7 @@ export interface ReplayState {
   overlay(): OverlayRequest | null;
   find(): FindResult;
   diagnostics(): Promise<DiagnosticsInfo>;
+  updater(): UpdaterState;
 }
 
 export const openState = (request: OverlayRequest | null): Payload<'overlay.onOpenChange'> =>
@@ -72,6 +74,7 @@ export const REPLAY: { [S in Subscription]: (state: ReplayState) => Payload<S> |
   'overlay.onOpenChange': (s) => openState(s.overlay()),
   'find.onResult': (s) => s.find(),
   'diagnostics.onChange': (s) => s.diagnostics(),
+  'updater.onChange': (s) => s.updater(),
 };
 
 export function replay(name: string, state: ReplayState, send: (value: unknown) => void): void {

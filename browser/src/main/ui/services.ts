@@ -13,6 +13,7 @@ import type { Injector } from '../shim-injector';
 import type { Tuning } from '../tuning';
 import type { ViewRegistry } from '../ipc-guard';
 import type { SignInModel } from '../signin/models';
+import type { UpdaterService } from '../updater/service';
 
 export interface TestOptions {
   /** loopback -> mock router ports (ROUTERPAGE_TEST_PORTS) */
@@ -38,6 +39,7 @@ export interface Services {
   resolver: Resolver;
   settings: SettingsStore;
   routers: RouterStore;
+  updater: UpdaterService;
   registry: ViewRegistry;
   testMode: boolean;
   test: TestOptions;

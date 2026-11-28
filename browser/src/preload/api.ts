@@ -18,6 +18,7 @@ export const API = {
   diagnostics: ['get', 'onChange', 'copyReport'],
   browser: ['zoom', 'fullscreen', 'print', 'clearBrowsingData', 'help', 'exit'],
   window: ['minimize', 'toggleMaximize', 'close', 'onMaximized'],
+  updater: ['getState', 'onChange', 'checkNow', 'download', 'cancel', 'apply', 'reveal', 'openNotes'],
 } satisfies { [A in keyof RpBridge]: (keyof RpBridge[A])[] };
 
 /** Methods that return a Promise (request/response); everything else is fire-and-forget or a subscription. */
@@ -37,6 +38,12 @@ export const INVOKE: ReadonlySet<string> = new Set([
   'screen.getCurrent',
   'diagnostics.get',
   'diagnostics.copyReport',
+  'updater.getState',
+  'updater.checkNow',
+  'updater.download',
+  'updater.apply',
+  'updater.reveal',
+  'updater.openNotes',
 ]);
 
 export const isEvent = (method: string): boolean => /\.on[A-Z]/.test(method);

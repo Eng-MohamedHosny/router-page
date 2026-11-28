@@ -460,8 +460,9 @@ describe('diagnostics report', () => {
       network: { wifiName: 'MyHomeWifi', pcIp: '192.168.1.5', subnet: '192.168.1.0/24', gateway: '192.168.1.1' },
       app: { version: '0.1.0', channel: 'legacy', installKind: 'portable', lowResource: true, hardwareAcceleration: false },
     };
-    const text = buildReport(info, { electron: '22', chromium: '108', os: 'Windows', error: 'dial 10.1.2.3 failed' });
+    const text = buildReport(info, { electron: '22', chromium: '108', os: 'Windows', updater: 'disabled (unconfigured)', error: 'dial 10.1.2.3 failed' });
     expect(text).toContain('app: 0.1.0 · Legacy · portable,');
+    expect(text).toContain('updater: disabled (unconfigured)');
     expect(text).toContain('address: https://192.168.1.x');
     expect(text).toContain('TLS 1.1, AES256-SHA, rung 1');
     expect(text).not.toMatch(/SECRET|index\.asp|MyHomeWifi|192\.168\.1\.250|192\.168\.1\.5\b|10\.1\.2\.3/);

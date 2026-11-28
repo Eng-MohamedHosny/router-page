@@ -55,6 +55,7 @@ const full: ReplayState = {
   overlay: () => ({ kind: 'mainMenu', anchor: { x: 1, y: 2, width: 3, height: 4 } }),
   find: () => ({ query: 'a', activeMatch: 1, matches: 2 }),
   diagnostics: async () => ({ tabId: 't1' }) as never,
+  updater: () => ({ status: 'disabled', reason: 'unconfigured' }),
 };
 
 const expected: Record<string, unknown> = {
@@ -71,6 +72,7 @@ const expected: Record<string, unknown> = {
   'overlay.onOpenChange': { kind: 'mainMenu' },
   'find.onResult': { query: 'a', activeMatch: 1, matches: 2 },
   'diagnostics.onChange': { tabId: 't1' },
+  'updater.onChange': { status: 'disabled', reason: 'unconfigured' },
 };
 
 let state: ReplayState = full;

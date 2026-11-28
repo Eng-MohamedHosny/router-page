@@ -18,6 +18,7 @@ const AREAS: Record<string, string[]> = {
   diagnostics: ['get', 'onChange', 'copyReport'],
   browser: ['zoom', 'fullscreen', 'print', 'clearBrowsingData', 'help', 'exit'],
   window: ['minimize', 'toggleMaximize', 'close', 'onMaximized'],
+  updater: ['getState', 'onChange', 'checkNow', 'download', 'cancel', 'apply', 'reveal', 'openNotes'],
 };
 
 function roleOf(): UiRole {

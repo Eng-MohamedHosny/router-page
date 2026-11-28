@@ -20,6 +20,7 @@ interface Document {
   security: Omit<SecuritySettings, 'strictPublic'>;
   recentIps: string[];
   onboardingDone: boolean;
+  autoCheckUpdates: boolean;
   hero: string;
 }
 
@@ -34,6 +35,7 @@ export function defaultDocument(): Document {
     security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false },
     recentIps: [],
     onboardingDone: false,
+    autoCheckUpdates: true,
     hero: DEFAULT_HERO,
   };
 }
@@ -81,8 +83,18 @@ export class SettingsStore {
       security: { ...d.security, strictPublic: true },
       recentIps: [...d.recentIps],
       onboardingDone: d.onboardingDone,
+      autoCheckUpdates: d.autoCheckUpdates,
       hero: d.hero,
     };
+  }
+
+  /** Synchronously flush the current settings document to disk (used before updater quit). */
+  flush(): void {
+    try {
+      this.file.write(this.doc);
+    } catch (e) {
+      this.log(`settings.json flush failed: ${(e as Error).message}`);
+    }
   }
 
   resolvedLanguage(): ResolvedLanguage {

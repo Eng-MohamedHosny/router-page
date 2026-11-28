@@ -47,6 +47,7 @@ import { chromeHeight, overlayBounds, viewBounds, type Rect, type Size } from '.
 import { watchSideButtons, type SideButton, type SideButtonSource } from './mouse-nav';
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
+import { formatUpdaterDiagnostics } from '../../shared/updater';
 import { styleRouterScrollbars } from './scrollbars';
 import {
   defaultPrintOptions,
@@ -466,7 +467,7 @@ export class AppWindow {
   }
 
   /** This window's half of what a new subscriber is sent (replay.ts). */
-  replayState(): Omit<ReplayState, 'settings' | 'routers' | 'statuses'> {
+  replayState(): Omit<ReplayState, 'settings' | 'routers' | 'statuses' | 'updater'> {
     return {
       tabs: () => this.tabInfos(),
       maximized: () => this.window.isMaximized(),
@@ -1422,6 +1423,7 @@ export class AppWindow {
         electron: process.versions.electron ?? '',
         chromium: process.versions.chrome ?? '',
         os: `${os.type()} ${os.release()} ${process.arch}`,
+        updater: formatUpdaterDiagnostics(this.s.updater.getState()),
         attempts: d?.attempts.map((a) => `rung ${a.rung} ${RUNGS[a.rung].label}: ${a.ok ? 'ok' : a.error} (${a.ms} ms)`),
         error: d?.error ?? this.screenState().error?.technical.error,
         note: d?.note,

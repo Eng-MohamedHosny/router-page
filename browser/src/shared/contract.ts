@@ -50,7 +50,8 @@
 // ------------------------------------------------------------------ app & settings
 
 import type { LanguageSetting, ResolvedLanguage } from './locale';
-export type { LanguageSetting, ResolvedLanguage };
+import type { UpdaterErrorCode, UpdaterState } from './updater';
+export type { LanguageSetting, ResolvedLanguage, UpdaterErrorCode, UpdaterState };
 
 export type ChannelId = 'modern' | 'legacy';
 export type InstallKind = 'portable' | 'installed';
@@ -97,6 +98,8 @@ export interface Settings {
   /** last opened IPs, newest first, max 3 (the start page shows the first 2) */
   readonly recentIps: string[];
   onboardingDone: boolean;
+  /** check for updates automatically in the background (check-only; never downloads without user action) */
+  autoCheckUpdates: boolean;
   /**
    * The start-page / onboarding router: an id of the art catalog the UI ships (3D ids such as 'glb:rezus', the
    * default, or a 2D id). Main validates it against that catalog. Legacy and low-resource mode show a 3D id as
@@ -106,7 +109,7 @@ export interface Settings {
 }
 
 /** Fields the UI may change. `strictPublic`, `systemDark`, `systemLanguage` and `recentIps` are main-owned. */
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'language' | 'zoomPercent' | 'onboardingDone' | 'hero'>> & {
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'language' | 'zoomPercent' | 'onboardingDone' | 'autoCheckUpdates' | 'hero'>> & {
   security?: Partial<Omit<SecuritySettings, 'strictPublic'>>;
 };
 
@@ -426,6 +429,16 @@ export interface RpBridge {
     close(): void;
     onMaximized(cb: (maximized: boolean) => void): Unsubscribe;
   };
+  updater: {
+    getState(): Promise<UpdaterState>;
+    onChange(cb: (state: UpdaterState) => void): Unsubscribe;
+    checkNow(): Promise<UpdaterState>;
+    download(): Promise<UpdaterState>;
+    cancel(): void;
+    apply(): Promise<UpdaterState>;
+    reveal(): Promise<UpdaterState>;
+    openNotes(): Promise<void>;
+  };
 }
 
 // ------------------------------------------------------------------ roles
@@ -445,6 +458,7 @@ export const ROLE_API: Record<UiRole, readonly string[]> = {
     'overlay.open:mainMenu', 'overlay.open:diagnostics', 'overlay.onOpenChange',
     'routers.list', 'routers.onChange', 'routers.onStatus',
     'window.minimize', 'window.toggleMaximize', 'window.close', 'window.onMaximized',
+    'updater.getState', 'updater.onChange',
   ],
   page: [
     'app.info', 'app.openLink', 'settings.get', 'settings.set', 'settings.onChange',
@@ -455,6 +469,7 @@ export const ROLE_API: Record<UiRole, readonly string[]> = {
     'screen.getCurrent', 'screen.onRoute', 'screen.onProgress', 'screen.onError',
     'overlay.open:routerMenu', 'overlay.open:routerDialog', 'overlay.toast',
     'diagnostics.copyReport',
+    'updater.getState', 'updater.onChange', 'updater.checkNow', 'updater.download', 'updater.cancel', 'updater.apply', 'updater.reveal', 'updater.openNotes',
   ],
   overlay: [
     'app.info', 'settings.get', 'settings.set:appearance', 'settings.onChange',

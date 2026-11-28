@@ -168,7 +168,7 @@ const APPEARANCE_KEYS = ['theme', 'mode', 'zoomPercent', 'hero'] as const;
 /** Settings.hero: only an id of the art catalog the UI ships (3D models and 2D routers). */
 export const HERO_IDS: ReadonlySet<string> = new Set(CATALOG.map((c) => c.id));
 /** Settings keys that exist but are NOT part of "appearance": a restricted role naming one is rejected. */
-export const NON_APPEARANCE_KEYS = ['security', 'onboardingDone', 'recentIps', 'systemDark', 'strictPublic', 'language', 'systemLanguage'] as const;
+export const NON_APPEARANCE_KEYS = ['security', 'onboardingDone', 'autoCheckUpdates', 'recentIps', 'systemDark', 'strictPublic', 'language', 'systemLanguage'] as const;
 
 export function clampZoom(v: number): number {
   return Math.min(LIMITS.zoomMax, Math.max(LIMITS.zoomMin, Math.round(v)));
@@ -185,6 +185,7 @@ export function settingsPatch(raw: unknown): SettingsPatch {
   if (language) out.language = language;
   if (typeof raw.zoomPercent === 'number' && Number.isFinite(raw.zoomPercent)) out.zoomPercent = clampZoom(raw.zoomPercent);
   if (typeof raw.onboardingDone === 'boolean') out.onboardingDone = raw.onboardingDone;
+  if (typeof raw.autoCheckUpdates === 'boolean') out.autoCheckUpdates = raw.autoCheckUpdates;
   if (typeof raw.hero === 'string' && HERO_IDS.has(raw.hero)) out.hero = raw.hero;
   if (isObject(raw.security)) {
     const s: NonNullable<SettingsPatch['security']> = {};

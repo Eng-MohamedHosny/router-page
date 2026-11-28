@@ -21,7 +21,7 @@ function safeAddress(address: string | null): string {
 
 export function buildReport(
   d: DiagnosticsInfo,
-  extra: { electron: string; chromium: string; os: string; attempts?: string[]; error?: string; note?: string },
+  extra: { electron: string; chromium: string; os: string; updater?: string; attempts?: string[]; error?: string; note?: string },
 ): string {
   const c = d.connection;
   const channelLabel = d.app.channel === 'modern' ? 'Modern' : 'Legacy';
@@ -29,6 +29,7 @@ export function buildReport(
     'Router Page diagnostics',
     `app: ${d.app.version} · ${channelLabel} · ${d.app.installKind}, low-resource ${d.app.lowResource ? 'on' : 'off'}, hardware acceleration ${d.app.hardwareAcceleration ? 'on' : 'off'}`,
     `runtime: Electron ${extra.electron}, Chromium ${extra.chromium}, ${extra.os}`,
+    extra.updater ? `updater: ${extra.updater}` : '',
     `address: ${safeAddress(d.address)}`,
     c
       ? `connection: ${c.mode}, ${c.tlsVersion ?? '-'}, ${c.cipher ?? '-'}, rung ${c.rung ?? '-'}, handshake ${c.handshakeMs ?? '-'} ms`

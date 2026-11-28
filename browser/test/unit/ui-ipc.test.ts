@@ -57,6 +57,24 @@ describe('isMethodAllowed', () => {
       ['overlay', 'nav.useFoundIp', false],
       ['chrome', 'nav.openRouter', false],
       ['chrome', 'diagnostics.copyReport', false],
+      ['chrome', 'updater.getState', true],
+      ['chrome', 'updater.onChange', true],
+      ['chrome', 'updater.checkNow', false],
+      ['chrome', 'updater.download', false],
+      ['chrome', 'updater.apply', false],
+      ['chrome', 'updater.reveal', false],
+      ['chrome', 'updater.openNotes', false],
+      ['page', 'updater.getState', true],
+      ['page', 'updater.onChange', true],
+      ['page', 'updater.checkNow', true],
+      ['page', 'updater.download', true],
+      ['page', 'updater.cancel', true],
+      ['page', 'updater.apply', true],
+      ['page', 'updater.reveal', true],
+      ['page', 'updater.openNotes', true],
+      ['overlay', 'updater.getState', false],
+      ['overlay', 'updater.onChange', false],
+      ['overlay', 'updater.checkNow', false],
       ['page', '__proto__.x', false],
     ];
     for (const [role, method, allowed] of cases) expect(isMethodAllowed(role, method), `${role} ${method}`).toBe(allowed);
@@ -71,10 +89,12 @@ describe('isMethodAllowed', () => {
       expect(isMethodAllowed(role, 'settings.set', [{ security: { allowLegacyTls: false } }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [{ theme: 'sky', security: {} }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [{ onboardingDone: true }])).toBe(false);
+      expect(isMethodAllowed(role, 'settings.set', [{ autoCheckUpdates: false }])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', [])).toBe(false);
       expect(isMethodAllowed(role, 'settings.set', ['x'])).toBe(false);
     }
     expect(isMethodAllowed('page', 'settings.set', [{ security: { allowLegacyTls: false } }])).toBe(true);
+    expect(isMethodAllowed('page', 'settings.set', [{ autoCheckUpdates: false }])).toBe(true);
   });
 
   it('overlay.open: only the kinds of the role; confirmSignIn and toast can be opened by nobody', () => {

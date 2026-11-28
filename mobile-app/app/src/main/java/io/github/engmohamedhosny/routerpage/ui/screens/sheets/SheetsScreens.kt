@@ -24,6 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -699,7 +703,11 @@ fun FindOnPageBar(
     onNextMatch: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Take the keyboard as soon as the bar opens. */
+    autoFocus: Boolean = false,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) { if (autoFocus) focus.requestFocus() }
     val palette = RouterPageTheme.palette
     val fieldShape = RoundedCornerShape(12.dp)
     val findCd = stringResource(R.string.rp_b_find_label)
@@ -762,6 +770,7 @@ fun FindOnPageBar(
                         cursorBrush = SolidColor(palette.accent),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(focus)
                             .semantics { contentDescription = findCd },
                     )
                 }

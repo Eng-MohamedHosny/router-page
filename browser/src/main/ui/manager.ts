@@ -3,8 +3,14 @@
  * routers, reachability polling, the network scan, and routing the router session's events (401,
  * responses, blocked navigations) to the window that owns the view.
  */
-import { app, clipboard, ipcMain, nativeTheme, screen, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import type { FoundRouter, RouterStatus, UiRole } from '../../shared/contract';
+import { app, clipboard, ipcMain, shell, nativeTheme, screen, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import type { AuthorLink, FoundRouter, RouterStatus, UiRole } from '../../shared/contract';
+
+/** The About page's profile buttons. Fixed here so the renderer can never pick the URL. */
+const AUTHOR_LINKS: Record<AuthorLink, string> = {
+  github: 'https://github.com/Eng-MohamedHosny',
+  linkedin: 'https://www.linkedin.com/in/eng-mohamedhosny',
+};
 import { allMethods, INVOKE, isEvent } from '../../preload/api';
 import { isMethodAllowed, isTrustedSender } from '../ipc-guard';
 import type { NavigationDecision } from '../net-policy';
@@ -345,6 +351,10 @@ export class WindowManager implements WindowHost {
     };
     return {
       'app.info': () => s.appInfo(),
+      'app.openLink': async (_w, [id]) => {
+        const url = AUTHOR_LINKS[id as AuthorLink];
+        if (url) await shell.openExternal(url);
+      },
       'settings.get': () => s.settings.get(),
       'settings.set': (_w, [patch]) => s.settings.apply(patch),
       'routers.list': () => s.routers.list(),

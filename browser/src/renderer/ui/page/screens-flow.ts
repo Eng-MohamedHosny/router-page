@@ -161,10 +161,12 @@ export function settingsScreen(c: Ctx): Node[] {
       h('div', { class: 'card-sub', style: { 'margin-top': '12px' } }, S.aboutLead),
       h('div', { class: 'about-versions' }, S.aboutRuntime(st.info.electron, st.info.chromium, channelName))),
     h('div', { class: 'card glass author' },
-      h('img', { class: 'avatar', src: 'assets/author.png', alt: '', width: '40', height: '40' }),
-      h('span', null, S.createdBy)),
-    h('div', { class: 'card glass' }, h('div', { class: 'card-title' }, S.creditsTitle),
-      st.info.credits.map((cr) => h('div', { class: 'credit' }, h('b', null, cr.title), ' ', h('span', null, `· ${cr.author} · ${cr.license}`)))),
+      h('img', { class: 'avatar', src: 'assets/author.png', alt: '', width: '88', height: '88' }),
+      h('div', { class: 'author-text' },
+        h('span', null, S.createdBy),
+        h('div', { class: 'author-links' },
+          h('button', { class: 'author-link', title: 'GitHub', 'aria-label': 'GitHub', onClick: () => void bridge.app.openLink('github') }, icon('github', 16), 'GitHub'),
+          h('button', { class: 'author-link', title: 'LinkedIn', 'aria-label': 'LinkedIn', onClick: () => void bridge.app.openLink('linkedin') }, icon('linkedin', 16), 'LinkedIn')))),
   ];
   const body: Record<SettingsSection, () => Node[]> = {
     general: () => [tourCard(), zoomCard()],

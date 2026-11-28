@@ -6,7 +6,7 @@ import { ROLE_API, type RpBridge, type UiRole } from '../shared/contract';
 
 /** Every method of the contract (type-checked against it; a unit test checks completeness). */
 export const API = {
-  app: ['info'],
+  app: ['info', 'openLink'],
   settings: ['get', 'set', 'onChange'],
   routers: ['list', 'save', 'remove', 'forgetSignIn', 'check', 'onChange', 'onStatus', 'copyIp'],
   network: ['info', 'scan'],
@@ -23,6 +23,7 @@ export const API = {
 /** Methods that return a Promise (request/response); everything else is fire-and-forget or a subscription. */
 export const INVOKE: ReadonlySet<string> = new Set([
   'app.info',
+  'app.openLink',
   'settings.get',
   'settings.set',
   'routers.list',

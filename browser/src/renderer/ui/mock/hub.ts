@@ -260,6 +260,7 @@ export class Hub {
 
   // ------------------------------------------------------------------ the bridge implementation
   readonly api: Record<string, (...a: any[]) => unknown> = {
+    'app.openLink': (): void => undefined,
     'app.info': (): AppInfo => ({
       version: '0.2.0', channel: this.channel, electron: this.channel === 'modern' ? '42.11.18' : '22.3.27', chromium: this.channel === 'modern' ? '148.0.0.0' : '108.0.5359.215', webgl3d: this.channel === 'modern', lowResource: this.lowResource,
       credits: [

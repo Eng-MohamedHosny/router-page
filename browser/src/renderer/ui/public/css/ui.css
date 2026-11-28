@@ -280,7 +280,13 @@ input:focus-visible { outline: none; }
 .about-icon { width: 52px; height: 52px; flex: none; border-radius: 15px; background: var(--rp-soft); color: var(--rp-accent); display: flex; align-items: center; justify-content: center; }
 .about-versions { margin-top: 10px; font-size: 12px; color: var(--rp-muted); user-select: text; }
 .card.author { display: flex; align-items: center; gap: 14px; padding-block: 12px; font-size: 14px; font-weight: 700; }
-.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--rp-soft), 0 0 0 4px var(--rp-divider); }
+.avatar { width: 88px; height: 88px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--rp-soft), 0 0 0 4px var(--rp-divider); }
+.card.author { gap: 20px; padding-block: 16px; font-size: 16px; }
+.author-text { display: flex; flex-direction: column; gap: 10px; }
+.author-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.author-link { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rp-divider); background: var(--rp-soft); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.author-link:hover { border-color: var(--rp-accent, currentColor); }
+.author-link:focus-visible { outline: 2px solid var(--rp-accent, currentColor); outline-offset: 2px; }
 .credit { padding: 10px 0; border-top: 1px solid var(--rp-divider); margin-top: 10px; font-size: 13.5px; }
 .credit b { font-weight: 700; }
 .credit span { color: var(--rp-muted); }

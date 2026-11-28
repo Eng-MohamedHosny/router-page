@@ -308,9 +308,13 @@ type Unsubscribe = () => void;
  * Exposed as `window.rp` in every UI view (chrome, page, overlay) via contextBridge.
  * Every call is fire-and-forget or returns a Promise. Events push the full current value, not deltas.
  */
+export type AuthorLink = 'github' | 'linkedin';
+
 export interface RpBridge {
   app: {
     info(): Promise<AppInfo>;
+    /** opens one of the author's fixed profile links in the system browser (main holds the URLs) */
+    openLink(id: AuthorLink): Promise<void>;
   };
   settings: {
     get(): Promise<Settings>;
@@ -434,7 +438,7 @@ export const ROLE_API: Record<UiRole, readonly string[]> = {
     'window.minimize', 'window.toggleMaximize', 'window.close', 'window.onMaximized',
   ],
   page: [
-    'app.info', 'settings.get', 'settings.set', 'settings.onChange',
+    'app.info', 'app.openLink', 'settings.get', 'settings.set', 'settings.onChange',
     'routers.list', 'routers.onChange', 'routers.onStatus', 'routers.save', 'routers.check', 'routers.copyIp', 'routers.forgetSignIn',
     'network.info', 'network.scan',
     'nav.open', 'nav.openRouter', 'nav.showPage', 'nav.useFoundIp', 'nav.reload',

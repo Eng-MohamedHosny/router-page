@@ -14,7 +14,6 @@ import android.provider.DocumentsContract
 import android.provider.Settings
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
-import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -30,19 +29,17 @@ import io.github.engmohamedhosny.routerpage.discovery.DiscoveryEvent
 import io.github.engmohamedhosny.routerpage.discovery.DiscoveryResult
 import io.github.engmohamedhosny.routerpage.discovery.Gateways
 import io.github.engmohamedhosny.routerpage.discovery.NetworkState
-import io.github.engmohamedhosny.routerpage.discovery.ProbeOptions
-import io.github.engmohamedhosny.routerpage.discovery.ProbePort
 import io.github.engmohamedhosny.routerpage.discovery.Prober
-import io.github.engmohamedhosny.routerpage.discovery.TlsSummary
 import io.github.engmohamedhosny.routerpage.downloads.DownloadRequest
 import io.github.engmohamedhosny.routerpage.downloads.DownloadResult
 import io.github.engmohamedhosny.routerpage.downloads.FileUploadHelper
 import io.github.engmohamedhosny.routerpage.downloads.RouterDownloader
 import io.github.engmohamedhosny.routerpage.downloads.SafSaveHelper
-import io.github.engmohamedhosny.routerpage.proxy.ScopeDecision
+import io.github.engmohamedhosny.routerpage.session.ExternalLinks
+import io.github.engmohamedhosny.routerpage.session.RouterSessions
+import io.github.engmohamedhosny.routerpage.session.SavedRouterEdits
 import io.github.engmohamedhosny.routerpage.signin.ConfirmAnswer
 import io.github.engmohamedhosny.routerpage.signin.Origin
-import io.github.engmohamedhosny.routerpage.signin.PinControl
 import io.github.engmohamedhosny.routerpage.signin.SaveResult
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
@@ -60,17 +57,13 @@ import io.github.engmohamedhosny.routerpage.ui.screens.splash.SplashConcept
 import java.io.IOException
 import java.net.Inet4Address
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
@@ -96,7 +89,7 @@ data class SavedFile(val uri: Uri, val mimeType: String)
  * callbacks do. Lives as long as its Activity. Main thread only.
  */
 class AppController(
-    override val activity: Activity,
+    val activity: Activity,
     override val app: App,
     override val scope: CoroutineScope,
     private val host: AppHost,
@@ -104,13 +97,16 @@ class AppController(
 ) : TabEnvironment {
 
     private val repository = app.signInStorage.routers
-    private val network = AppNetwork.of(app)
+
+    /** The LAN path of the proxy, shared by discovery, check connection and downloads. */
+    private val transport = app.transport
+    private val edits = SavedRouterEdits(repository, ::closeTabsOf)
+
+    override val sessions = RouterSessions(activity, app, scope)
     private val lowRam =
         (activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
 
     val nav = Navigator()
-
-    override val pin: PinControl = SharedPin(app.transport.signInPin)
 
     override val scrollThresholdPx: Int = (24 * activity.resources.displayMetrics.density).toInt()
 
@@ -128,7 +124,9 @@ class AppController(
     private fun applyTabs(model: TabsModel) {
         model.tabs.forEach { if (it.id !in runtimes) runtimes[it.id] = BrowserTab(it.id, this) }
         tabs = model
-        runtimes.keys.filter { id -> model.tabs.none { it.id == id } }.forEach { runtimes.remove(it) }
+        runtimes.keys.filter { id -> model.tabs.none { it.id == id } }.forEach { id ->
+            runtimes.remove(id)?.let { sessions.forget(it.session) }
+        }
     }
 
     // ------------------------------------------------------------------ screens' state
@@ -164,24 +162,13 @@ class AppController(
     private var savedFileJob: Job? = null
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
     private var downloader: RouterDownloader? = null
-    private val wipeLock = Mutex()
-    private val tlsCache = HashMap<String, Deferred<TlsSummary?>>()
-    private var ready: Deferred<Boolean>? = null
 
     init {
         applyTabs(tabs)
     }
 
-    /**
-     * Before anything loads: the previous run's session is gone, and the WebView is routed through
-     * the proxy (plan §3.1, §5).
-     */
-    fun start() {
-        ready = scope.async {
-            wipeLock.withLock { Wipes.everything(activity, null) }
-            app.transport.ready.await()
-        }
-    }
+    /** Before anything loads: the startup wipe, and the proxy (plan §3.1, §5). */
+    fun start() = sessions.start()
 
     fun destroy() {
         scanJob?.cancel()
@@ -192,71 +179,9 @@ class AppController(
         editor = null
     }
 
-    var directDial: Boolean
-        get() = network.direct
-        set(value) {
-            network.direct = value
-            app.transport.directDial = value
-        }
-
     // ------------------------------------------------------------------ TabEnvironment
 
-    override suspend fun sessionReady(): Boolean = ready?.await() ?: false
-
-    override suspend fun wipeBeforeOpen(tab: BrowserTab, view: WebView, next: TabTarget) {
-        Origin.of(next.url)?.let { tlsCache.remove("${it.host}:${it.port}") }
-        wipeLock.withLock {
-            when (wipeBeforeOpening(next, targetsBut(tab))) {
-                WipeScope.Everything -> Wipes.everything(activity, view)
-                WipeScope.Host -> Wipes.host(hostOf(next.url))
-                WipeScope.Nothing -> {}
-            }
-        }
-    }
-
-    private fun wipeAfter(left: TabTarget, leaving: BrowserTab) {
-        scope.launch {
-            wipeLock.withLock {
-                // decided under the lock: another router may have been opened meanwhile
-                when (wipeAfterLeaving(left, targetsBut(leaving))) {
-                    WipeScope.Everything -> Wipes.everything(activity, null)
-                    WipeScope.Host -> Wipes.host(hostOf(left.url))
-                    WipeScope.Nothing -> {}
-                }
-            }
-        }
-    }
-
-    private fun targetsBut(tab: BrowserTab): List<TabTarget> =
-        runtimes.values.filter { it !== tab }.mapNotNull { it.target }
-
-    override fun signingInElsewhere(tab: BrowserTab, routerId: String): Boolean =
-        runtimes.values.any { it !== tab && it.signingIn(routerId) }
-
     override fun askBeforeSavedSignIn(): Boolean = prefs.askBeforeSavedSignIn
-
-    /**
-     * What the router's TLS looks like. A handshake of its own: `RouterTransport` does not expose
-     * what the proxy negotiated (see the notes).
-     */
-    override suspend fun tlsDetails(url: String): TlsSummary? {
-        val origin = Origin.of(url) ?: return null
-        val key = "${origin.host}:${origin.port}"
-        // one handshake per router, however many pages start meanwhile
-        val probe = tlsCache.getOrPut(key) {
-            scope.async(Dispatchers.IO) {
-                val decision = app.transport.scope.check(origin.host)
-                val address = (decision as? ScopeDecision.Allowed)?.address ?: return@async null
-                Prober(network, network, portsFor = { _, _ -> listOf(ProbePort(origin.port, true)) })
-                    .probe(listOf(address), ProbeOptions(connectTimeoutMillis = 3_000, readTimeoutMillis = 4_000))
-                    .firstOrNull()
-                    ?.tls
-            }
-        }
-        val summary = probe.await()
-        if (summary == null && tlsCache[key] === probe) tlsCache.remove(key)
-        return summary
-    }
 
     override fun toast(toast: RouterToast, routerId: String?) {
         if (toasts.any { it.toast == toast }) return
@@ -380,10 +305,8 @@ class AppController(
 
     /** The tab goes back to the start page. */
     fun leaveRouter(which: BrowserTab = tab) {
-        val left = which.target
-        which.close()
+        which.leave()
         applyTabs(tabs.setTarget(which.id, null))
-        if (left != null) wipeAfter(left, which)
     }
 
     private fun trimLive(maxLive: Int = TabsModel.maxLiveFor(lowRam)) {
@@ -413,8 +336,8 @@ class AppController(
         scanning = true
         scanJob = scope.launch {
             try {
-                Prober(network, network)
-                    .discover(Gateways(network.networks))
+                Prober(transport.dialer, transport.resolver)
+                    .discover(Gateways(transport.networks))
                     .flowOn(Dispatchers.IO)
                     .collect { event ->
                         when (event) {
@@ -447,7 +370,7 @@ class AppController(
         val now = SystemClock.elapsedRealtime()
         if (!force && now - statusesAt < STATUS_EVERY_MS && routers.all { it.id in statuses }) return
         statusesAt = now
-        val prober = Prober(network, network)
+        val prober = Prober(transport.dialer, transport.resolver)
         val limit = Semaphore(3)
         for (router in routers) {
             if (router.id !in statuses) statuses[router.id] = RouterStatus.Checking
@@ -463,7 +386,8 @@ class AppController(
     private fun checkOne(router: SavedRouter) {
         statuses[router.id] = RouterStatus.Checking
         scope.launch {
-            when (val result = Prober(network, network).checkConnection(router.address)) {
+            val prober = Prober(transport.dialer, transport.resolver)
+            when (val result = prober.checkConnection(router.address)) {
                 is ConnectionCheckResult.Answered -> {
                     statuses[router.id] = RouterStatus.Online
                     toast(RouterToast.Answered(router.name, result.roundTripMillis), router.id)
@@ -510,16 +434,14 @@ class AppController(
     }
 
     fun forgetSignIn(id: String) {
-        closeTabsOf(id)
-        repository.forgetSignIn(id)
+        edits.forgetSignIn(id)
         routersChanged()
         message(R.string.app_signin_forgotten)
     }
 
     fun removeRouter(id: String) {
         nav.overlay = null
-        closeTabsOf(id)
-        repository.remove(id)
+        edits.remove(id)
         prefs.setIcon(id, null)
         statuses.remove(id)
         routersChanged()
@@ -557,47 +479,32 @@ class AppController(
 
     fun saveEditor() {
         val draft = editor ?: return
-        val id = editorRouterId
-        val old = id?.let(repository::get)
-        val password = draft.password.toCharArray()
-        try {
-            if (draft.remember && old?.hasPassword != true && password.isEmpty()) {
-                message(R.string.app_type_password, warn = true)
-                return
-            }
-            val kept = password.takeIf { draft.remember }
-            // editing an open router changes what may be sent: that open ends here
-            val changed = old != null && (
-                old.address != draft.address.trim() || old.user != draft.user ||
-                    password.isNotEmpty() || draft.remember != old.hasPassword
-                )
-            if (id != null && changed) closeTabsOf(id)
-            val result = if (id == null) {
-                repository.add(draft.name, draft.address, draft.user, kept)
-            } else {
-                // validated first, so that a bad edit does not cost the saved sign-in
-                val checked = repository.update(id, draft.name, draft.address, draft.user, kept)
-                if (checked is SaveResult.Saved && !draft.remember) repository.forgetSignIn(id)
-                checked
-            }
-            when (result) {
-                is SaveResult.Saved -> {
-                    prefs.setIcon(result.router.id, draft.icon)
-                    statuses.remove(result.router.id)
-                    routersChanged()
-                    val open = openAfterSave
-                    closeEditor()
-                    if (open == result.router.id) openSaved(open) else refreshStatuses(force = true)
-                }
+        val outcome = edits.save(
+            editorRouterId, draft.name, draft.address, draft.user, draft.remember,
+            draft.password.toCharArray(),
+        )
+        routersChanged()
+        when (outcome) {
+            SavedRouterEdits.Outcome.PasswordMissing -> message(R.string.app_type_password, warn = true)
+            is SavedRouterEdits.Outcome.Done -> onSaved(outcome.result, draft)
+        }
+    }
 
-                SaveResult.BadName -> message(R.string.app_bad_name, warn = true)
-                SaveResult.BadAddress -> message(R.string.app_not_an_address, warn = true)
-                SaveResult.NoSuchRouter -> message(R.string.app_router_gone, warn = true)
-                SaveResult.NotStored -> message(R.string.app_not_stored, warn = true)
+    private fun onSaved(result: SaveResult, draft: AddEditUiState) {
+        when (result) {
+            is SaveResult.Saved -> {
+                prefs.setIcon(result.router.id, draft.icon)
+                statuses.remove(result.router.id)
+                routersChanged()
+                val open = openAfterSave
+                closeEditor()
+                if (open == result.router.id) openSaved(open) else refreshStatuses(force = true)
             }
-        } finally {
-            password.fill('\u0000')
-            routersChanged()
+
+            SaveResult.BadName -> message(R.string.app_bad_name, warn = true)
+            SaveResult.BadAddress -> message(R.string.app_not_an_address, warn = true)
+            SaveResult.NoSuchRouter -> message(R.string.app_router_gone, warn = true)
+            SaveResult.NotStored -> message(R.string.app_not_stored, warn = true)
         }
     }
 
@@ -741,10 +648,9 @@ class AppController(
     fun clearBrowsingData() {
         runtimes.values.filter { it.target != null }.toList().forEach { leaveRouter(it) }
         prefs.clearRecents()
-        tlsCache.clear()
         nav.toBrowser()
         scope.launch {
-            wipeLock.withLock { Wipes.everything(activity, null) }
+            sessions.wipeEverything()
             message(R.string.app_data_cleared)
         }
     }
@@ -762,13 +668,7 @@ class AppController(
 
     /** Only public http(s) links, and only after the user confirmed. */
     fun openInBrowser(uri: Uri) {
-        val scheme = uri.scheme?.lowercase()
-        if (scheme != "http" && scheme != "https") return
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        if (!host.startExternal(intent)) message(R.string.app_no_browser, warn = true)
+        if (!ExternalLinks.open(uri, host::startExternal)) message(R.string.app_no_browser, warn = true)
     }
 
     fun openWifiSettings() {
@@ -794,7 +694,7 @@ class AppController(
     val webViewVersion: String? by lazy { WebViewCompat.getCurrentWebViewPackage(activity)?.versionName }
 
     fun diagnostics(): DiagnosticsInfo {
-        val state = networkState ?: Gateways(network.networks).inspect()
+        val state = networkState ?: Gateways(transport.networks).inspect()
         val ready = state as? NetworkState.Ready
         return DiagnosticsInfo(
             https = tab.url.startsWith("https://", true),
@@ -827,7 +727,8 @@ class AppController(
     }
 
     private fun download(request: DownloadRequest, uri: Uri, mimeType: String) {
-        val fetcher = downloader ?: RouterDownloader(app.transport.scope, network).also { downloader = it }
+        val fetcher = downloader
+            ?: RouterDownloader(transport.scope, transport.dialer, transport.ladder).also { downloader = it }
         val resolver = activity.applicationContext.contentResolver
         message(R.string.app_saving)
         scope.launch {

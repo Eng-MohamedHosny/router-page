@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import io.github.engmohamedhosny.routerpage.session.DebugSwitches
+import io.github.engmohamedhosny.routerpage.session.ExternalLinks
 import io.github.engmohamedhosny.routerpage.ui.app.AppController
 import io.github.engmohamedhosny.routerpage.ui.app.AppHost
 import io.github.engmohamedhosny.routerpage.ui.app.AppRoot
@@ -80,14 +82,7 @@ class AppActivity : ComponentActivity(), AppHost {
         }
     }
 
-    override fun startExternal(intent: Intent): Boolean = try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
+    override fun startExternal(intent: Intent): Boolean = ExternalLinks.start(this, intent)
 
     override fun leave() {
         moveTaskToBack(true)
@@ -106,11 +101,7 @@ class AppActivity : ComponentActivity(), AppHost {
     }
 
     private fun applyDebugSwitches(intent: Intent) {
-        if (!BuildConfig.DEBUG) return
-        if (intent.hasExtra("rp.allowLoopback")) {
-            (application as App).transport.scope.allowLoopback = intent.getBooleanExtra("rp.allowLoopback", false)
-        }
-        if (intent.hasExtra("rp.directDial")) controller.directDial = intent.getBooleanExtra("rp.directDial", false)
+        DebugSwitches.apply((application as App).transport, intent, onlyNamed = true)
     }
 
     /**

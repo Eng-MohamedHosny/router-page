@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug builds only: lets `adb shell am start` (tools/m0-gates.sh) reach the debug screen,
+             which is itself not exported. Release builds have no such way in. -->
+        <activity-alias
+            android:name=".DebugActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
+    </application>
+
+</manifest>

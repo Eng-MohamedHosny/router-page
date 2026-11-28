@@ -1,7 +1,9 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
-/** What a tab was asked to open. [routerId] names a saved router; null is a typed address. */
-data class TabTarget(val url: String, val routerId: String? = null)
+import io.github.engmohamedhosny.routerpage.session.RouterTarget
+
+/** What a tab was asked to open. */
+typealias TabTarget = RouterTarget
 
 /** One tab. A null [target] is the start page. */
 data class TabEntry(val id: Int, val target: TabTarget? = null)

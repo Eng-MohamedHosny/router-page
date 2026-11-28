@@ -352,6 +352,30 @@ class FormSignInTest {
 
         assertTrue(h.events.isEmpty())
         assertEquals(0L, h.clock.now)
+        assertEquals(listOf(SearchEnd.SIGNED_IN), h.searchEnds)
+    }
+
+    @Test
+    fun aPageWithNoFormEndsTheSearchOnce() {
+        val h = Harness()
+        val signIn = h.open()
+        run(h, signIn)
+        h.load(signIn)
+        h.clock.run()
+
+        assertTrue(h.events.isEmpty())
+        assertEquals(listOf(SearchEnd.NO_FORM), h.searchEnds)
+    }
+
+    @Test
+    fun aCancelledSearchSaysNothing() {
+        val h = Harness()
+        val signIn = h.open()
+        h.load(signIn)
+        signIn.cancel()
+        h.clock.run()
+
+        assertTrue(h.searchEnds.isEmpty())
     }
 
     @Test
@@ -364,6 +388,8 @@ class FormSignInTest {
         h.clock.run()
 
         assertEquals(listOf<SignInEvent>(SignInEvent.NotSupported), h.events)
+        // the event says it: no second word about the same search
+        assertTrue(h.searchEnds.isEmpty())
         assertFalse(signIn.attempted)
         assertTrue(h.page.payloads.isEmpty())
     }
@@ -395,6 +421,8 @@ class FormSignInTest {
         signIn.onPageEvent(PageEvent.Finished("https://192.168.1.1/"))
         h.clock.run()
         assertTrue(h.page.scripts.isEmpty())
+        // the error page and the other host; about:blank is not a page
+        assertEquals(listOf(SearchEnd.NOT_SEARCHED, SearchEnd.NOT_SEARCHED), h.searchEnds)
 
         run(h, signIn)
         assertEquals(SignInOutcome.Success, h.outcome)

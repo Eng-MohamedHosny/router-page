@@ -2,6 +2,10 @@ package io.github.engmohamedhosny.routerpage.ui.app
 
 import io.github.engmohamedhosny.routerpage.discovery.CertSummary
 import io.github.engmohamedhosny.routerpage.discovery.TlsSummary
+import io.github.engmohamedhosny.routerpage.session.SharedPin
+import io.github.engmohamedhosny.routerpage.session.WipeScope
+import io.github.engmohamedhosny.routerpage.session.wipeAfterLeaving
+import io.github.engmohamedhosny.routerpage.session.wipeBeforeOpening
 import io.github.engmohamedhosny.routerpage.signin.PinControl
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.signin.SignInEvent
@@ -174,6 +178,24 @@ class PageModelTest {
         assertEquals(1.25f, Zoom.step(100, up = true).second, 0.001f)
         assertEquals(Zoom.MIN to 1f, Zoom.step(Zoom.MIN, up = false))
         assertEquals(Zoom.MAX to 1f, Zoom.step(Zoom.MAX, up = true))
+        // a pinch can go past the ends: "+" there never zooms out
+        assertEquals(400 to 1f, Zoom.step(400, up = true))
+        assertEquals(375, Zoom.step(400, up = false).first)
+        assertEquals(30 to 1f, Zoom.step(30, up = false))
+    }
+
+    @Test
+    fun `the zoom number follows the user, not the layout`() {
+        val zoom = ZoomTracker()
+        // the first layout settles on its overview scale
+        assertEquals(100, zoom.onScale(2.625f, 1.1f, 1080))
+        zoom.userActed(1080)
+        assertEquals(150, zoom.onScale(1.1f, 1.65f, 1080))
+        // rotated: the page is scaled to the new width
+        assertEquals(150, zoom.onScale(1.65f, 3.4f, 2200))
+        assertEquals(125, zoom.onScale(1.8f, 1.5f, 2200))
+        zoom.reset()
+        assertEquals(100, zoom.onScale(1.5f, 1.1f, 2200))
     }
 
     @Test

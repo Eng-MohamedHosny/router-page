@@ -1,13 +1,32 @@
-package io.github.engmohamedhosny.routerpage.ui.app
+package io.github.engmohamedhosny.routerpage.session
 
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
-import io.github.engmohamedhosny.routerpage.signin.Origin
-import io.github.engmohamedhosny.routerpage.signin.PinControl
 import io.github.engmohamedhosny.routerpage.web.RouterWebView
 import io.github.engmohamedhosny.routerpage.web.SessionWipe
+import io.github.engmohamedhosny.routerpage.web.Shims
+
+/*
+ * What keeps one router's session away from the next, in one place: how a router WebView is made
+ * and what is removed between routers. Nothing else in the app creates a router WebView or calls
+ * [SessionWipe] (plan §5), so a change to either (another wipe, WebView profiles) lands here.
+ */
+
+object RouterWebViews {
+    /** A hardened WebView for router pages, with the shims, before anything is set on it. */
+    fun create(context: Context): WebView {
+        val view = RouterWebView.create(context)
+        Shims.install(context.applicationContext, view)
+        return view
+    }
+
+    fun destroy(view: WebView) {
+        view.setDownloadListener(null)
+        RouterWebView.destroySafely(view)
+    }
+}
 
 /** What to remove before a router is opened, or after it was left. */
 enum class WipeScope {
@@ -17,27 +36,25 @@ enum class WipeScope {
     /** other routers are open: only what belongs to this host, so they stay signed in */
     Host,
 
-    /** the same router is open in another tab: the session is shared */
+    /** the same router is open elsewhere: the session is shared */
     Nothing,
 }
 
 /**
  * The cookie jar and the storage are shared by every WebView, so "wipe on close or switch"
- * (plan §5) depends on what else is open. [others] are the other tabs' targets.
+ * (plan §5) depends on what else is open. [others] are the other open targets.
  */
-fun wipeBeforeOpening(next: TabTarget, others: List<TabTarget>): WipeScope = when {
+fun wipeBeforeOpening(next: RouterTarget, others: List<RouterTarget>): WipeScope = when {
     others.isEmpty() -> WipeScope.Everything
     others.any { it.routerId == next.routerId && hostOf(it.url) == hostOf(next.url) } -> WipeScope.Nothing
     else -> WipeScope.Host
 }
 
-fun wipeAfterLeaving(left: TabTarget, others: List<TabTarget>): WipeScope = when {
+fun wipeAfterLeaving(left: RouterTarget, others: List<RouterTarget>): WipeScope = when {
     others.isEmpty() -> WipeScope.Everything
     others.any { hostOf(it.url) == hostOf(left.url) } -> WipeScope.Nothing
     else -> WipeScope.Host
 }
-
-fun hostOf(url: String): String = Origin.of(url)?.host.orEmpty()
 
 object Wipes {
     /** [view] null: a throwaway WebView is made for the calls that need one. */
@@ -65,28 +82,5 @@ object Wipes {
             WebStorage.getInstance().deleteOrigin("$scheme://$name")
         }
         cookies.flush()
-    }
-}
-
-/**
- * The proxy holds one pin per router address. Two tabs may sign in to the same address at once, so
- * the pin goes only when the last of them is done.
- */
-class SharedPin(private val proxy: PinControl) : PinControl {
-    private val armed = HashMap<Pair<String, Int>, Int>()
-
-    override fun arm(ip: String, port: Int, certSha256: ByteArray) {
-        proxy.arm(ip, port, certSha256)
-        armed[ip to port] = (armed[ip to port] ?: 0) + 1
-    }
-
-    override fun disarm(ip: String, port: Int) {
-        val left = (armed[ip to port] ?: 0) - 1
-        if (left > 0) {
-            armed[ip to port] = left
-        } else {
-            armed.remove(ip to port)
-            proxy.disarm(ip, port)
-        }
     }
 }

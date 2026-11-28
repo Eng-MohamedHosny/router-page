@@ -1,28 +1,30 @@
 package io.github.engmohamedhosny.routerpage
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
-import android.webkit.HttpAuthHandler
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.engmohamedhosny.routerpage.debug.DeviceReport
+import io.github.engmohamedhosny.routerpage.session.DebugSwitches
+import io.github.engmohamedhosny.routerpage.session.ExternalLinks
+import io.github.engmohamedhosny.routerpage.session.RouterSession
+import io.github.engmohamedhosny.routerpage.session.RouterSessionHost
+import io.github.engmohamedhosny.routerpage.session.RouterSessions
+import io.github.engmohamedhosny.routerpage.session.RouterTarget
+import io.github.engmohamedhosny.routerpage.session.SavedRouterEdits
+import io.github.engmohamedhosny.routerpage.session.startUrl
 import io.github.engmohamedhosny.routerpage.signin.ConfirmAnswer
 import io.github.engmohamedhosny.routerpage.signin.CredentialChannel
-import io.github.engmohamedhosny.routerpage.signin.PageEvent
+import io.github.engmohamedhosny.routerpage.signin.Origin
 import io.github.engmohamedhosny.routerpage.signin.SaveResult
-import io.github.engmohamedhosny.routerpage.signin.SignInDeps
 import io.github.engmohamedhosny.routerpage.signin.SignInEvent
 import io.github.engmohamedhosny.routerpage.ui.ChildWindowUi
 import io.github.engmohamedhosny.routerpage.ui.DebugScreen
@@ -31,68 +33,41 @@ import io.github.engmohamedhosny.routerpage.ui.RouterDraft
 import io.github.engmohamedhosny.routerpage.ui.RouterRow
 import io.github.engmohamedhosny.routerpage.ui.SignInActions
 import io.github.engmohamedhosny.routerpage.ui.SignInUi
-import io.github.engmohamedhosny.routerpage.web.ChildWindowRegistry
-import io.github.engmohamedhosny.routerpage.web.MainFrameTracker
 import io.github.engmohamedhosny.routerpage.web.RenderCrashRecovery
-import io.github.engmohamedhosny.routerpage.web.RouterClient
-import io.github.engmohamedhosny.routerpage.web.RouterError
-import io.github.engmohamedhosny.routerpage.web.RouterSignIn
 import io.github.engmohamedhosny.routerpage.web.RouterWebView
-import io.github.engmohamedhosny.routerpage.web.SessionWipe
-import io.github.engmohamedhosny.routerpage.web.Shims
 import io.github.engmohamedhosny.routerpage.web.SignInText
-import io.github.engmohamedhosny.routerpage.web.WifiBssidSource
-import io.github.engmohamedhosny.routerpage.web.redactUrl
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 
 /**
- * The debug screen's activity (the designed UI is M2). Every router open gets a fresh WebView, a
- * wiped session and, for a saved router, one [RouterSignIn]. Debug builds accept test extras (see
+ * The debug screen's activity (the app is [AppActivity]): one [RouterSession] behind a plain screen,
+ * which the instrumented sign-in tests drive. Not exported; debug builds add an exported alias,
+ * `.DebugActivity`, for `tools/m0-gates.sh`. Debug builds accept test extras (see
  * [applyDebugExtras]); release builds ignore the intent entirely, so no other app can steer them.
  */
-class MainActivity : ComponentActivity(), SignInActions {
+class MainActivity : ComponentActivity(), SignInActions, RouterSessionHost {
 
     private val app by lazy { application as App }
     private val transport by lazy { app.transport }
     private val routerRepository by lazy { app.signInStorage.routers }
 
-    private var webView by mutableStateOf<WebView?>(null)
-    private var webViewGeneration by mutableIntStateOf(0)
+    private lateinit var sessions: RouterSessions
+    private lateinit var session: RouterSession
 
-    /** The main WebView's main frame; replaced with it. */
-    private var mainFrame = MainFrameTracker()
+    /** Editing the open router changes what may be sent: that open ends first. */
+    private val edits by lazy {
+        SavedRouterEdits(routerRepository) { id -> if (session.target?.routerId == id) closeRouter() }
+    }
 
     private var url by mutableStateOf("")
     private var status by mutableStateOf("Starting")
-    private var pageError by mutableStateOf<RouterError?>(null)
-    private var pageErrorUrl: String? = null
     private var pendingExternalLink by mutableStateOf<Uri?>(null)
-
-    private val childRegistry = ChildWindowRegistry<ChildWindowUi>(ChildWindowRegistry.DEFAULT_MAX_OPEN)
-    private val childWindows = mutableStateListOf<ChildWindowUi>()
-    private var nextChildId = 1
-
-    private val crashRecovery = RenderCrashRecovery()
     private var channelProbe: CredentialChannel? = null
-    private lateinit var sessionReady: Deferred<Boolean>
-    private var openJob: Job? = null
 
     // ---- sign-in
-    private var signIn: RouterSignIn? = null
-    private var openRouterId: String? = null
     private var routers by mutableStateOf(emptyList<RouterRow>())
     private var showRouterList by mutableStateOf(true)
     private var editor by mutableStateOf<RouterDraft?>(null)
     private var editorError by mutableStateOf<String?>(null)
-    private var sessionOpen by mutableStateOf(false)
     private var signInLine by mutableStateOf("")
-    private var question by mutableStateOf<SignInEvent.AskConfirmation?>(null)
-    private var challenge by mutableStateOf<Challenge?>(null)
-
-    private class Challenge(val handler: HttpAuthHandler, val ui: ManualAuthUi)
 
     /** Debug builds only: what the engine said, for the instrumented tests. Never a secret. */
     internal val signInTrace = ArrayList<String>()
@@ -105,49 +80,42 @@ class MainActivity : ComponentActivity(), SignInActions {
         // Exclude the Activity window from Autofill / Content Capture before creating any WebView.
         RouterWebView.disableAutofillAndContentCapture(window.decorView)
 
-        val initialWebView = createMainWebView()
-        webView = initialWebView
+        sessions = RouterSessions(this, app, lifecycleScope)
+        session = sessions.create(this)
         refreshRouters()
 
         setContent {
-            val activeWebView = webView ?: return@setContent
             DebugScreen(
                 url = url,
                 onUrlChange = { url = it },
                 onGo = ::go,
                 status = status,
-                webView = activeWebView,
+                webView = session.webView,
                 signIn = SignInUi(
                     routers = routers,
                     showRouters = showRouterList,
                     editor = editor,
                     editorError = editorError,
-                    sessionOpen = sessionOpen,
+                    sessionOpen = session.webView != null,
                     line = signInLine,
-                    confirm = question?.let { SignInText.confirm(it.request) },
-                    manualAuth = challenge?.ui,
+                    confirm = session.question?.let { SignInText.confirm(it.request) },
+                    manualAuth = session.authChallenge?.let { ManualAuthUi(it.host, it.realm) },
                 ),
                 actions = this,
-                webViewKey = webViewGeneration,
-                pageError = pageError,
+                webViewKey = session.generation,
+                pageError = session.pageError,
                 onRetryError = ::retry,
-                onDismissError = ::clearPageError,
+                onDismissError = session::dismissError,
                 pendingExternalLink = pendingExternalLink,
                 onConfirmExternalLink = ::openExternalLink,
                 onDismissExternalLink = { pendingExternalLink = null },
-                childWindows = childWindows,
-                onCloseChildWindow = ::closeChildWindow,
+                childWindows = session.popups.map { ChildWindowUi(it.id, it.webView) },
+                onCloseChildWindow = session::closePopup,
             )
         }
 
-        // Both must be done before anything loads: the previous session is gone, and the WebView
-        // is routed through the proxy.
-        val wiped = lifecycleScope.async { SessionWipe.run(applicationContext, initialWebView) }
-        sessionReady = lifecycleScope.async {
-            wiped.await()
-            val proxied = transport.ready.await()
+        sessions.start { proxied ->
             status = if (proxied) "Ready" else "WebView too old: update Android System WebView to open routers."
-            proxied
         }
         if (savedInstanceState == null) applyDebugExtras(intent)
     }
@@ -158,166 +126,8 @@ class MainActivity : ComponentActivity(), SignInActions {
     }
 
     override fun onDestroy() {
-        openJob?.cancel()
-        endSession()
-        webView?.let(RouterWebView::destroySafely)
-        webView = null
+        sessions.closeAll()
         super.onDestroy()
-    }
-
-    // ------------------------------------------------------------------ WebViews
-
-    private fun createMainWebView(): WebView {
-        val view = RouterWebView.create(this)
-        Shims.install(applicationContext, view)
-        mainFrame = MainFrameTracker()
-        view.webViewClient = createRouterClient(isChild = false, frame = mainFrame)
-        view.webChromeClient = RouterWebView.Chrome(
-            onCreateChildWindow = ::createChildWindow,
-            onCloseChildWindow = ::closeChildWindow,
-        )
-        return view
-    }
-
-    /** A new main WebView in place of the old one, which is destroyed with its page and scripts. */
-    private fun replaceWebView(): WebView {
-        val old = webView
-        val replacement = createMainWebView()
-        webView = replacement
-        webViewGeneration++
-        old?.let(RouterWebView::destroySafely)
-        return replacement
-    }
-
-    private fun createRouterClient(isChild: Boolean, frame: MainFrameTracker): RouterClient = RouterClient(
-        transport = transport,
-        errorFor = transport::errorFor,
-        onStatus = { if (!isChild) status = it },
-        onMainFrameStarted = { _, startedUrl ->
-            if (!isChild) {
-                // Chromium can fire onReceivedHttpError before onPageStarted for the same failing
-                // URL; only clear an error when navigating to a different URL (explicit loads also
-                // clear pageError before loadUrl).
-                if (startedUrl != pageErrorUrl) clearPageError()
-                crashRecovery.onNavigationStarted(startedUrl)
-            }
-        },
-        onMainFrameFinished = { view, finishedUrl ->
-            if (!isChild) {
-                crashRecovery.onPageFinished(finishedUrl)
-                onFinished(view, finishedUrl)
-            }
-        },
-        onExternalLink = { sourceView, uri ->
-            val scheme = uri.scheme?.lowercase()
-            if (scheme == "http" || scheme == "https") {
-                pendingExternalLink = uri
-                // If window.open() targeted an external link, close the empty popup behind the prompt.
-                if (isChild && sourceView.url.isNullOrEmpty()) {
-                    closeChildWindow(sourceView)
-                }
-            }
-        },
-        onMainFrameError = { _, errorUrl, error ->
-            if (!isChild) {
-                pageError = error
-                pageErrorUrl = errorUrl
-            }
-        },
-        onRenderProcessGoneCallback = { crashedView, didCrash ->
-            handleRenderProcessGone(crashedView, didCrash)
-        },
-        onPageStartedFallbackShims = { view ->
-            Shims.injectFallback(applicationContext, view)
-        },
-        frame = frame,
-        onPageEvent = { view, event -> onPageEvent(view, event) },
-        onRouterAuth = ::onRouterAuth,
-    )
-
-    private fun createChildWindow(): WebView? {
-        if (!childRegistry.canOpen()) {
-            RpLog.event("child.cap") { "child window cap (${ChildWindowRegistry.DEFAULT_MAX_OPEN}) reached" }
-            return null
-        }
-        val child = RouterWebView.create(this)
-        Shims.install(applicationContext, child)
-        child.webViewClient = createRouterClient(isChild = true, frame = MainFrameTracker())
-        child.webChromeClient = RouterWebView.Chrome(
-            onCreateChildWindow = ::createChildWindow,
-            onCloseChildWindow = ::closeChildWindow,
-        )
-        val entry = ChildWindowUi(id = nextChildId++, webView = child)
-        if (!childRegistry.add(entry)) {
-            RouterWebView.destroySafely(child)
-            return null
-        }
-        childWindows.add(entry)
-        RpLog.event("child.open") { "opened child window count=${childRegistry.count}" }
-        return child
-    }
-
-    private fun closeChildWindow(target: WebView) {
-        val removed = childRegistry.removeFirst { it.webView === target } ?: return
-        childWindows.removeAll { it.id == removed.id }
-        RouterWebView.destroySafely(removed.webView)
-        RpLog.event("child.close") { "closed child window remaining=${childRegistry.count}" }
-    }
-
-    private fun closeAllChildWindows() {
-        val all = childRegistry.drainAll()
-        childWindows.clear()
-        for (entry in all) {
-            RouterWebView.destroySafely(entry.webView)
-        }
-    }
-
-    private fun handleRenderProcessGone(crashedView: WebView, didCrash: Boolean) {
-        if (crashedView !== webView) {
-            closeChildWindow(crashedView)
-            return
-        }
-        RpLog.event("render.recover") { "recreating main WebView after renderer exit (didCrash=$didCrash)" }
-        // The reload below is the same open: no second sign-in attempt, so no new orchestrator.
-        endSession()
-        val replacement = replaceWebView()
-
-        when (val action = crashRecovery.onRenderProcessGone()) {
-            is RenderCrashRecovery.Action.ReloadOnce -> {
-                clearPageError()
-                status = "Page crashed, reloading..."
-                mainFrame.requested(action.url)
-                replacement.loadUrl(action.url)
-            }
-            RenderCrashRecovery.Action.Exhausted -> {
-                status = "Page crashed; reload did not recover."
-            }
-            RenderCrashRecovery.Action.NoUrl -> {
-                status = "Page crashed"
-            }
-        }
-    }
-
-    private fun openExternalLink(uri: Uri) {
-        pendingExternalLink = null
-        val scheme = uri.scheme?.lowercase()
-        if (scheme != "http" && scheme != "https") return
-        val externalIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        try {
-            startActivity(externalIntent)
-            RpLog.event("nav.external_opened")
-        } catch (_: ActivityNotFoundException) {
-            RpLog.event("nav.external_no_browser")
-            status = "No browser app found to open external link."
-        }
-    }
-
-    private fun clearPageError() {
-        pageError = null
-        pageErrorUrl = null
     }
 
     // ------------------------------------------------------------------ one open
@@ -331,133 +141,75 @@ class MainActivity : ComponentActivity(), SignInActions {
     /** A saved router: with automatic sign-in when it has a saved one. */
     override fun openRouter(id: String) {
         val router = routerRepository.get(id) ?: return
-        val saved = router.address.trim()
-        // once bound to https, the first request already goes there
-        val address = if ("://" in saved) saved else "${router.binding?.scheme?.ifEmpty { null } ?: "http"}://$saved"
-        open(address, routerId = id)
+        open(router.startUrl(), routerId = id)
     }
 
-    /**
-     * Opens [address] as a new session: the previous one is cancelled at once, then the WebView is
-     * replaced and the session wiped, and only then the page loads.
-     */
     private fun open(address: String, routerId: String?, probeOrigins: Set<String>? = null) {
         url = address
         showRouterList = false
         editor = null
-        openJob?.cancel()
-        endSession()
-        openJob = lifecycleScope.launch {
-            if (!sessionReady.await()) return@launch
-            val view = replaceWebView()
-            SessionWipe.run(applicationContext, view)
-
-            val router = routerId?.let(routerRepository::get)
-            val routerAddress = router?.parsedAddress
-            if (routerAddress != null) {
-                // the helper must be registered before the first load
-                signIn = createSignIn(router.id, view, routerAddress)
-            }
-            if (probeOrigins != null) {
-                channelProbe = CredentialChannel(view).takeIf { it.install(probeOrigins) }
-            }
-            openRouterId = routerId
-            sessionOpen = true
-            clearPageError()
-            crashRecovery.onLoadRequested(address)
-            RpLog.event("page.load") { "load ${redactUrl(address)}" }
-            mainFrame.requested(address)
-            view.loadUrl(address)
+        session.open(RouterTarget(address, routerId)) { view ->
+            if (probeOrigins != null) channelProbe = CredentialChannel(view).takeIf { it.install(probeOrigins) }
         }
-    }
-
-    private fun createSignIn(
-        routerId: String,
-        view: WebView,
-        address: io.github.engmohamedhosny.routerpage.signin.RouterAddress,
-    ): RouterSignIn {
-        var created: RouterSignIn? = null
-        val models = app.signInModels
-        val session = RouterSignIn(routerId, view, mainFrame, address, models.submitFunctions, lifecycleScope) { page ->
-            SignInDeps(
-                routers = routerRepository,
-                vault = app.signInStorage.vault,
-                models = models,
-                page = page,
-                certs = transport.upstreamCerts,
-                pin = transport.signInPin,
-                // an event of a session that was replaced is dropped
-                events = { event -> if (created != null && created === signIn) onSignInEvent(event) },
-                clock = SystemClock::elapsedRealtime,
-                bssid = WifiBssidSource(applicationContext),
-                log = { line -> RpLog.event("signin.step") { line } },
-            )
-        }
-        created = session
-        return session
-    }
-
-    /** Ends the current open: no further attempt, no pending question, the helper removed. */
-    private fun endSession() {
-        val ending = signIn
-        signIn = null
-        question = null
-        challenge?.handler?.cancel()
-        challenge = null
-        ending?.close()
-        channelProbe?.remove()
-        channelProbe = null
-        closeAllChildWindows()
-        openRouterId = null
-        sessionOpen = false
-        signInLine = ""
     }
 
     override fun closeRouter() {
-        openJob?.cancel()
-        endSession()
         url = ""
-        clearPageError()
         showRouterList = true
-        openJob = lifecycleScope.launch {
-            if (!sessionReady.await()) return@launch
-            val view = replaceWebView()
-            SessionWipe.run(applicationContext, view)
-            status = "Ready"
-        }
+        session.leave { status = "Ready" }
     }
 
     /** The same open: nothing is sent again. */
-    override fun reload() {
-        clearPageError()
-        webView?.reload()
-    }
+    override fun reload() = session.reload()
 
     private fun retry() {
-        val target = pageErrorUrl ?: url.trim()
-        if (target.isEmpty()) return
-        if (!sessionOpen) return go()
-        clearPageError()
-        mainFrame.requested(target)
-        webView?.loadUrl(target)
+        val address = session.errorUrl ?: url.trim()
+        if (address.isEmpty()) return
+        if (session.webView == null) return go()
+        session.loadAgain(address)
     }
 
-    private fun onPageEvent(view: WebView, event: PageEvent) {
-        if (view === webView) signIn?.onPageEvent(event)
+    private fun openExternalLink(uri: Uri) {
+        pendingExternalLink = null
+        if (!ExternalLinks.open(uri) { ExternalLinks.start(this, it) }) {
+            status = "No browser app found to open external link."
+        }
     }
 
-    // ------------------------------------------------------------------ sign-in events
+    // ------------------------------------------------------------------ the session
 
-    private fun onSignInEvent(event: SignInEvent) {
+    override fun onStatus(status: String) {
+        this.status = status
+    }
+
+    override fun onPageFinished(view: WebView, url: String) {
+        val probe = channelProbe ?: return
+        val origin = originOf(url) ?: return
+        probe.handshake(origin) { result -> status = "Channel: $result" }
+    }
+
+    override fun onExternalLink(uri: Uri) {
+        pendingExternalLink = uri
+    }
+
+    override fun onSessionEnded() {
+        channelProbe?.remove()
+        channelProbe = null
+        signInLine = ""
+    }
+
+    override fun onRendererGone(action: RenderCrashRecovery.Action) {
+        status = when (action) {
+            is RenderCrashRecovery.Action.ReloadOnce -> "Page crashed, reloading..."
+            RenderCrashRecovery.Action.Exhausted -> "Page crashed; reload did not recover."
+            RenderCrashRecovery.Action.NoUrl -> "Page crashed"
+        }
+    }
+
+    override fun onSignInEvent(event: SignInEvent) {
         trace(event)
-        if (event is SignInEvent.AskConfirmation) {
-            question = event
-            return
-        }
-        if (event is SignInEvent.Finished) {
-            RpLog.event("signin.${SignInText.word(event.outcome)}") { event.outcome.toString() }
-            refreshRouters()
-        }
+        if (event is SignInEvent.AskConfirmation) return
+        if (event is SignInEvent.Finished) refreshRouters()
         val message = SignInText.message(event)
         if (message != null) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         signInLine = when {
@@ -482,43 +234,11 @@ class MainActivity : ComponentActivity(), SignInActions {
         }
     }
 
-    override fun answer(answer: ConfirmAnswer) {
-        val asked = question ?: return
-        // cleared first: answering may raise the next question at once
-        question = null
-        asked.answer(answer)
-    }
+    override fun answer(answer: ConfirmAnswer) = session.answer(answer)
 
-    // ------------------------------------------------------------------ HTTP auth
+    override fun manualSignIn(user: String, password: String) = session.submitAuth(user, password)
 
-    private fun onRouterAuth(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
-        // child windows get no sign-in, and a prompt would sit hidden behind them
-        if (view !== webView) return handler.cancel()
-        val session = signIn
-        if (session == null) {
-            askManually(handler, host, realm)
-        } else {
-            session.onHttpAuth(handler, host, realm) { askManually(handler, host, realm) }
-        }
-    }
-
-    private fun askManually(handler: HttpAuthHandler, host: String, realm: String) {
-        // one prompt at a time, and none over the sign-in question
-        if (challenge != null || question != null) return handler.cancel()
-        challenge = Challenge(handler, ManualAuthUi(host, realm))
-    }
-
-    override fun manualSignIn(user: String, password: String) {
-        val open = challenge ?: return
-        challenge = null
-        open.handler.proceed(user, password)
-    }
-
-    override fun cancelManualSignIn() {
-        val open = challenge ?: return
-        challenge = null
-        open.handler.cancel()
-    }
+    override fun cancelManualSignIn() = session.cancelAuth()
 
     // ------------------------------------------------------------------ saved routers
 
@@ -552,37 +272,26 @@ class MainActivity : ComponentActivity(), SignInActions {
     }
 
     override fun saveRouter(draft: RouterDraft, password: CharArray) {
-        try {
-            if (draft.remember && !draft.hasSignIn && password.isEmpty()) {
+        val outcome = edits.save(draft.id, draft.name, draft.address, draft.user, draft.remember, password)
+        refreshRouters()
+        val result = when (outcome) {
+            SavedRouterEdits.Outcome.PasswordMissing -> {
                 editorError = "Type the password, or turn off Remember sign-in."
                 return
             }
-            val kept = password.takeIf { draft.remember }
-            val id = draft.id
-            // editing the open router changes what may be sent: that open ends here
-            if (id != null && id == openRouterId) closeRouter()
-            val result = if (id == null) {
-                routerRepository.add(draft.name, draft.address, draft.user, kept)
-            } else {
-                // validated first, so that a bad edit does not cost the saved sign-in
-                val checked = routerRepository.update(id, draft.name, draft.address, draft.user, kept)
-                if (checked is SaveResult.Saved && !draft.remember) routerRepository.forgetSignIn(id)
-                checked
-            }
-            editorError = when (result) {
-                is SaveResult.Saved -> null
-                SaveResult.BadName -> "Type a name."
-                SaveResult.BadAddress -> "That is not a router address."
-                SaveResult.NoSuchRouter -> "This router no longer exists."
-                SaveResult.NotStored -> "Could not save on this device."
-            }
-            if (result is SaveResult.Saved) {
-                editor = null
-                showRouterList = true
-            }
-        } finally {
-            password.fill('\u0000')
-            refreshRouters()
+
+            is SavedRouterEdits.Outcome.Done -> outcome.result
+        }
+        editorError = when (result) {
+            is SaveResult.Saved -> null
+            SaveResult.BadName -> "Type a name."
+            SaveResult.BadAddress -> "That is not a router address."
+            SaveResult.NoSuchRouter -> "This router no longer exists."
+            SaveResult.NotStored -> "Could not save on this device."
+        }
+        if (result is SaveResult.Saved) {
+            editor = null
+            showRouterList = true
         }
     }
 
@@ -592,14 +301,12 @@ class MainActivity : ComponentActivity(), SignInActions {
     }
 
     override fun forgetSignIn(id: String) {
-        if (id == openRouterId) closeRouter()
-        routerRepository.forgetSignIn(id)
+        edits.forgetSignIn(id)
         refreshRouters()
     }
 
     override fun deleteRouter(id: String) {
-        if (id == openRouterId) closeRouter()
-        routerRepository.remove(id)
+        edits.remove(id)
         refreshRouters()
     }
 
@@ -618,8 +325,7 @@ class MainActivity : ComponentActivity(), SignInActions {
     private fun applyDebugExtras(intent: Intent) {
         if (!BuildConfig.DEBUG) return
         if (intent.getBooleanExtra("rp.deviceReport", false)) DeviceReport.log(this)
-        transport.scope.allowLoopback = intent.getBooleanExtra("rp.allowLoopback", false)
-        transport.directDial = intent.getBooleanExtra("rp.directDial", false)
+        DebugSwitches.apply(transport, intent, onlyNamed = false)
         val fault = intent.getStringExtra("rp.proxyAuthFault")
         transport.authGate.faultWrongRealm = fault == "wrongRealm"
         transport.authGate.faultWrongPassword = fault == "wrongPassword"
@@ -639,17 +345,11 @@ class MainActivity : ComponentActivity(), SignInActions {
      */
     internal fun debugProbeModels(onResult: (modelId: String, result: String?) -> Unit) {
         if (!BuildConfig.DEBUG) return
-        val view = webView ?: return
-        val origin = io.github.engmohamedhosny.routerpage.signin.Origin.of(mainFrame.currentUrl) ?: return
+        val view = session.webView ?: return
+        val origin = Origin.of(session.currentUrl) ?: return
         for (model in app.signInModels.forOrigin(origin.toString())) {
             view.evaluateJavascript(model.probeScript) { onResult(model.id, it) }
         }
-    }
-
-    private fun onFinished(view: WebView, finishedUrl: String) {
-        val probe = channelProbe ?: return
-        val origin = originOf(finishedUrl) ?: return
-        probe.handshake(origin) { result -> status = "Channel: $result" }
     }
 
     private fun bothSchemes(address: String): Set<String> {

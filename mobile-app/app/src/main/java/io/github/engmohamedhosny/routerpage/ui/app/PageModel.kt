@@ -1,6 +1,7 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
-import io.github.engmohamedhosny.routerpage.signin.Origin
+import io.github.engmohamedhosny.routerpage.session.displayAddress
+import io.github.engmohamedhosny.routerpage.session.startUrl
 import io.github.engmohamedhosny.routerpage.signin.RouterAddress
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.signin.SignInEvent
@@ -12,6 +13,7 @@ import io.github.engmohamedhosny.routerpage.ui.screens.loading.RouterToast
 import io.github.engmohamedhosny.routerpage.ui.screens.loading.StepStatus
 import io.github.engmohamedhosny.routerpage.ui.screens.start.AddressChip
 import io.github.engmohamedhosny.routerpage.web.SignInText
+import kotlin.math.roundToInt
 
 /* Pure rules between the engine (proxy, sign-in, discovery) and the stateless screens. */
 
@@ -33,17 +35,10 @@ object Addresses {
     }
 
     /** A saved router's first request: once bound to https it goes straight there. */
-    fun savedUrl(router: SavedRouter): String {
-        val saved = router.address.trim()
-        return if ("://" in saved) saved else "${router.binding?.scheme?.ifEmpty { null } ?: "http"}://$saved"
-    }
+    fun savedUrl(router: SavedRouter): String = router.startUrl()
 
     /** `host` or `host:port`, as the address pill and the lists show it. */
-    fun display(url: String): String {
-        val origin = Origin.of(url) ?: return url.substringAfter("://").substringBefore('/')
-        val host = if (':' in origin.host) "[${origin.host}]" else origin.host
-        return if (origin.port == Origin.defaultPort(origin.scheme)) host else "$host:${origin.port}"
-    }
+    fun display(url: String): String = displayAddress(url)
 
     fun recorded(recents: List<String>, address: String): List<String> =
         (listOf(address) + recents.filterNot { it == address }).take(MAX_RECENTS)
@@ -233,9 +228,47 @@ object Zoom {
     const val MAX = 300
     private const val STEP = 25
 
-    /** The next percentage and the factor to apply to the page; factor 1 at either end. */
+    /**
+     * The next percentage and the factor to apply to the page; factor 1 at either end, and when a
+     * pinch already went past it.
+     */
     fun step(percent: Int, up: Boolean): Pair<Int, Float> {
-        val next = (percent + if (up) STEP else -STEP).coerceIn(MIN, MAX)
+        val next = if (up) {
+            maxOf(percent, minOf(percent + STEP, MAX))
+        } else {
+            minOf(percent, maxOf(percent - STEP, MIN))
+        }
         return next to next.toFloat() / percent
+    }
+}
+
+/**
+ * The zoom percentage, relative to how the page was laid out, from the page's reported scale
+ * changes. Layout changes the scale too, so only changes after the user touched the page (or used
+ * the stepper) count, and a change that comes with a new width (rotation) is not a zoom.
+ */
+class ZoomTracker {
+    private var exact = 100f
+    private var armed = false
+    private var width = 0
+
+    val percent: Int get() = exact.roundToInt()
+
+    /** A new page: back to 100 until the user acts on it. */
+    fun reset() {
+        exact = 100f
+        armed = false
+    }
+
+    fun userActed(viewWidth: Int) {
+        armed = true
+        width = viewWidth
+    }
+
+    fun onScale(oldScale: Float, newScale: Float, viewWidth: Int): Int {
+        val resized = viewWidth != width
+        width = viewWidth
+        if (armed && !resized && oldScale > 0f && newScale > 0f) exact *= newScale / oldScale
+        return percent
     }
 }

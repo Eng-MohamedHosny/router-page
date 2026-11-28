@@ -122,4 +122,6 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - Cloud real-device testing.
   - **Plan:** UI/regression flows (onboarding, screens, navigation, error pages, crash checks) across real Android versions and cheap/low-RAM devices.
   - **Limit:** cloud devices can't reach the owner's LAN routers or the PC's mocks, so router traffic stays on the emulator and the owner's phone.
-  - Login waits for the owner's device approval.
+  - **Logged in** (the owner approved it): Free plan, 1,200 Android-emulator minutes per month (resets Dec 28), 2 devices at once, no card, so no charges.
+  - Cloud Android emulators only, no real phones.
+  - Use it sparingly: only on the wired app (after M2-wire), for UI flows and crash checks.

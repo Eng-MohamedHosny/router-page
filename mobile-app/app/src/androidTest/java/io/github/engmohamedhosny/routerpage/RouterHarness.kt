@@ -31,10 +31,37 @@ class RouterHarness {
         private set
 
     fun launch(url: String? = null) {
+        prepareDevice()
         val intent = Intent(app, MainActivity::class.java)
             .putExtra("rp.directDial", arguments.getString("directDial", "true").toBoolean())
         if (url != null) intent.putExtra("url", url)
         scenario = ActivityScenario.launch(intent)
+        dismissForeignSystemDialog()
+    }
+
+    private fun prepareDevice() {
+        if (!device.isScreenOn) device.wakeUp()
+        shell("wm dismiss-keyguard")
+        dismissForeignSystemDialog()
+    }
+
+    /**
+     * On slow/headless emulators, unrelated system processes (System UI, Pixel Launcher, GMS) can
+     * pop an "isn't responding" modal in package `android`, which hides our app's windows from
+     * UiAutomator. Dismiss those, but never hide an ANR/crash of Router Page itself.
+     */
+    private fun dismissForeignSystemDialog(): Boolean {
+        val waitBtn = device.findObject(By.pkg("android").res("android:id/aerr_wait"))
+        val closeBtn = device.findObject(By.pkg("android").res("android:id/aerr_close"))
+        if (waitBtn == null && closeBtn == null) return false
+        val title = device.findObject(By.pkg("android").res("android:id/alertTitle"))?.text.orEmpty()
+        if (title.contains("Router Page", ignoreCase = true)) {
+            screenshot("app-anr")
+            throw AssertionError("App dialog on screen: $title")
+        }
+        (waitBtn ?: closeBtn)?.click()
+        device.waitForIdle(2_000)
+        return true
     }
 
     fun onActivity(block: (MainActivity) -> Unit) {
@@ -70,13 +97,27 @@ class RouterHarness {
         }
     }
 
-    fun view(tag: String, timeoutMillis: Long = 20_000): UiObject2 =
-        device.wait(Until.findObject(By.res(tag)), timeoutMillis) ?: run {
-            screenshot("missing")
-            throw AssertionError("no view tagged $tag")
+    fun view(tag: String, timeoutMillis: Long = 20_000): UiObject2 {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        while (true) {
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
+            device.wait(Until.findObject(By.res(tag)), minOf(remaining, 2_000L))?.let { return it }
+            if (!device.isScreenOn) {
+                device.wakeUp()
+                shell("wm dismiss-keyguard")
+            }
+            dismissForeignSystemDialog()
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                screenshot("missing")
+                throw AssertionError("no view tagged $tag (pkg=${device.currentPackageName})")
+            }
         }
+    }
 
-    fun shows(tag: String): Boolean = device.hasObject(By.res(tag))
+    fun shows(tag: String): Boolean {
+        dismissForeignSystemDialog()
+        return device.hasObject(By.res(tag))
+    }
 
     fun click(tag: String) {
         view(tag).click()

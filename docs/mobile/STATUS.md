@@ -118,3 +118,8 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **M2 screens B merged** (`6278f18`): onboarding (6 steps), 9 error variants (mapped from the proxy codes), the ⋮ menu/diagnostics/find sheets, Settings/Appearance/Security/About, dialogs + empty states; 56 snapshots. 387/387 JVM tests.
   - I checked errors_cant_reach (light) and onboarding welcome (dark): they match.
   - **Polish later:** some body text looks too tightly tracked (word gaps narrow); check the letter-spacing on body styles.
+- **Revyl CLI** (added by the owner, `~/.revyl/bin/revyl.exe` v0.2.94; not on the bash PATH).
+  - Cloud real-device testing.
+  - **Plan:** UI/regression flows (onboarding, screens, navigation, error pages, crash checks) across real Android versions and cheap/low-RAM devices.
+  - **Limit:** cloud devices can't reach the owner's LAN routers or the PC's mocks, so router traffic stays on the emulator and the owner's phone.
+  - Login waits for the owner's device approval.

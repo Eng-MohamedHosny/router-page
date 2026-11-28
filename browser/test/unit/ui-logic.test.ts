@@ -9,7 +9,8 @@ import { decideUiMode, resolveUiDir } from '../../src/main/ui/mode.ts';
 import { buildReport } from '../../src/main/ui/report.ts';
 import { backgroundFor } from '../../src/main/ui/theme.ts';
 import { candidatePorts, chooseUrl, parseTarget, recentAddress } from '../../src/main/open/target.ts';
-import { codeForNetError, runOpen, type PipelineDeps } from '../../src/main/open/pipeline.ts';
+import { codeForNetError, codeForProxyReason, runOpen, type PipelineDeps } from '../../src/main/open/pipeline.ts';
+import { netErrorText } from '../../src/main/net/net-errors.ts';
 import { LadderError } from '../../src/main/tls-ladder.ts';
 
 afterEach(() => vi.useRealTimers());
@@ -284,7 +285,83 @@ describe('open pipeline', () => {
     expect(codeForNetError('ERR_TIMED_OUT', false)).toBe('timeout');
     expect(codeForNetError('ERR_CONNECTION_CLOSED', true)).toBe('tls-failed');
     expect(codeForNetError('ERR_BLOCKED_BY_CLIENT', false)).toBe('blocked-public');
-    expect(codeForNetError('ERR_EMPTY_RESPONSE', false)).toBe('unreachable');
+    expect(codeForNetError('ERR_ADDRESS_UNREACHABLE', false)).toBe('unreachable');
+  });
+
+  it('a broken response means the router was reached', () => {
+    for (const name of [
+      'ERR_CONTENT_LENGTH_MISMATCH (-354)',
+      'ERR_INCOMPLETE_CHUNKED_ENCODING (-355)',
+      'ERR_INVALID_CHUNKED_ENCODING',
+      'ERR_EMPTY_RESPONSE',
+      'ERR_INVALID_HTTP_RESPONSE',
+      'ERR_INVALID_RESPONSE',
+      'ERR_RESPONSE_HEADERS_TRUNCATED',
+    ]) {
+      expect(codeForNetError(name, false), name).toBe('bad-response');
+    }
+    // an empty reply behind a failed TLS handshake is still a TLS failure
+    expect(codeForNetError('ERR_EMPTY_RESPONSE', true)).toBe('tls-failed');
+    expect(codeForProxyReason('bad-upstream-response')).toBe('bad-response');
+    expect(codeForProxyReason('upstream-error')).toBe('unreachable');
+    expect(codeForProxyReason('public-plain-http')).toBe('blocked-public');
+  });
+
+  it('names net errors whose description Chromium leaves empty', () => {
+    expect(netErrorText(-354, '')).toBe('ERR_CONTENT_LENGTH_MISMATCH (-354)');
+    expect(netErrorText(-102, 'ERR_CONNECTION_REFUSED')).toBe('ERR_CONNECTION_REFUSED (-102)');
+    expect(netErrorText(-999)).toBe('net error -999');
+  });
+
+  describe('https fallback for a broken http page', () => {
+    const broken = { ok: false, url: 'http://192.168.1.250/', code: 'bad-response' as const, error: 'ERR_CONTENT_LENGTH_MISMATCH (-354)' };
+    const bothOpen = async () => ({ open: [443, 80], results: [] });
+    const plain: Partial<PipelineDeps> = { reach: bothOpen, settled: async () => ({ ok: true, url: '' }) };
+
+    it('retries once on https and opens it', async () => {
+      const load = vi.fn(async (url: string) => (url.startsWith('https:') ? { ok: true, url } : broken));
+      const { result } = await run({ ...plain, load });
+      expect(load.mock.calls.map((c) => c[0])).toEqual(['http://192.168.1.250/', 'https://192.168.1.250/']);
+      expect(result).toEqual({ kind: 'ok', url: 'https://192.168.1.250/', tls: 'TLS 1.1' });
+    });
+
+    it('when https fails too, still says the router answered (no further retries)', async () => {
+      const load = vi.fn(async (url: string) =>
+        url.startsWith('https:') ? { ok: false, url, code: 'unreachable' as const, error: 'ERR_CONNECTION_RESET (-101)' } : broken,
+      );
+      const { result } = await run({ ...plain, load });
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(result).toMatchObject({
+        kind: 'error',
+        error: { code: 'bad-response', technical: { error: 'ERR_CONTENT_LENGTH_MISMATCH (-354); https: ERR_CONNECTION_RESET (-101)' } },
+      });
+    });
+
+    it('no retry without a negotiated https side, or for other errors', async () => {
+      const noTls = vi.fn(async () => broken);
+      await run({
+        ...plain,
+        load: noTls,
+        probeTls: async () => {
+          throw new LadderError('all TLS rungs failed', []);
+        },
+      });
+      expect(noTls).toHaveBeenCalledTimes(1);
+      const closed = vi.fn(async () => broken);
+      await run({ ...plain, load: closed, reach: async () => ({ open: [80], results: [] }) });
+      expect(closed).toHaveBeenCalledTimes(1);
+      const refused = vi.fn(async (url: string) => ({ ok: false, url, code: 'refused' as const, error: 'ERR_CONNECTION_REFUSED' }));
+      await run({ ...plain, load: refused });
+      expect(refused).toHaveBeenCalledTimes(1);
+    });
+
+    it('a cancelled open does not retry', async () => {
+      let cancelled = false;
+      const load = vi.fn(async () => ((cancelled = true), broken));
+      const { result } = await run({ ...plain, load, cancelled: () => cancelled });
+      expect(result).toEqual({ kind: 'cancelled' });
+      expect(load).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

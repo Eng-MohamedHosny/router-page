@@ -55,6 +55,23 @@ export function filterResponseHeaders(raw: string[]): string[] {
   return filterHopByHop(raw);
 }
 
+/** False for the responses that never carry a body (HEAD, 1xx, 204, 304). */
+export function responseHasBody(method: string | undefined, status: number): boolean {
+  return method !== 'HEAD' && status >= 200 && status !== 204 && status !== 304;
+}
+
+/**
+ * Drops Content-Length so Node re-frames the body (chunked). Embedded router web servers often declare
+ * a length that does not match what they send; forwarding it makes Chromium reject the whole page.
+ */
+export function dropContentLength(raw: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; i += 2) {
+    if (raw[i]!.toLowerCase() !== 'content-length') out.push(raw[i]!, raw[i + 1]!);
+  }
+  return out;
+}
+
 /** Strips Referer/Origin for requests that leave the LAN scope (plan section 11 #1). */
 export function stripReferrerHeaders(headers: Record<string, string | string[]>): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};

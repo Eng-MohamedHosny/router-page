@@ -11,6 +11,10 @@
  *                                401s, redirects, WebSockets, uploads stay native to Chromium);
  *                              anything else (e.g. ws://) -> raw TCP pipe to the validated IP.
  *  absolute-form http://    -> forward proxy for private targets (guards a-d, section 11 #2).
+ *                              Lenient with broken routers, like a desktop browser: the body is
+ *                              re-framed (upstream Content-Length dropped) and a short one is ended
+ *                              cleanly. A router that answers nothing usable gets
+ *                              'bad-upstream-response', not 'upstream-error'.
  *  CONNECT, public target   -> plain TCP tunnel, :443 only, 3 s dial timeout, never MITM'd and
  *                              never given relaxed TLS. Whether a public request is *allowed at
  *                              all* (resource type, method, redirects) is decided earlier by the
@@ -27,7 +31,7 @@ import { resolveScope, normalizeHost, type Resolver, type ScopeDecision } from '
 import { connectWithLadder, LadderError, type LadderDeps } from '../tls-ladder';
 import type { DiagnosticsStore } from '../diagnostics';
 import { parseAuthority } from './authority';
-import { filterRequestHeaders, filterResponseHeaders } from './headers';
+import { dropContentLength, filterRequestHeaders, filterResponseHeaders, responseHasBody } from './headers';
 import { isProxyAuthorized, type ProxyState } from './state';
 
 export interface ProxyDeps {
@@ -63,6 +67,7 @@ export interface RunningProxy {
 }
 
 const noop = () => {};
+const UPSTREAM_TIMEOUT = 'upstream timeout';
 
 export async function startProxy(state: ProxyState, deps: ProxyDeps): Promise<RunningProxy> {
   const proxy = new Proxy(state, deps);
@@ -367,30 +372,94 @@ class Proxy {
     this.deps.diagnostics.recordMode(hostname, port, scope.ip, 'http-forward');
 
     upstream.setTimeout(this.deps.privateDialTimeoutMs ? this.deps.privateDialTimeoutMs * 3 : 30000, () =>
-      upstream.destroy(new Error('upstream timeout')),
+      upstream.destroy(new Error(UPSTREAM_TIMEOUT)),
     );
-    upstream.on('socket', (s) => this.track(s));
-    upstream.once('error', (e) => {
+    let connected = false;
+    let answered = false;
+    upstream.on('socket', (s) => {
+      this.track(s);
+      if (s.connecting) s.once('connect', () => (connected = true));
+      else connected = true;
+    });
+    // `on`, not `once`: a parse error after the response started may be followed by more
+    upstream.on('error', (e) => {
+      if (req.socket.destroyed) return; // Chromium gave up first
       this.log(`forward ${hostname}:${port} failed: ${e.message}`);
+      if (answered) return; // relayBody() finishes whatever already arrived
+      // connected but nothing usable came back: the router WAS reached
+      if (connected && e.message !== UPSTREAM_TIMEOUT) {
+        this.deps.diagnostics.recordNote(hostname, port, `broken response: ${e.message}`);
+        return fail(502, 'bad-upstream-response');
+      }
       fail(502, 'upstream-error');
     });
     upstream.once('response', (up) => {
+      answered = true;
       this.log(`upstream ${up.statusCode} ${JSON.stringify(up.rawHeaders)}`);
-      const raw = sanitizeRawHeaders(filterResponseHeaders(up.rawHeaders)); // guard (c)
+      const status = up.statusCode ?? 502;
+      const hasBody = responseHasBody(req.method, status);
+      let raw = sanitizeRawHeaders(filterResponseHeaders(up.rawHeaders)); // guard (c)
+      if (hasBody) raw = dropContentLength(raw);
       try {
         const msg = safeStatusMessage(up.statusMessage);
-        if (msg) res.writeHead(up.statusCode ?? 502, msg, raw);
-        else res.writeHead(up.statusCode ?? 502, raw);
+        if (msg) res.writeHead(status, msg, raw);
+        else res.writeHead(status, raw);
       } catch {
+        upstream.destroy();
         return fail(502, 'bad-upstream-response');
       }
-      up.on('error', () => res.destroy());
-      up.pipe(res); // never follow redirects: 3xx goes straight back to Chromium
+      // never follow redirects: 3xx goes straight back to Chromium
+      this.relayBody(req, res, up, hasBody, (note) => {
+        this.log(`forward ${hostname}:${port} ${note}`);
+        this.deps.diagnostics.recordNote(hostname, port, note);
+      });
     });
     res.on('close', () => {
       if (!res.writableFinished) upstream.destroy();
     });
     req.pipe(upstream);
+  }
+
+  /**
+   * Copies a router's body to Chromium. An upstream that stops early still ends the response cleanly, so
+   * Chromium shows what arrived. Bytes beyond the declared Content-Length are discarded by Node's parser.
+   */
+  private relayBody(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    up: http.IncomingMessage,
+    hasBody: boolean,
+    report: (note: string) => void,
+  ): void {
+    const declared = hasBody ? Number(up.headers['content-length'] ?? NaN) : NaN;
+    let received = 0;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (req.socket.destroyed) return;
+      const short = hasBody && (!up.complete || received < declared);
+      if (short) report(`short body: expected ${Number.isNaN(declared) ? 'more' : declared} got ${received}`);
+      // a 200 with nothing at all is not a page: dropping it gives an honest error instead of a blank one
+      // (the headers are not on the wire yet, they leave with the first byte)
+      if (short && received === 0 && up.statusCode === 200) res.destroy();
+      else res.end();
+    };
+    up.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (!res.write(chunk)) up.pause();
+    });
+    res.on('drain', () => up.resume());
+    up.once('end', finish);
+    up.once('aborted', () => {
+      // emitted just before Node destroys the stream: take what is still buffered (read() emits 'data')
+      while (up.read() !== null);
+      finish();
+    });
+    up.on('error', finish);
+    up.once('close', () => {
+      if (!up.complete) finish();
+    });
   }
 }
 

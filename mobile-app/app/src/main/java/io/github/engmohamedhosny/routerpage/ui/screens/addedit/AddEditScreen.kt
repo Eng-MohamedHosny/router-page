@@ -1,5 +1,6 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.addedit
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -247,7 +248,11 @@ private fun cardModifier(): Modifier {
 @Composable
 private fun RememberCard(state: AddEditUiState, callbacks: AddEditCallbacks) {
     val p = RouterPageTheme.palette
-    Column(cardModifier(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        // the card opens up to the sign-in fields
+        cardModifier().animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

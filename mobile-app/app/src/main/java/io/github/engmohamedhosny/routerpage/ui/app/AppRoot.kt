@@ -1,8 +1,17 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,22 +35,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.BuildConfig
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
 import io.github.engmohamedhosny.routerpage.ui.components.BoardButton
 import io.github.engmohamedhosny.routerpage.ui.components.BoardSheet
 import io.github.engmohamedhosny.routerpage.ui.components.Bold
+import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
-import io.github.engmohamedhosny.routerpage.ui.components.Scrim
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
 import io.github.engmohamedhosny.routerpage.ui.components.chipFill
+import io.github.engmohamedhosny.routerpage.ui.components.motion.AnimatedStack
+import io.github.engmohamedhosny.routerpage.ui.components.motion.DialogPresence
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Presence
+import io.github.engmohamedhosny.routerpage.ui.components.motion.SheetHost
+import io.github.engmohamedhosny.routerpage.ui.components.motion.dialogCard
+import io.github.engmohamedhosny.routerpage.ui.components.motion.enterOnChange
 import io.github.engmohamedhosny.routerpage.ui.components.rpStyle
 import io.github.engmohamedhosny.routerpage.ui.screens.addedit.AddEditCallbacks
 import io.github.engmohamedhosny.routerpage.ui.screens.addedit.AddEditScreen
@@ -89,8 +111,27 @@ fun AppRoot(controller: AppController, onDarkChanged: (Boolean) -> Unit = {}) {
         val dark = RouterPageTheme.isDark
         SideEffect { onDarkChanged(dark) }
         BackHandler(onBack = controller::back)
+
+        val current = controller.nav.current
+        // anything that leaves the switcher makes a close final; typing ends with its screen
+        LaunchedEffect(current) { if (current != AppScreen.Tabs) controller.commitClosedTab() }
+        LaunchedEffect(current, controller.tabs.selectedId) { controller.cancelAddressEdit() }
+
+        val topBar = TopBarCallbacks(
+            onBack = controller::back,
+            onAddressClick = controller::beginAddressEdit,
+            onTabs = controller::showTabs,
+            onMenu = {
+                controller.cancelAddressEdit()
+                controller.nav.overlay = AppOverlay.Menu
+            },
+            onAddressChange = controller::changeAddress,
+            onAddressGo = controller::submitAddress,
+            onAddressCancel = controller::cancelAddressEdit,
+        )
         Box(Modifier.fillMaxSize().background(RouterPageTheme.palette.bg)) {
-            CurrentScreen(controller)
+            Screens(controller, current, topBar)
+            AddressLayer(controller, topBar)
             Overlay(controller)
             Toasts(controller, Modifier.align(Alignment.BottomCenter))
             controller.splashPreview?.let { concept ->
@@ -105,17 +146,48 @@ fun AppRoot(controller: AppController, onDarkChanged: (Boolean) -> Unit = {}) {
     }
 }
 
+/** The current screen, with the switcher's own way in and out and a fade for the others. */
 @Composable
-private fun CurrentScreen(controller: AppController) {
+private fun Screens(controller: AppController, current: AppScreen, topBar: TopBarCallbacks) {
+    // where each tab's card is in the switcher, for the page to shrink into
+    val cards = remember { HashMap<String, Rect>() }
+    // [the screen shown, the one before it]
+    val seen = remember { arrayOfNulls<AppScreen>(2) }
+    TabsTransition(
+        current = current,
+        selectedCard = { cards[controller.tabs.selectedId.toString()] },
+        switcher = {
+            TabsScreen(
+                tabsState(controller),
+                TabsCallbacks(
+                    onBack = controller::back,
+                    onNewTab = controller::newTab,
+                    onSelect = { id -> id.toIntOrNull()?.let(controller::selectTab) },
+                    onCloseTab = { id -> id.toIntOrNull()?.let(controller::closeTab) },
+                    onUndo = controller::undoCloseTab,
+                    onCardPlaced = { id, bounds -> cards[id] = bounds },
+                ),
+            )
+        },
+        page = { screen ->
+            if (seen[0] != screen) {
+                seen[1] = seen[0]
+                seen[0] = screen
+            }
+            // the splash lands exactly on the start page: nothing may move after it
+            val animate = screen != AppScreen.Splash && seen[1] != AppScreen.Splash
+            Box(Modifier.fillMaxSize().enterOnChange(screen, animate = animate)) {
+                CurrentScreen(controller, screen, topBar)
+            }
+        },
+    )
+}
+
+@Composable
+private fun CurrentScreen(controller: AppController, screen: AppScreen, topBar: TopBarCallbacks) {
     val nav = controller.nav
     val prefs = controller.prefs
-    val topBar = TopBarCallbacks(
-        onBack = controller::back,
-        onAddressClick = {},
-        onTabs = controller::showTabs,
-        onMenu = { nav.overlay = AppOverlay.Menu },
-    )
-    when (val screen = nav.current) {
+    when (screen) {
         AppScreen.Splash -> SplashScreen(
             concept = if (BuildConfig.DEBUG) prefs.splash else DefaultSplashConcept,
             hero = prefs.heroImage,
@@ -137,20 +209,16 @@ private fun CurrentScreen(controller: AppController) {
                 onRouterNameChange = { text -> controller.updateOnboarding { it.copy(routerNameInput = text) } },
                 onSelectIcon = { art -> controller.updateOnboarding { it.copy(selectedIcon = art) } },
                 onRememberSignInChange = { on -> controller.updateOnboarding { it.copy(rememberSignIn = on) } },
+                onUserChange = { text -> controller.updateOnboarding { it.copy(user = text) } },
+                onPasswordChange = { text -> controller.updateOnboarding { it.copy(password = text) } },
+                onPasswordVisibleChange = { on -> controller.updateOnboarding { it.copy(passwordVisible = on) } },
             )
         }
 
         AppScreen.Browser -> BrowserScreen(controller, topBar)
 
-        AppScreen.Tabs -> TabsScreen(
-            tabsState(controller),
-            TabsCallbacks(
-                onBack = controller::back,
-                onNewTab = controller::newTab,
-                onSelect = { id -> id.toIntOrNull()?.let(controller::selectTab) },
-                onCloseTab = { id -> id.toIntOrNull()?.let(controller::closeTab) },
-            ),
-        )
+        // drawn by the transition, over or under the screen it came from
+        AppScreen.Tabs -> Unit
 
         AppScreen.Routers -> {
             if (controller.routers.isEmpty()) {
@@ -197,7 +265,7 @@ private fun CurrentScreen(controller: AppController) {
         is AppScreen.AddEdit -> {
             val editor = controller.editor
             if (editor == null) {
-                LaunchedEffect(screen) { nav.pop() }
+                LaunchedEffect(screen) { if (nav.current == screen) nav.pop() }
             } else {
                 AddEditScreen(
                     editor,
@@ -325,11 +393,19 @@ private fun DebugSplashPicker(controller: AppController) {
 private fun BrowserScreen(controller: AppController, topBar: TopBarCallbacks) {
     val tab = controller.tab
     if (tab.target != null) {
-        RouterTabScreen(
-            controller,
-            tab,
-            topBar.copy(onAddressClick = { controller.nav.overlay = AppOverlay.Diagnostics }),
-        )
+        // each tab its own covers, sheets and their motion
+        key(tab.id) {
+            RouterTabScreen(
+                controller,
+                tab,
+                topBar.copy(
+                    onSecurityClick = {
+                        controller.cancelAddressEdit()
+                        controller.nav.overlay = AppOverlay.Diagnostics
+                    },
+                ),
+            )
+        }
         return
     }
     LaunchedEffect(Unit) {
@@ -365,7 +441,7 @@ private fun tabsState(controller: AppController): TabsUiState {
             val saved = controller.routerName(target)
             TabCardUi(
                 id = entry.id.toString(),
-                title = saved ?: tab.title.ifBlank { target?.let { Addresses.display(it.url) }.orEmpty() },
+                title = controller.tabTitle(tab),
                 address = target?.let { Addresses.display(tab.url.ifEmpty { it.url }) }.orEmpty(),
                 kind = if (target == null) TabKind.Start else TabKind.Router(brand = saved.orEmpty()),
                 online = tab.pageError == null,
@@ -376,96 +452,142 @@ private fun tabsState(controller: AppController): TabsUiState {
             )
         },
         limit = model.limit,
+        closed = controller.closedTab,
     )
+}
+
+/**
+ * The address bar while it is typed in: the top bar again, over whatever screen is shown, and a
+ * dimmed rest of the page that a tap leaves.
+ */
+@Composable
+private fun AddressLayer(controller: AppController, callbacks: TopBarCallbacks) {
+    Presence(
+        value = controller.addressEdit,
+        enter = fadeIn(tween(Motion.MENU)),
+        exit = fadeOut(tween(Motion.MENU)),
+    ) { edit ->
+        AddressEditing(edit.text, controller.tabs.tabs.size, callbacks, controller::cancelAddressEdit)
+    }
+}
+
+@Composable
+internal fun AddressEditing(text: String, tabCount: Int, callbacks: TopBarCallbacks, onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(RouterPageTheme.palette.bg)
+                .swallowTouches(),
+        ) {
+            BrowserTopBar(TopBarState(AddressPillContent.Start, tabCount, addressEdit = text), callbacks)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(RouterPageTheme.palette.scrim)
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+        )
+    }
 }
 
 @Composable
 private fun BoxScope.Overlay(controller: AppController) {
     val nav = controller.nav
-    val overlay = nav.overlay ?: return
+    val overlay = nav.overlay
     val dismiss = { nav.overlay = null }
-    when (overlay) {
-        AppOverlay.Menu -> Sheet(dismiss) {
-            BrowserMenuSheet(
-                state = BrowserMenuSheetState(zoomPercent = controller.tab.zoom, selectedTheme = controller.prefs.theme),
-                onAction = controller::menu,
-                onZoomOut = { controller.tab.zoomStep(up = false) },
-                onZoomIn = { controller.tab.zoomStep(up = true) },
-                onSelectTheme = { controller.prefs.theme = it },
-            )
-        }
+    val nothingFound = overlay == AppOverlay.Scan && !controller.scanning && controller.found.isEmpty()
+    val sheet = overlay.takeIf {
+        it == AppOverlay.Menu || it == AppOverlay.Diagnostics || (it == AppOverlay.Scan && !nothingFound)
+    }
 
-        AppOverlay.Diagnostics -> Sheet(dismiss) {
-            val tab = controller.tab
-            DiagnosticsSheet(
-                state = DiagnosticsSheetState(
-                    subtitle = listOf(Addresses.display(tab.url), tab.title)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    rows = diagnosticsRows(controller.diagnostics()),
-                ),
-                onCopyDiagnostics = controller::copyDiagnostics,
-            )
-        }
-
-        AppOverlay.Scan -> {
-            if (!controller.scanning && controller.found.isEmpty()) {
-                SystemBars(Modifier.swallowTouches()) {
-                    EmptyStateScreen(
-                        state = EmptyStateUiState(EmptyStateVariant.ScanFoundNothing, wifiSsid = null),
-                        onPrimaryClick = { controller.scan(force = true) },
-                        onSecondaryClick = {
-                            nav.overlay = null
-                            controller.leaveRouter()
-                            nav.toBrowser()
-                        },
-                        onBack = dismiss,
-                        onMenuClick = { nav.overlay = AppOverlay.Menu },
+    SheetHost(
+        value = sheet,
+        onDismiss = dismiss,
+        sheetModifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+    ) { shown, _ ->
+        key(shown) {
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .swallowTouches(),
+            ) {
+                when (shown) {
+                    AppOverlay.Menu -> BrowserMenuSheet(
+                        state = BrowserMenuSheetState(
+                            zoomPercent = controller.tab.zoom,
+                            selectedTheme = controller.prefs.theme,
+                        ),
+                        onAction = controller::menu,
+                        onZoomOut = { controller.tab.zoomStep(up = false) },
+                        onZoomIn = { controller.tab.zoomStep(up = true) },
+                        onSelectTheme = { controller.prefs.theme = it },
                     )
+
+                    AppOverlay.Diagnostics -> {
+                        val tab = controller.tab
+                        DiagnosticsSheet(
+                            state = DiagnosticsSheetState(
+                                subtitle = listOf(Addresses.display(tab.url), tab.title)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" · "),
+                                rows = diagnosticsRows(controller.diagnostics()),
+                            ),
+                            onCopyDiagnostics = controller::copyDiagnostics,
+                        )
+                    }
+
+                    AppOverlay.Scan -> ScanSheet(controller)
+                    is AppOverlay.ConfirmRemove -> {}
                 }
-            } else {
-                Sheet(dismiss) { ScanSheet(controller) }
             }
         }
-
-        is AppOverlay.ConfirmRemove -> Dialog(onDismiss = dismiss) {
-            val name = controller.routers.firstOrNull { it.id == overlay.routerId }?.name.orEmpty()
-            QuestionCard(
-                title = stringResource(R.string.app_remove_title, name),
-                body = stringResource(R.string.app_remove_text),
-                confirmLabel = stringResource(R.string.sa_menu_remove),
-                cancelLabel = stringResource(R.string.sa_cancel),
-                onConfirm = { controller.removeRouter(overlay.routerId) },
-                onCancel = dismiss,
-            )
-        }
-    }
-}
-
-/** A bottom sheet over a scrim; its fill continues under the navigation bar. */
-@Composable
-private fun BoxScope.Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Scrim(onDismiss, Modifier.fillMaxSize())
-    Column(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .swallowTouches(),
-    ) {
-        Box(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            content()
-        }
+        // the sheet's fill continues under the navigation bar
         Box(
             Modifier
                 .fillMaxWidth()
                 .background(RouterPageTheme.palette.dialog)
                 .windowInsetsBottomHeight(WindowInsets.navigationBars),
         )
+    }
+
+    Presence(
+        value = Unit.takeIf { nothingFound },
+        enter = fadeIn(tween(Motion.DIALOG_IN)),
+        exit = fadeOut(tween(Motion.DIALOG_OUT)),
+    ) {
+        SystemBars(Modifier.swallowTouches()) {
+            EmptyStateScreen(
+                state = EmptyStateUiState(EmptyStateVariant.ScanFoundNothing, wifiSsid = null),
+                onPrimaryClick = { controller.scan(force = true) },
+                onSecondaryClick = {
+                    nav.overlay = null
+                    controller.leaveRouter()
+                    nav.toBrowser()
+                },
+                onBack = dismiss,
+                onMenuClick = { nav.overlay = AppOverlay.Menu },
+            )
+        }
+    }
+
+    DialogPresence(overlay as? AppOverlay.ConfirmRemove) { question ->
+        // kept while it leaves: the router is gone by then
+        val name = remember(question) {
+            controller.routers.firstOrNull { it.id == question.routerId }?.name.orEmpty()
+        }
+        Dialog(onDismiss = dismiss, cardModifier = dialogCard()) {
+            QuestionCard(
+                title = stringResource(R.string.app_remove_title, name),
+                body = stringResource(R.string.app_remove_text),
+                confirmLabel = stringResource(R.string.sa_menu_remove),
+                cancelLabel = stringResource(R.string.sa_cancel),
+                onConfirm = { controller.removeRouter(question.routerId) },
+                onCancel = dismiss,
+            )
+        }
     }
 }
 
@@ -508,15 +630,26 @@ private fun ScanSheet(controller: AppController) {
 
 @Composable
 private fun Toasts(controller: AppController, modifier: Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        if (controller.savedFile != null) {
-            Box(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    // the padding takes the navigation bar's inset, so that the toasts inside do not add it again
+    Column(modifier.fillMaxWidth().navigationBarsPadding()) {
+        AnimatedVisibility(
+            visible = controller.savedFile != null,
+            enter = slideInVertically(tween(Motion.SHEET_OUT, easing = Motion.Decelerate)) { it } +
+                fadeIn(tween(Motion.SHEET_OUT)) + expandVertically(clip = false),
+            exit = slideOutVertically(tween(Motion.DIALOG_OUT, easing = Motion.Accelerate)) { it / 2 } +
+                fadeOut(tween(Motion.DIALOG_OUT)) + shrinkVertically(clip = false),
+        ) {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 FileSavedToast(onOpenFile = controller::openSavedFile)
             }
         }
-        if (controller.toasts.isNotEmpty()) {
+        // one stack per toast, so that each moves by itself; they overlap to the stack's 10 dp gap
+        AnimatedStack<RouterToast>(
+            items = controller.toasts.map { it.toast },
+            arrangement = Arrangement.spacedBy((-14).dp),
+        ) { toast ->
             ToastStack(
-                toasts = controller.toasts.map { it.toast },
+                toasts = listOf(toast),
                 onEdit = {
                     val entry = controller.toasts.firstOrNull { it.toast == RouterToast.WrongPassword }
                     controller.toasts.remove(entry)

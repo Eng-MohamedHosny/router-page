@@ -137,6 +137,12 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
     private var openedAt = 0L
     private var everLoaded = false
 
+    /** The current open has requested its page. */
+    private var pageStarted = false
+
+    /** [hold] stopped the open before that. */
+    private var openAgain = false
+
     /** The engine has stopped looking for a login form on this open. */
     private var searchEnded = false
     private var noSearchJob: Job? = null
@@ -229,10 +235,25 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
         discarded = true
     }
 
+    /**
+     * The tab is being closed but may still come back (undo). While it waits, nothing may be sent
+     * or loaded for it: an open that is still loading, signing in or asking is stopped here. A
+     * page that is merely shown stays as it is. Closing for good is [leave].
+     */
+    fun hold() {
+        if (target == null || discarded) return
+        if (pageStarted && webView != null && !busy && !signInMayStillSend()) return
+        // nothing was requested yet: coming back is a whole new open, with its wipe
+        openAgain = !pageStarted
+        session.suspendPage()
+        discarded = true
+    }
+
     /** Reloads a discarded tab: the same open, so a sign-in only if none was attempted yet. */
     fun restore() {
         val next = target ?: return
         if (!discarded) return
+        if (openAgain) return open(next)
         discarded = false
         val last = url.ifEmpty { next.url }
         openedAt = SystemClock.elapsedRealtime()
@@ -345,6 +366,7 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
     override fun onPageStarted(url: String) {
         if (url == "about:blank") return
         this.url = url
+        pageStarted = true
         val https = url.startsWith("https://", true)
         facts = facts.copy(https = https, pageStarted = true, pageFinished = false)
         noSearchJob?.cancel()
@@ -405,6 +427,8 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
     }
 
     private fun resetPage() {
+        pageStarted = false
+        openAgain = false
         title = ""
         progress = 100
         pageShown = false

@@ -1,6 +1,30 @@
 package io.github.engmohamedhosny.routerpage.ui.screens.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import io.github.engmohamedhosny.routerpage.ui.components.BarButton
+import io.github.engmohamedhosny.routerpage.ui.components.BoardGlyphs
+import io.github.engmohamedhosny.routerpage.ui.components.BoardTextField
+import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
+import io.github.engmohamedhosny.routerpage.ui.components.motion.Motion
+import io.github.engmohamedhosny.routerpage.ui.components.motion.enterOnChange
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +116,14 @@ data class OnboardingUiState(
     val selectedIcon: RouterArtId = RouterArtId.White2c,
     val iconChoices: List<RouterArtId> = DefaultOnboardingIcons,
     val rememberSignIn: Boolean = false,
+    val user: String = "",
+    val password: String = "",
+    val passwordVisible: Boolean = false,
 ) {
+    /** Never prints the password. */
+    override fun toString(): String =
+        "OnboardingUiState(step=$step, rememberSignIn=$rememberSignIn)"
+
     companion object {
         val DefaultDiscoveredRouters = listOf(
             DiscoveredRouterOption(ip = "192.168.1.250", name = "Home router", badge = "Gateway"),
@@ -125,6 +156,9 @@ fun OnboardingScreen(
     onRouterNameChange: (String) -> Unit = {},
     onSelectIcon: (RouterArtId) -> Unit = {},
     onRememberSignInChange: (Boolean) -> Unit = {},
+    onUserChange: (String) -> Unit = {},
+    onPasswordChange: (String) -> Unit = {},
+    onPasswordVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = RouterPageTheme.palette
@@ -266,6 +300,9 @@ fun OnboardingScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // the card grows and shrinks with its step, and each step comes in
+                                .animateContentSize(tween(Motion.SCREEN, easing = Motion.Decelerate))
+                                .enterOnChange(step)
                                 .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -321,6 +358,15 @@ fun OnboardingScreen(
                                     onRouterNameChange = onRouterNameChange,
                                     onSelectIcon = onSelectIcon,
                                     onRememberSignInChange = onRememberSignInChange,
+                                    signIn = {
+                                        SignInFields(
+                                            state,
+                                            onUserChange,
+                                            onPasswordChange,
+                                            onPasswordVisibleChange,
+                                            onNext,
+                                        )
+                                    },
                                 )
 
                                 OnboardingStep.Done -> Unit
@@ -834,6 +880,7 @@ private fun SaveRouterBody(
     onRouterNameChange: (String) -> Unit,
     onSelectIcon: (RouterArtId) -> Unit,
     onRememberSignInChange: (Boolean) -> Unit,
+    signIn: @Composable () -> Unit,
 ) {
     val palette = RouterPageTheme.palette
     val colors = rememberBoardColors()
@@ -938,44 +985,120 @@ private fun SaveRouterBody(
             }
         }
 
-        // Remember sign-in toggle card (padding: 10dp 12dp, radius: 16dp)
+        // Remember sign-in toggle card (padding: 10dp 12dp, radius: 16dp); on, it opens up to the
+        // two fields
         val cardShape = RoundedCornerShape(16.dp)
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
                 .background(palette.chip)
                 .border(1.dp, palette.glassLine, cardShape)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.rp_b_onboarding_remember),
-                    style = TextStyle(
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
-                        color = palette.fg,
-                    ),
-                )
-                Text(
-                    text = stringResource(R.string.rp_b_onboarding_encrypted),
-                    style = TextStyle(
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 11.5.sp,
-                        color = palette.muted,
-                    ),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.rp_b_onboarding_remember),
+                        style = TextStyle(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            color = palette.fg,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.rp_b_onboarding_encrypted),
+                        style = TextStyle(
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 11.5.sp,
+                            color = palette.muted,
+                        ),
+                    )
+                }
+                BoardSwitch(
+                    checked = rememberSignIn,
+                    onCheckedChange = onRememberSignInChange,
+                    contentDescriptionLabel = stringResource(R.string.rp_b_onboarding_remember),
                 )
             }
-            BoardSwitch(
-                checked = rememberSignIn,
-                onCheckedChange = onRememberSignInChange,
-                contentDescriptionLabel = stringResource(R.string.rp_b_onboarding_remember),
-            )
+            // the fields come into view as they open: on a small phone they are below the fold
+            val intoView = remember { BringIntoViewRequester() }
+            LaunchedEffect(rememberSignIn) {
+                if (rememberSignIn) {
+                    delay(Motion.SHEET_IN.toLong())
+                    intoView.bringIntoView()
+                }
+            }
+            AnimatedVisibility(
+                visible = rememberSignIn,
+                enter = expandVertically(tween(Motion.SHEET_IN, easing = Motion.Decelerate)) +
+                    fadeIn(tween(Motion.SHEET_IN)),
+                exit = shrinkVertically(tween(Motion.SHEET_OUT, easing = Motion.Accelerate)) +
+                    fadeOut(tween(Motion.DIALOG_OUT)),
+            ) {
+                Box(Modifier.bringIntoViewRequester(intoView).padding(top = 10.dp)) {
+                    signIn()
+                }
+            }
         }
+    }
+}
+
+/** The user name and password, as Add router asks for them. */
+@Composable
+private fun SignInFields(
+    state: OnboardingUiState,
+    onUserChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onPasswordVisibleChange: (Boolean) -> Unit,
+    onDone: () -> Unit,
+) {
+    val palette = RouterPageTheme.palette
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoardTextField(
+            value = state.user,
+            onValueChange = onUserChange,
+            placeholder = stringResource(R.string.sa_username_hint),
+            height = 48.dp,
+            radius = 13.dp,
+            ltr = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Ascii,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Next,
+            ),
+        )
+        BoardTextField(
+            value = state.password,
+            onValueChange = onPasswordChange,
+            placeholder = stringResource(R.string.sa_password),
+            height = 50.dp,
+            radius = 13.dp,
+            visualTransformation = if (state.passwordVisible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            trailing = {
+                BarButton(
+                    stringResource(R.string.sa_show_password),
+                    { onPasswordVisibleChange(!state.passwordVisible) },
+                ) {
+                    SvgIcon(BoardGlyphs.Eye, 18.dp, if (state.passwordVisible) palette.accent else palette.muted)
+                }
+            },
+        )
     }
 }
 

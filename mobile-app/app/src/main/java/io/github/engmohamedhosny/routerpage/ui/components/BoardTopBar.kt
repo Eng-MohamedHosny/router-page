@@ -11,7 +11,34 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,6 +101,8 @@ data class TopBarState(
     val showBack: Boolean = true,
     /** 0..1 for the loading line on the bar's bottom edge, null when nothing is loading. */
     val loadingProgress: Float? = null,
+    /** Not null: the pill is an editable field holding this text. */
+    val addressEdit: String? = null,
 )
 
 @Immutable
@@ -82,6 +111,13 @@ data class TopBarCallbacks(
     val onAddressClick: () -> Unit = {},
     val onTabs: () -> Unit = {},
     val onMenu: () -> Unit = {},
+    val onAddressChange: (String) -> Unit = {},
+    /** "Go" on the keyboard. */
+    val onAddressGo: () -> Unit = {},
+    /** Escape, or the keyboard was put away. */
+    val onAddressCancel: () -> Unit = {},
+    /** A tap on the security badge of a router page; null: the badge is part of the pill. */
+    val onSecurityClick: (() -> Unit)? = null,
 )
 
 /**
@@ -267,7 +303,12 @@ fun BrowserTopBar(
                 SvgIcon(BoardGlyphs.Back, 20.dp, p.fg)
             }
         }
-        AddressBox(state.pill, callbacks.onAddressClick, Modifier.weight(1f))
+        val edit = state.addressEdit
+        if (edit == null) {
+            AddressBox(state.pill, callbacks, Modifier.weight(1f))
+        } else {
+            AddressEditor(edit, callbacks, Modifier.weight(1f))
+        }
         BarButton(
             pluralStringResource(R.plurals.sa_open_tabs, state.tabCount, state.tabCount),
             callbacks.onTabs,
@@ -280,8 +321,77 @@ fun BrowserTopBar(
     }
 }
 
+/**
+ * The pill while it is typed in: all of the address selected, the keyboard up with "Go". The
+ * board's focused input: `field` fill and a 2 dp accent border.
+ */
 @Composable
-private fun AddressBox(content: AddressPillContent, onClick: () -> Unit, modifier: Modifier) {
+private fun AddressEditor(text: String, callbacks: TopBarCallbacks, modifier: Modifier) {
+    val p = RouterPageTheme.palette
+    val shape = RoundedCornerShape(20.dp)
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val label = stringResource(R.string.sa_address_hint)
+    val style = rpStyle(14f, SemiBold, p.fg, ltr = true, align = TextAlign.Start)
+    val cancel by rememberUpdatedState(callbacks.onAddressCancel)
+
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
+    // one Back puts the keyboard away without telling the app: that cancels too
+    val imeShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var hadIme by remember { mutableStateOf(false) }
+    LaunchedEffect(imeShown) {
+        if (imeShown) hadIme = true else if (hadIme) cancel()
+    }
+
+    BasicTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            if (it.text != text) callbacks.onAddressChange(it.text)
+        },
+        modifier = modifier
+            .focusRequester(focus)
+            .onPreviewKeyEvent { event ->
+                val escape = event.key == Key.Escape
+                if (escape && event.type == KeyEventType.KeyUp) cancel()
+                escape
+            }
+            .semantics { contentDescription = label },
+        textStyle = style,
+        singleLine = true,
+        cursorBrush = SolidColor(p.accent),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Go,
+        ),
+        keyboardActions = KeyboardActions(onGo = { callbacks.onAddressGo() }),
+        decorationBox = { inner ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(shape)
+                    .background(p.dialog)
+                    .background(p.field)
+                    .border(2.dp, p.accent, shape)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.text.isEmpty()) {
+                    Text(label, style = rpStyle(14f, Regular, p.muted), maxLines = 1)
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddressBox(content: AddressPillContent, callbacks: TopBarCallbacks, modifier: Modifier) {
     val p = RouterPageTheme.palette
     val board = boardColors()
     val shape = RoundedCornerShape(20.dp)
@@ -293,7 +403,7 @@ private fun AddressBox(content: AddressPillContent, onClick: () -> Unit, modifie
             .clip(shape)
             .background(if (RouterPageTheme.isLowRam) p.dialog else board.pill)
             .border(1.dp, board.pillLine, shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = callbacks.onAddressClick)
             // CSS padding sits inside the 1 dp border
             .padding(horizontal = if (internal) 13.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -305,7 +415,22 @@ private fun AddressBox(content: AddressPillContent, onClick: () -> Unit, modifie
                 PillText(stringResource(R.string.sa_address_hint), muted = true, strong = false, ltr = false)
             }
             is AddressPillContent.Page -> {
-                SecurityBadge(content.security)
+                val security = callbacks.onSecurityClick
+                if (security == null) {
+                    SecurityBadge(content.security)
+                } else {
+                    // the badge opens the diagnostics, the rest of the pill edits the address
+                    val details = stringResource(R.string.sa_connection_details)
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable(role = Role.Button, onClickLabel = details, onClick = security),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SecurityBadge(content.security)
+                    }
+                }
                 PillText(content.address, muted = false, strong = true, ltr = true)
             }
             is AddressPillContent.Internal -> {

@@ -138,6 +138,20 @@ class AppController(
     var routerQuery by mutableStateOf("")
     var routerMenuId by mutableStateOf<String?>(null)
     var editor by mutableStateOf<AddEditUiState?>(null)
+
+    /** The address bar while it is typed in, or null. */
+    var addressEdit by mutableStateOf<AddressEdit?>(null)
+        private set
+
+    /** The title of the closed tab that "Undo" would bring back, or null. */
+    var closedTab by mutableStateOf<String?>(null)
+        private set
+
+    private val pendingClose = PendingClose<BrowserTab> { closed ->
+        closed.leave()
+        sessions.forget(closed.session)
+    }
+    private var undoJob: Job? = null
     var onboarding by mutableStateOf(OnboardingUiState(selectedRouterIp = "", discoveredRouters = emptyList()))
         private set
     val toasts = mutableStateListOf<ToastEntry>()
@@ -170,7 +184,11 @@ class AppController(
     /** Before anything loads: the startup wipe, and the proxy (plan §3.1, §5). */
     fun start() = sessions.start()
 
+    /** Out of sight: a closed tab does not stay open behind the user's back. */
+    fun stopped() = commitClosedTab()
+
     fun destroy() {
+        commitClosedTab()
         scanJob?.cancel()
         pendingFiles?.onReceiveValue(null)
         pendingFiles = null
@@ -244,6 +262,7 @@ class AppController(
     }
 
     private fun openInCurrent(target: TabTarget) {
+        commitClosedTab()
         nav.toBrowser()
         routerMenuId = null
         val current = tab
@@ -253,6 +272,7 @@ class AppController(
     }
 
     private fun openInNewTab(target: TabTarget) {
+        commitClosedTab()
         routerMenuId = null
         keepThumbnail()
         val next = tabs.newTab(target)
@@ -272,6 +292,7 @@ class AppController(
     }
 
     fun newTab() {
+        commitClosedTab()
         keepThumbnail()
         val next = tabs.newTab()
         startAddress = ""
@@ -284,12 +305,14 @@ class AppController(
     }
 
     fun showTabs() {
+        cancelAddressEdit()
         keepThumbnail()
         nav.push(AppScreen.Tabs)
     }
 
     fun selectTab(id: Int) {
         if (tabs.tabs.none { it.id == id }) return
+        commitClosedTab()
         applyTabs(tabs.select(id))
         startAddress = ""
         nav.toBrowser()
@@ -297,10 +320,82 @@ class AppController(
         trimLive()
     }
 
+    /**
+     * Takes the tab out. Its session ends (wipe and HTTP auth disarm, through the session core)
+     * once it can no longer be undone.
+     */
     fun closeTab(id: Int) {
-        leaveRouter(runtimes[id] ?: return)
+        val closing = runtimes[id] ?: return
+        commitClosedTab()
+        val before = tabs
+        val title = tabTitle(closing).ifEmpty { text(R.string.sa_new_tab) }
+        closing.hold()
+        // out of the map first, so that dropping it from the model does not forget its session
+        runtimes.remove(id)
+        pendingClose.hold(before, closing)
         applyTabs(tabs.close(id))
+        closedTab = title
+        undoJob = scope.launch {
+            delay(UNDO_MS)
+            commitClosedTab()
+        }
         if (nav.current != AppScreen.Tabs) tab.restore()
+    }
+
+    fun undoCloseTab() {
+        val (model, closed) = pendingClose.undo(tabs) ?: return
+        undoJob?.cancel()
+        closedTab = null
+        runtimes[closed.id] = closed
+        applyTabs(model)
+    }
+
+    /** The closed tab's time is up. */
+    fun commitClosedTab() {
+        undoJob?.cancel()
+        closedTab = null
+        pendingClose.commit()
+    }
+
+    /** What the tab switcher calls it; empty for a start tab. */
+    fun tabTitle(which: BrowserTab): String {
+        val target = which.target ?: return ""
+        return routerName(target) ?: which.title.ifBlank { Addresses.display(target.url) }
+    }
+
+    // ------------------------------------------------------------------ the address bar
+
+    /** The pill was tapped: it holds the address of what is shown, ready to be replaced. */
+    fun beginAddressEdit() {
+        val shown = tab.takeIf { nav.current == AppScreen.Browser }
+        val url = shown?.target?.let { shown.url.ifEmpty { it.url } }
+        shown?.findClose()
+        addressEdit = AddressEdit(url?.let(Addresses::editText).orEmpty())
+    }
+
+    fun changeAddress(text: String) {
+        addressEdit = addressEdit?.copy(text = text)
+    }
+
+    fun cancelAddressEdit() {
+        addressEdit = null
+    }
+
+    fun submitAddress() {
+        val edit = addressEdit ?: return
+        when (val go = addressGo(edit)) {
+            AddressGo.Close -> cancelAddressEdit()
+            AddressGo.Reload -> {
+                cancelAddressEdit()
+                if (tab.pageError != null) tab.retry() else tab.reload()
+            }
+
+            AddressGo.Invalid -> message(R.string.app_not_an_address)
+            is AddressGo.Open -> {
+                cancelAddressEdit()
+                openTyped(go.input)
+            }
+        }
     }
 
     /** The tab goes back to the start page. */
@@ -321,6 +416,7 @@ class AppController(
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         ) {
+            commitClosedTab()
             trimLive(maxLive = 1)
         }
     }
@@ -404,6 +500,7 @@ class AppController(
     // ------------------------------------------------------------------ my routers
 
     fun showRouters() {
+        cancelAddressEdit()
         routerQuery = ""
         routerMenuId = null
         nav.push(AppScreen.Routers)
@@ -434,6 +531,7 @@ class AppController(
     }
 
     fun forgetSignIn(id: String) {
+        commitClosedTab()
         edits.forgetSignIn(id)
         routersChanged()
         message(R.string.app_signin_forgotten)
@@ -441,6 +539,7 @@ class AppController(
 
     fun removeRouter(id: String) {
         nav.overlay = null
+        commitClosedTab()
         edits.remove(id)
         prefs.setIcon(id, null)
         statuses.remove(id)
@@ -462,7 +561,7 @@ class AppController(
         nav.push(AppScreen.AddEdit(null, address))
     }
 
-    fun editRouter(id: String, rememberOn: Boolean = false) {
+    fun editRouter(id: String) {
         val router = repository.get(id) ?: return
         editorRouterId = id
         editor = AddEditUiState(
@@ -470,7 +569,7 @@ class AppController(
             name = router.name,
             address = router.address,
             icon = prefs.icon(id),
-            remember = router.hasPassword || rememberOn,
+            remember = router.hasPassword,
             user = router.user,
             showSilentOption = false,
         )
@@ -479,6 +578,7 @@ class AppController(
 
     fun saveEditor() {
         val draft = editor ?: return
+        commitClosedTab()
         val outcome = edits.save(
             editorRouterId, draft.name, draft.address, draft.user, draft.remember,
             draft.password.toCharArray(),
@@ -566,21 +666,38 @@ class AppController(
                 onboarding = onboarding.copy(step = OnboardingStep.SaveRouter, selectedRouterIp = address)
             }
 
-            OnboardingStep.SaveRouter -> {
-                val name = ui.routerNameInput.ifBlank { text(R.string.app_router) }
-                when (val result = repository.add(name, ui.selectedRouterIp)) {
-                    is SaveResult.Saved -> {
-                        prefs.setIcon(result.router.id, ui.selectedIcon.image())
-                        openAfterSave = result.router.id
-                        routersChanged()
-                        onboarding = onboarding.copy(step = OnboardingStep.Done, routerNameInput = name)
-                    }
+            OnboardingStep.SaveRouter -> saveFromOnboarding(ui)
+            OnboardingStep.Done -> finishOnboarding()
+        }
+    }
 
-                    else -> message(R.string.app_not_stored, warn = true)
-                }
+    /** The Save step: stored exactly as Add router stores, the password in the Vault. */
+    private fun saveFromOnboarding(ui: OnboardingUiState) {
+        val name = ui.routerNameInput.ifBlank { text(R.string.app_router) }
+        val outcome = edits.save(
+            null, name, ui.selectedRouterIp, if (ui.rememberSignIn) ui.user else "", ui.rememberSignIn,
+            ui.password.toCharArray(),
+        )
+        if (outcome !is SavedRouterEdits.Outcome.Done) {
+            message(R.string.app_type_password, warn = true)
+            return
+        }
+        when (val result = outcome.result) {
+            is SaveResult.Saved -> {
+                prefs.setIcon(result.router.id, ui.selectedIcon.image())
+                openAfterSave = result.router.id
+                routersChanged()
+                // what was typed is not kept once it is stored
+                onboarding = onboarding.copy(
+                    step = OnboardingStep.Done,
+                    routerNameInput = name,
+                    password = "",
+                    passwordVisible = false,
+                )
             }
 
-            OnboardingStep.Done -> finishOnboarding()
+            SaveResult.BadAddress -> message(R.string.app_not_an_address, warn = true)
+            else -> message(R.string.app_not_stored, warn = true)
         }
     }
 
@@ -596,18 +713,11 @@ class AppController(
     /** Skip, or "Open router" at the end. */
     fun finishOnboarding() {
         val saved = openAfterSave.takeIf { onboarding.step == OnboardingStep.Done }
-        val withSignIn = onboarding.rememberSignIn
         prefs.onboardingDone = true
         openAfterSave = null
+        onboarding = onboarding.copy(password = "", passwordVisible = false)
         nav.toBrowser()
-        if (saved == null) return
-        if (withSignIn) {
-            // the user name and password are typed in the editor; it opens the router when saved
-            editRouter(saved, rememberOn = true)
-            openAfterSave = saved
-        } else {
-            openSaved(saved)
-        }
+        if (saved != null) openSaved(saved)
     }
 
     // ------------------------------------------------------------------ menu, settings
@@ -646,6 +756,7 @@ class AppController(
     }
 
     fun clearBrowsingData() {
+        commitClosedTab()
         runtimes.values.filter { it.target != null }.toList().forEach { leaveRouter(it) }
         prefs.clearRecents()
         nav.toBrowser()
@@ -781,6 +892,7 @@ class AppController(
             screen = nav.current,
             canPop = nav.stack.size > 1,
             overlay = nav.overlay,
+            addressEditing = addressEdit != null,
             routerMenuOpen = nav.current == AppScreen.Routers && routerMenuId != null,
             onboardingCanGoBack = onboarding.step.index in 1..4,
             tabDialog = current?.externalLink != null || current?.download != null,
@@ -797,6 +909,7 @@ class AppController(
     fun back() {
         when (backAction(backState())) {
             BackAction.CloseOverlay -> nav.overlay = null
+            BackAction.CancelAddressEdit -> cancelAddressEdit()
             BackAction.CloseRouterMenu -> routerMenuId = null
             BackAction.DismissTabDialog -> {
                 tab.externalLink = null
@@ -809,7 +922,16 @@ class AppController(
             BackAction.ClosePopup -> tab.popups.lastOrNull()?.let { tab.closePopup(it.webView) }
             BackAction.CloseFind -> tab.findClose()
             BackAction.OnboardingBack -> onboardingBack()
-            BackAction.PopScreen -> if (nav.current is AppScreen.AddEdit) closeEditor() else nav.pop()
+            BackAction.PopScreen -> when (nav.current) {
+                is AppScreen.AddEdit -> closeEditor()
+                AppScreen.Tabs -> {
+                    nav.pop()
+                    // a close may have shown a tab whose page was dropped
+                    if (nav.current == AppScreen.Browser) tab.restore()
+                }
+
+                else -> nav.pop()
+            }
             BackAction.WebBack -> tab.goBack()
             BackAction.LeaveRouter -> leaveRouter()
             BackAction.Exit -> host.leave()
@@ -837,5 +959,6 @@ class AppController(
         const val LONG_TOAST_MS = 7_000L
         const val SCAN_EVERY_MS = 60_000L
         const val STATUS_EVERY_MS = 15_000L
+        const val UNDO_MS = 3_000L
     }
 }

@@ -21,6 +21,17 @@ import io.github.engmohamedhosny.routerpage.signin.ConfirmReason
 import io.github.engmohamedhosny.routerpage.signin.ConfirmRequest
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
+import io.github.engmohamedhosny.routerpage.ui.screens.dialogs.RouterPopupSheetState
+import io.github.engmohamedhosny.routerpage.ui.screens.loading.SignInPromptUiState
+import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingStep
+import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingUiState
+import io.github.engmohamedhosny.routerpage.ui.screens.tabs.TabCardUi
+import io.github.engmohamedhosny.routerpage.ui.screens.tabs.TabKind
+import io.github.engmohamedhosny.routerpage.ui.screens.tabs.TabsCallbacks
+import io.github.engmohamedhosny.routerpage.ui.screens.tabs.TabsScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.tabs.TabsUiState
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
@@ -167,6 +178,56 @@ class WiredScreensScreenshotTest(private val mode: ThemeMode) {
                 ),
             )
         }()
+    }
+
+    @Test
+    fun tabClosedUndo() = shot("tabs_undo") {
+        TabsScreen(
+            TabsUiState(
+                tabs = listOf(
+                    TabCardUi("1", "Home router", "192.168.1.250", TabKind.Router("Home router"), selected = true),
+                    TabCardUi("3", "", "", TabKind.Start),
+                ),
+                limit = 4,
+                closed = "Upstairs AP",
+            ),
+            TabsCallbacks(),
+        )
+    }
+
+    @Test
+    fun addressBarEditing() = shot("address_editing") {
+        StartScreen(StartUiState(tabCount = 2), StartCallbacks())
+        AddressEditing("192.168.1.250", 2, TopBarCallbacks(), onDismiss = {})
+    }
+
+    @Test
+    fun onboardingSignIn() = shot("onboarding_sign_in") {
+        SystemBars {
+            OnboardingScreen(
+                state = OnboardingUiState(
+                    step = OnboardingStep.SaveRouter,
+                    rememberSignIn = true,
+                    user = "admin",
+                    password = "not-shown",
+                ),
+                onSkip = {},
+                onBack = {},
+                onNext = {},
+            )
+        }
+    }
+
+    @Test
+    fun routerPagePrompt() = shot("router_sign_in_prompt") {
+        page { ui ->
+            ui.copy(prompt = SignInPromptUiState("Home router", "192.168.1.250", "admin", RouterImage.White2c.res))
+        }()
+    }
+
+    @Test
+    fun routerPagePopup() = shot("router_popup") {
+        page { ui -> ui.copy(popup = RouterPopupSheetState("Home router", "192.168.1.250/wlan_wps.html")) }()
     }
 
     @Test

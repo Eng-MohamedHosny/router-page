@@ -59,6 +59,15 @@ class NavigatorTest {
     }
 
     @Test
+    fun `back leaves the address bar before it touches the page`() {
+        val typing = browsing.copy(addressEditing = true, webCanGoBack = true, findOpen = true)
+        assertEquals(BackAction.CancelAddressEdit, backAction(typing))
+        assertEquals(BackAction.CancelAddressEdit, backAction(typing.copy(screen = AppScreen.Routers)))
+        assertEquals(BackAction.CloseOverlay, backAction(typing.copy(overlay = AppOverlay.Menu)))
+        assertEquals(BackAction.CloseFind, backAction(typing.copy(addressEditing = false)))
+    }
+
+    @Test
     fun `then web history, then the start page, then out of the app`() {
         assertEquals(BackAction.WebBack, backAction(browsing.copy(webCanGoBack = true)))
         assertEquals(BackAction.LeaveRouter, backAction(browsing))

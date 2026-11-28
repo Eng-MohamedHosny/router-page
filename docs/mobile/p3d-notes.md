@@ -48,10 +48,13 @@ Done:
 - Targeted tests 88/88 (before a last first-frame letter-spacing tweak; DF + hand-off tests passed again after it).
   Debug and release builds pass. New snapshots `m1b_splash_df_first_frame_*`.
 
-Left (nothing below is verified on a device):
-1. Revyl (app "Router Page", `d60b4d3f-6c38-46c7-8912-430821ed6d9c`, builds `p3d-after-debug`, `p3d-after-release`,
-   `p3d-before-release` = 8804e83, uploaded): start a session, record the splash 3 times at normal speed,
-   drag the router, check the textures look unchanged, save small frames to `p3d/`, stop the session.
-2. RAM on the idle start page, before and after release builds. `revyl device perf` shows app RSS and system
-   memory only (not the renderer's PSS); `dumpsys meminfo` needs a local emulator.
-3. Append the results and the splash verdict here.
+Verified on Revyl (2026-11-28, cloud Android emulator, 1080x2400, 8 GB, software GL; build `p3d-polish-262e345-debug`):
+- Splash DF at normal speed, 3 recordings (fresh install): the glass card is on screen from the first app frame
+  (no blank gap after the system splash), the router lands into the card in 3/3, then onboarding. On this slow
+  emulator the blob phase runs ~3 s because of the 50 ms step cap; that is the intended trade (no skipped flight).
+- Start page: drag rotates the 3D router both ways, smooth; 512 px textures look unchanged.
+- RAM: `revyl device perf` reports only the app's main process RSS (~275 MB on this emulator for both
+  `p3d-before-release` and `p3d-polish-262e345-release`); the WebView renderer, where the textures live, is not
+  visible there. The PSS before/after must be measured with `dumpsys meminfo` on a real phone or a local emulator.
+- Still-picture path is covered by `Router3DSupportTest`; not exercised on Revyl (no adb setprop there).
+- Seen, not in scope: the start field's placeholder is cut off ("Enter the IP of your router — e.g"), on main too.

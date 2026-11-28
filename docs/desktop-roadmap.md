@@ -52,17 +52,17 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
   - [x] **ZTE ZXHN H168N** (tester, 2026-11-28): http://192.168.1.1 never opens, wrong "Can't reach" screen, `net error -354` (ERR_CONTENT_LENGTH_MISMATCH, short body). Fix merged (WS8, Round 6): lenient http-forward, https fallback, "page arrived broken" screen. **Confirmed by the tester on the real router: page opens, auto sign-in works.** Report for mobile: `docs/reports/2026-11-28-zte-h168n-short-body.md`.
 
 ### B. Owner decisions still open (ask, don't assume)
-- [ ] Auto-logout on tab/app close for single-session routers such as ZyXEL (avoids "already in use").
-- [ ] 3D hero: full spin, or a gentle sway facing front.
-- [ ] Legacy print preview: needs site-isolation trials off, which costs RAM.
-- [ ] Final distribution: portable zip (current) vs installer vs both.
+- [ ] Auto-logout on tab/app close for single-session routers such as ZyXEL (avoids "already in use"). The owner asked what this means; explained 2026-11-28, waiting for the answer.
+- [x] 3D hero: **keep the current full spin** (owner, 2026-11-28).
+- [x] Legacy print preview: **add it** (owner, 2026-11-28), but without turning site isolation back on. In progress: WS9 (Neon).
+- [x] Final distribution: **both portable zip and installer**, per channel (owner, 2026-11-28). In progress: WS10 (Neon).
 
 ### C. Quality and performance before release
 - [ ] RAM optimisation, with no visual change. Targets: Modern < 320 MB working set, Legacy < 200 MB on the start page. Now about 563/455 Modern and 372 Legacy.
 - [ ] Electron 42 occasional cold-start hang (the e2e harness retries). Investigate.
 - [ ] Real Windows 7 test on the owner's 2 GB Pentium box (`docs/win7-test.md`).
-- [ ] `http://192.168.1.250` → https banner shows "legacy TLS" without the version (`open/pipeline.ts`).
-- [ ] Nice-to-have: Ctrl+1..9 tab switching; keyboard tab reorder.
+- [ ] `http://192.168.1.250` → https banner shows "legacy TLS" without the version (`open/pipeline.ts`). In progress: WS11 (Neon).
+- [ ] Nice-to-have: Ctrl+1..9 tab switching; keyboard tab reorder. In progress: WS11 (Neon).
 
 ### D. Release engineering
 - [ ] Auto-update, signed and portable-aware, per channel. Needs a design and a Neon debate first; GitHub Releases is the likely feed.

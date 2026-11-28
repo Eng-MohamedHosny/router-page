@@ -8,7 +8,17 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
 - **Owner:** reply in Egyptian Arabic. The owner follows from a phone, so keep updates short, with "test this" steps.
 
 ## Now (in flight)
-- **Running:** nothing.
+- **Running:** 3 Neon implementers launched 2026-11-28. The owner chose Neon (`antigravity` / `gemini-4-neon`, thought_level high, worktree) as implementer for the remaining work. Shared brief: the scratchpad `preamble.md` (rules + test budget).
+  - **WS9 Legacy print preview:** printToPDF + a bundled PDF renderer, no site isolation. Thread `thread:delegated-task:command%3Amcp%3A87f6c9d7-7cfb-4108-b19d-6bc9014359d6%3Adelegate-task%3Ac03b7bce-03b4-417c-9024-c6f2945f21d6`
+  - **WS10 installer + portable per channel**, plus `installKind` at runtime: `...%3Adelegate-task%3A7ec00a68-263f-41fc-8093-c7dfdb7dd986`
+  - **WS11:** TLS version in the banner, Ctrl+1..9 / tab reorder keys, the proxy listener leak, a TLS-bridge short-body analysis: `...%3Adelegate-task%3Af79f0aac-3b4d-4381-869c-eaa8900768a4`
+  - **Merge order** when they finish: WS11, WS10, WS9. Then the full gate once, Round 7 in STATUS, push `main`.
+  - **Next wave:** RAM + Electron 42 cold-start hang (after WS9, both touch `tuning.ts`). Then auto-update (needs a design), then Arabic UI.
+- **Owner decisions 2026-11-28:**
+  - both portable and installer;
+  - add the Legacy print preview;
+  - keep the 3D hero spin as it is.
+  - Auto-logout: the owner didn't understand the question, so I re-explained it; waiting for the answer.
 - **Remote:** private `https://github.com/Eng-MohamedHosny/router-page`; push `main` after each handoff update. The owner has another machine linked in T3 Code: open a thread there only when he says so.
 - **Mobile report:** `docs/reports/2026-11-28-zte-h168n-short-body.md`, for the owner to hand to the mobile thread. Android has the same short-body bug in `proxy/ForwardHandler.kt` + `HttpFraming.copyExactly`.
 
@@ -46,7 +56,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHEST
    - optional signing.
 
 ## Open decisions for the owner
-- The 4 in roadmap B.
+- Auto-logout on close (roadmap B, first item), re-explained 2026-11-28.
 
 
 ## Gotchas learned

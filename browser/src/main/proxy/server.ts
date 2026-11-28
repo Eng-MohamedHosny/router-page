@@ -103,6 +103,7 @@ export async function startProxy(state: ProxyState, deps: ProxyDeps): Promise<Ru
 
 class Proxy {
   private readonly sockets = new Set<Duplex>();
+  private readonly seenClients = new WeakSet<Duplex>();
   /** live MITM upstreams and the certificate each one presented */
   private readonly upstreams = new Map<Duplex, { key: string; sha?: string }>();
 
@@ -126,9 +127,17 @@ class Proxy {
 
   private track(...socks: Duplex[]): void {
     for (const s of socks) {
+      if (this.sockets.has(s)) continue;
       this.sockets.add(s);
       s.once('close', () => this.sockets.delete(s));
     }
+  }
+
+  private attachClient(socket: net.Socket): void {
+    if (this.seenClients.has(socket)) return;
+    this.seenClients.add(socket);
+    this.track(socket);
+    socket.on('error', noop);
   }
 
   private log(m: string): void {
@@ -174,8 +183,7 @@ class Proxy {
   // ---------------------------------------------------------------- CONNECT
 
   async handleConnect(req: http.IncomingMessage, client: net.Socket, head: Buffer): Promise<void> {
-    this.track(client);
-    client.on('error', noop);
+    this.attachClient(client);
     client.setNoDelay(true);
     this.log(`CONNECT ${req.url}`);
 
@@ -316,8 +324,7 @@ class Proxy {
   // ------------------------------------------------------- absolute-form HTTP
 
   async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    this.track(req.socket);
-    req.socket.on('error', noop);
+    this.attachClient(req.socket);
     this.log(`${req.method} ${req.url}`);
     const fail = (status: number, reason: string) => {
       this.log(`-> ${status} ${reason}`);

@@ -4,6 +4,8 @@
  * Electron needs no such tweak - that path is covered by the Electron e2e + CI guard).
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import http from 'node:http';
+import net from 'node:net';
 import tls from 'node:tls';
 import { createHash } from 'node:crypto';
 import { WebSocket } from 'ws';
@@ -220,5 +222,59 @@ describe('absolute-form forward proxy (section 11 #2)', () => {
   it('returns 502 when the upstream is down', async () => {
     const r = await proxyForward(proxy.port, 'http://127.0.0.1:9/', { proxyAuth: auth() });
     expect(r.status).toBe(502);
+  });
+
+  it('reuses a keep-alive client socket across 20 requests without leaking listeners or warnings', async () => {
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const warnings: Error[] = [];
+    const onWarning = (w: Error) => warnings.push(w);
+    let serverSocket: net.Socket | undefined;
+    let conns = 0;
+    const onConn = (s: net.Socket) => {
+      conns++;
+      serverSocket = s;
+    };
+    process.on('warning', onWarning);
+    proxy.server.on('connection', onConn);
+    const getOnce = () =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port: proxy.port,
+            method: 'GET',
+            path: `${base()}/ping`,
+            agent,
+            headers: { 'Proxy-Authorization': auth(), Connection: 'keep-alive' },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }));
+            res.on('error', reject);
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+    try {
+      let afterFirst: { error: number; close: number } | undefined;
+      for (let i = 0; i < 20; i++) {
+        const r = await getOnce();
+        expect(r).toEqual({ status: 200, body: 'pong' });
+        if (i === 0) {
+          expect(serverSocket).toBeDefined();
+          afterFirst = { error: serverSocket!.listenerCount('error'), close: serverSocket!.listenerCount('close') };
+        }
+      }
+      expect(conns).toBe(1);
+      expect(serverSocket!.listenerCount('error')).toBe(afterFirst!.error);
+      expect(serverSocket!.listenerCount('close')).toBe(afterFirst!.close);
+      expect(warnings).toEqual([]);
+    } finally {
+      proxy.server.off('connection', onConn);
+      process.off('warning', onWarning);
+      agent.destroy();
+    }
   });
 });

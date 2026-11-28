@@ -17,11 +17,18 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - **WS10:** portable zip plus an NSIS `-setup.exe` per channel. Modern and Legacy install side by side, `installKind` shows in About and in the report, and the installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
   - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
-- **Full gate:** running after these merges. Then: Round 7 in STATUS, push `main`, and build to `H:\Side Projects\RouterPage-release`. The dist script appends `<channel>`, so do NOT add `\modern` yourself.
-- **Watch in the gate:** Legacy `ui-window.e2e.ts:529` (tear-off: `torn.views` missing `chrome`) failed once in WS9's run.
+- **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
+  - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
+  - A rerun of those specs, then Legacy full, then hg531 was started, but the owner shut the Windows PC down at ~23:00. Treat the gate as NOT run.
+  - Legacy `ui-window.e2e.ts:529` (tear-off) failed once in WS9's own run.
+  - **No new builds exist for Round 7. Don't tell the owner to test Round 7 until the gate passes on Windows.**
+- **Where work continues:**
+  - From 2026-11-28 night, the desktop orchestrator runs on the owner's Linux box (T3 env `instabox-remote-mo`), clone `/data/home/Projects/router-page`.
+  - Windows-only steps wait for the Windows PC (H:\Side Projects\Router Page): the e2e gates, `hg531`, `dist` (NSIS/zip), RAM measurement on Windows, and Win7.
+  - On Linux, do code + typecheck + unit tests + design work, and commit + push `main`. Before each new task, `git pull --rebase origin main`, because the mobile chat pushes to `main` too.
 
 ## Next steps (ordered)
-1. Finish the gate, Round 7, and the builds. Tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts.
+1. On the next Windows session: run the full gate once (rerun failed specs once only) and fix real failures. Then write Round 7 in STATUS, push, and `dist` both channels to `H:\Side Projects\RouterPage-release`. Then tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts.
 2. **Next Neon wave:**
    - RAM (targets: Modern < 320 MB, Legacy < 200 MB working set, now about 563/455 and 372);
    - the Electron 42 cold-start hang. Both touch `tuning.ts`, so run them as one task or one after the other.

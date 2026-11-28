@@ -164,7 +164,7 @@ class WiredScreensScreenshotTest(private val mode: ThemeMode) {
     @Test
     fun routerPageError() = shot("router_error") {
         page { ui ->
-            ui.copy(error = RouterErrorPageState.fromProxyError("timeout", "192.168.1.9", "192.168.1.9"))
+            ui.copy(error = RouterErrorPageState.fromProxyError("timeout", "192.168.1.9", "192.168.1.9", scheme = "http"))
         }()
     }
 

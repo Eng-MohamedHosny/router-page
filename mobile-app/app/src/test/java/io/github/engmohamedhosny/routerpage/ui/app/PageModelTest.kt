@@ -318,4 +318,14 @@ class PageModelTest {
         assertEquals("48 KB", fileSize(48 * 1024))
         assertEquals("1.5 MB", fileSize(1_572_864))
     }
+
+    @Test
+    fun `open https keeps the host and path and drops the port`() {
+        assertEquals("https://192.168.1.1", Addresses.httpsUrl("http://192.168.1.1"))
+        assertEquals("https://192.168.1.1/a/b.html?x=1#c", Addresses.httpsUrl("http://192.168.1.1:8080/a/b.html?x=1#c"))
+        assertEquals("https://router.lan/", Addresses.httpsUrl("HTTP://router.lan:80/"))
+        assertEquals("https://[fe80::1]/", Addresses.httpsUrl("http://[fe80::1]:8080/"))
+        assertNull(Addresses.httpsUrl("https://192.168.1.1"))
+        assertNull(Addresses.httpsUrl("routerpage://routers"))
+    }
 }

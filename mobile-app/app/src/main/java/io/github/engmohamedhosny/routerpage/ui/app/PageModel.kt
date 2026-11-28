@@ -2,6 +2,7 @@ package io.github.engmohamedhosny.routerpage.ui.app
 
 import io.github.engmohamedhosny.routerpage.session.displayAddress
 import io.github.engmohamedhosny.routerpage.session.startUrl
+import io.github.engmohamedhosny.routerpage.signin.Origin
 import io.github.engmohamedhosny.routerpage.signin.RouterAddress
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.signin.SignInEvent
@@ -55,6 +56,15 @@ object Addresses {
             .distinct()
             .take(MAX_CHIPS)
             .map { AddressChip(it, openedBefore = it in opened) }
+    }
+
+    /** [url], a plain-http one, on https and its usual port; null for anything else. */
+    fun httpsUrl(url: String): String? {
+        val origin = Origin.of(url) ?: return null
+        if (origin.https) return null
+        val rest = url.substringAfter("://")
+        val path = rest.indexOfAny(charArrayOf('/', '?', '#', '\\')).let { if (it < 0) "" else rest.substring(it) }
+        return Origin("https", origin.host, Origin.defaultPort("https")).toString() + path
     }
 
     /**

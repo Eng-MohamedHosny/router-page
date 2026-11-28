@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.engmohamedhosny.routerpage.downloads.SafSaveHelper
 import io.github.engmohamedhosny.routerpage.signin.ConfirmReason
+import io.github.engmohamedhosny.routerpage.signin.Origin
 import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
@@ -76,7 +77,6 @@ fun RouterTabScreen(controller: AppController, tab: BrowserTab, topBar: TopBarCa
                 onDismissReloaded = { tab.showReloaded = false },
             ),
             onCancelLoading = { controller.leaveRouter(tab) },
-            onErrorBack = controller::back,
             onErrorPrimary = { action ->
                 when (action) {
                     ErrorPrimaryAction.TryAgain -> tab.retry()
@@ -90,6 +90,8 @@ fun RouterTabScreen(controller: AppController, tab: BrowserTab, topBar: TopBarCa
                 when (action) {
                     ErrorSecondaryAction.EditRouter -> controller.editCurrentRouter()
                     ErrorSecondaryAction.NotNow -> controller.leaveRouter(tab)
+                    ErrorSecondaryAction.OpenHttps -> controller.openHttps()
+                    ErrorSecondaryAction.CopyReport -> controller.copyDiagnostics()
                 }
             },
             onErrorTip = { action ->
@@ -147,7 +149,7 @@ private fun routerPageUi(
         loadingProgress = tab.progress.takeIf { it in 1..99 }?.let { it / 100f },
     )
     val error = tab.pageError?.let { error ->
-        errorPage(controller, error, address, name, image, tab.errorAfterSeconds)
+        errorPage(controller, error, url, name, image, tab.errorAfterSeconds)
     }
     val question = tab.question?.request
     val prompt = question?.takeIf { it.reason == ConfirmReason.ASK && it.unencrypted }?.let {
@@ -202,7 +204,7 @@ private fun routerPageUi(
 private fun errorPage(
     controller: AppController,
     error: RouterError,
-    address: String,
+    url: String,
     name: String,
     image: RouterImage,
     waitedSeconds: Int,
@@ -210,7 +212,8 @@ private fun errorPage(
     val major = controller.webViewVersion?.substringBefore('.')?.toIntOrNull() ?: 0
     val state = RouterErrorPageState.fromProxyError(
         errorCode = error.code,
-        address = address,
+        address = Addresses.display(url),
+        scheme = Origin.of(url)?.scheme,
         routerName = name,
         routerArt = image.art(),
         wifiSubnet = null,

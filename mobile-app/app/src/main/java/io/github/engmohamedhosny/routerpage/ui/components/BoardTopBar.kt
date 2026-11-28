@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardIcons
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
 /** What the badge in the address pill says about the page. */
@@ -81,6 +83,9 @@ sealed interface PageSecurity {
 
     /** A router that only speaks plain HTTP. */
     data object Http : PageSecurity
+
+    /** The page failed: the error badge, and a red line under the bar. */
+    data object Error : PageSecurity
 }
 
 sealed interface AddressPillContent {
@@ -223,13 +228,15 @@ fun BoardHeader(
     endPadding: Dp = 8.dp,
     spacing: Dp = 4.dp,
     loadingProgress: Float? = null,
+    /** a full-width red line where the loading line runs */
+    errorLine: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val p = RouterPageTheme.palette
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .loadingLine(loadingProgress, p.accent)
+            .loadingLine(if (errorLine) 1f else loadingProgress, if (errorLine) p.bad else p.accent)
             .background(if (RouterPageTheme.isLowRam) p.dialog else p.toolbar)
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
@@ -297,6 +304,7 @@ fun BrowserTopBar(
         endPadding = 4.dp,
         spacing = if (state.showBack) 0.dp else 2.dp,
         loadingProgress = state.loadingProgress,
+        errorLine = (state.pill as? AddressPillContent.Page)?.security == PageSecurity.Error,
     ) {
         if (state.showBack) {
             BarButton(stringResource(R.string.sa_back), callbacks.onBack) {
@@ -456,23 +464,36 @@ private fun RowScope.PillText(text: String, muted: Boolean, strong: Boolean, ltr
 @Composable
 private fun SecurityBadge(security: PageSecurity) {
     val p = RouterPageTheme.palette
-    val local = security is PageSecurity.Local
-    val ink = if (local) p.accent else p.warn
+    val ink = when (security) {
+        PageSecurity.Local -> p.accent
+        PageSecurity.Error -> p.bad
+        PageSecurity.Http, is PageSecurity.Tls -> p.warn
+    }
+    val fill = when (security) {
+        PageSecurity.Local -> p.soft
+        PageSecurity.Error -> p.badSoft
+        PageSecurity.Http, is PageSecurity.Tls -> p.warnSoft
+    }
     val label = when (security) {
         PageSecurity.Local -> stringResource(R.string.sa_badge_local)
         PageSecurity.Http -> stringResource(R.string.sa_badge_http)
         is PageSecurity.Tls -> stringResource(R.string.sa_badge_tls, security.version)
+        PageSecurity.Error -> stringResource(R.string.rp_b_error_badge)
     }
     Row(
         modifier = Modifier
             .height(26.dp)
             .clip(RoundedCornerShape(13.dp))
-            .background(if (local) p.soft else p.warnSoft)
+            .background(fill)
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        SvgIcon(BoardGlyphs.Shield24, 11.dp, ink)
+        if (security == PageSecurity.Error) {
+            Icon(BoardIcons.Close26, contentDescription = null, tint = ink, modifier = Modifier.size(11.dp))
+        } else {
+            SvgIcon(BoardGlyphs.Shield24, 11.dp, ink)
+        }
         Text(label, style = rpStyle(10.5f, Bold, ink, tracking = 0.06f, ltr = true), maxLines = 1)
     }
 }

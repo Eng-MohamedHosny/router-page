@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,14 +43,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
+import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.GlassSurface
+import io.github.engmohamedhosny.routerpage.ui.components.PageSecurity
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardGlassCanvas
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardIcons
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardPrimaryButton
-import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardRouterTopBar
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardSecondaryButton
 import io.github.engmohamedhosny.routerpage.ui.screens.common.RouterArtId
-import io.github.engmohamedhosny.routerpage.ui.screens.common.TopBarBadge
 import io.github.engmohamedhosny.routerpage.ui.screens.common.rememberBoardColors
 import io.github.engmohamedhosny.routerpage.ui.theme.PlusJakartaSans
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
@@ -105,6 +109,8 @@ enum class ErrorPrimaryAction {
 enum class ErrorSecondaryAction {
     EditRouter,
     NotNow,
+    OpenHttps,
+    CopyReport,
 }
 
 @Immutable
@@ -120,7 +126,14 @@ data class RouterErrorPageState(
     val currentWebViewVersion: Int = 95,
     val minWebViewVersion: Int = 108,
     val fallbackExplanation: String? = null,
+    /** The scheme of the page that failed ([address] carries none); null when not known. */
+    val scheme: String? = null,
 ) {
+    /** Only a router page that failed over plain http has https left to try. */
+    val offersHttps: Boolean
+        get() = scheme.equals("http", ignoreCase = true) &&
+            (variant == ErrorPageVariant.CantReach || variant == ErrorPageVariant.BadResponse)
+
     companion object {
         const val CODE_LOCAL_NETWORK_DENIED = "local-network-denied"
         const val CODE_WEBVIEW_TOO_OLD = "webview-too-old"
@@ -139,6 +152,7 @@ data class RouterErrorPageState(
             waitedSeconds: Int = 5,
             currentWebViewVersion: Int = 95,
             minWebViewVersion: Int = 108,
+            scheme: String? = null,
         ): RouterErrorPageState {
             val normalized = errorCode.trim().lowercase()
             val variant = when (normalized) {
@@ -184,6 +198,7 @@ data class RouterErrorPageState(
                 currentWebViewVersion = currentWebViewVersion,
                 minWebViewVersion = minWebViewVersion,
                 fallbackExplanation = fallback,
+                scheme = scheme,
             )
         }
     }
@@ -219,8 +234,8 @@ private data class ResolvedErrorPresentation(
 @Composable
 fun RouterErrorScreen(
     state: RouterErrorPageState,
-    onBack: () -> Unit,
-    onMenuClick: () -> Unit,
+    tabCount: Int,
+    topBar: TopBarCallbacks,
     onPrimaryAction: (ErrorPrimaryAction) -> Unit,
     onSecondaryAction: (ErrorSecondaryAction) -> Unit,
     onTipAction: (ErrorTipAction) -> Unit = {},
@@ -238,12 +253,10 @@ fun RouterErrorScreen(
 
     BoardGlassCanvas(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            BoardRouterTopBar(
-                address = state.address,
-                badge = TopBarBadge.Error,
-                bottomErrorLine = true,
-                onBackClick = onBack,
-                onMenuClick = onMenuClick,
+            // the router page's own bar: the address can be edited and the tabs reached
+            BrowserTopBar(
+                state = TopBarState(AddressPillContent.Page(PageSecurity.Error, state.address), tabCount),
+                callbacks = topBar,
             )
 
             // Content area: padding: 66dp 12dp 0; hero overlaps top of card by 48dp -> top 18dp
@@ -421,6 +434,23 @@ fun RouterErrorScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
+
+                            // More ways on, in the secondary style (gap: 10dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (state.offersHttps) {
+                                    ExtraAction(R.string.rp_b_error_open_https) {
+                                        onSecondaryAction(ErrorSecondaryAction.OpenHttps)
+                                    }
+                                }
+                                ExtraAction(R.string.rp_b_error_copy_report) {
+                                    onSecondaryAction(ErrorSecondaryAction.CopyReport)
+                                }
+                            }
                         }
                     }
 
@@ -493,6 +523,20 @@ fun RouterErrorScreen(
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.ExtraAction(label: Int, onClick: () -> Unit) {
+    BoardSecondaryButton(
+        text = stringResource(label),
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        height = 48.dp,
+        cornerRadius = 14.dp,
+        horizontalPadding = 12.dp,
+        fontSize = 14.5.sp,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable
@@ -763,8 +807,8 @@ private fun ErrorCantReachLightPreview() {
                 wifiSsid = "Home-5G",
                 wifiSubnet = "192.168.1.x",
             ),
-            onBack = {},
-            onMenuClick = {},
+            tabCount = 1,
+            topBar = TopBarCallbacks(),
             onPrimaryAction = {},
             onSecondaryAction = {},
         )
@@ -780,8 +824,8 @@ private fun ErrorVpnDarkPreview() {
                 errorCode = "vpn-lockdown",
                 address = "192.168.1.3",
             ),
-            onBack = {},
-            onMenuClick = {},
+            tabCount = 1,
+            topBar = TopBarCallbacks(),
             onPrimaryAction = {},
             onSecondaryAction = {},
         )

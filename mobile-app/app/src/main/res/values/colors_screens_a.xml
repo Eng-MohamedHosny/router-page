@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash colours of board M1 (Icon.dc.html), light. -->
+<resources>
+    <color name="splash_bg">#FFEDF3F9</color>
+    <color name="splash_tile">#CCFFFFFF</color>
+    <color name="splash_accent">#FF0A7CC2</color>
+    <color name="splash_fg">#FF0F1B2A</color>
+    <color name="splash_shadow">#1F14325A</color>
+    <color name="splash_shadow_end">#0014325A</color>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash icon: a 288 dp canvas (192 dp visible) with the board's 120 dp tile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- 0 16px 40px shadow -->
+    <path android:pathData="M144,64a96,96 0,1 1,0 192a96,96 0,1 1,0 -192z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="@color/splash_shadow"
+                android:centerX="144"
+                android:centerY="160"
+                android:endColor="@color/splash_shadow_end"
+                android:gradientRadius="96"
+                android:startColor="@color/splash_shadow"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="@color/splash_tile"
+        android:pathData="M144,84a60,60 0,1 1,0 120a60,60 0,1 1,0 -120z" />
+    <group
+        android:scaleX="2.75"
+        android:scaleY="2.75"
+        android:translateX="111"
+        android:translateY="111">
+        <path
+            android:pathData="M5,9a10,10 0,0 1,14 0M8,12a6,6 0,0 1,8 0M6,15H18A2,2 0,0 1,20 17V19A2,2 0,0 1,18 21H6A2,2 0,0 1,4 19V17A2,2 0,0 1,6 15Z"
+            android:strokeColor="@color/splash_accent"
+            android:strokeLineCap="round"
+            android:strokeWidth="2" />
+        <path
+            android:pathData="M7.5,18h0.01M10.5,18h0.01"
+            android:strokeColor="@color/splash_accent"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+    </group>
+</vector>

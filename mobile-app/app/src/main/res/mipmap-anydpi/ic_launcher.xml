@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon below Android 8 (no adaptive icons): board M1's rounded-square mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="112"
+    android:viewportHeight="112">
+    <path android:pathData="M24,0H88A24,24 0,0 1,112 24V88A24,24 0,0 1,88 112H24A24,24 0,0 1,0 88V24A24,24 0,0 1,24 0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="80.55"
+                android:endY="123.45"
+                android:startX="31.45"
+                android:startY="-11.45"
+                android:type="linear">
+                <item android:color="#FFEAF6FF" android:offset="0.0" />
+                <item android:color="#FFCBE7FA" android:offset="0.55" />
+                <item android:color="#FFA9D8F5" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group
+        android:scaleX="2.5833"
+        android:scaleY="2.5833"
+        android:translateX="25"
+        android:translateY="25">
+        <path
+            android:pathData="M5,9a10,10 0,0 1,14 0M8,12a6,6 0,0 1,8 0M6,15H18A2,2 0,0 1,20 17V19A2,2 0,0 1,18 21H6A2,2 0,0 1,4 19V17A2,2 0,0 1,6 15Z"
+            android:strokeColor="#FF0A7CC2"
+            android:strokeLineCap="round"
+            android:strokeWidth="2" />
+        <path
+            android:pathData="M7.5,18h0.01M10.5,18h0.01"
+            android:strokeColor="#FF0A7CC2"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+    </group>
+</vector>

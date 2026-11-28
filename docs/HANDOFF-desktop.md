@@ -21,7 +21,16 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
   - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).
     - The shims test also failed under load in Round 6, then passed in isolation. Check whether it's flaky or real on the next Windows session.
-  - Legacy full and hg531 did not run before shutdown, so the gate is NOT complete.
+  - **Legacy full: 112 passed, 4 failed, 1 skipped (first run, not rerun):**
+    - `app-ui:564` (Help → welcome tour);
+    - `ui-feedback:116` (zoom menu / new window zoomed);
+    - `ui-keyboard-tabs:143` (unmodified digits / PageUp reach the page). This one is WS11's new spec. It passed in Neon's own run, so check it first.
+    - `ui-owner-fixes:74` (tab release overlap).
+  - **hg531: 3/3 passed.**
+  - **Next Windows session:**
+    - rerun these 4 Legacy specs plus Modern `platform.e2e` once;
+    - fix the real failures, then build.
+    - These can be investigated on Linux by reading the code and specs, but e2e can't run there.
   - Legacy `ui-window.e2e.ts:529` (tear-off) failed once in WS9's own run.
   - **No new builds exist for Round 7. Don't tell the owner to test Round 7 until the gate passes on Windows.**
 - **Where work continues:**

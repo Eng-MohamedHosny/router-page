@@ -1,15 +1,21 @@
 // The overlay view: ⋮ menu, router menu, add/edit dialog, diagnostics, confirm sign-in, find bar, toast.
 // Main sizes this view per request kind; menus/dialogs get the full window, find/toast tight rects.
 import type { DiagnosticsInfo, FindResult, OverlayRequest, RouterDraft, SavedRouter, Settings, ThemeId } from '../../../shared/contract';
-import { boot, rp } from '../lib/app';
+import { isRtl } from '../../../shared/locale';
+import { boot, resolvedLanguage, rp } from '../lib/app';
 import { CATALOG, DIALOG_ICONS, ICON_IDS, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4, morph } from '../lib/dom';
-import { S } from '../lib/strings';
+import { anchoredPanelLeft, routerMenuLeft } from '../lib/rtl';
+import { catalogTitle, certProblemLabel, t as tr } from '../lib/strings';
 
 const SWATCH: Record<ThemeId, [string, string]> = { sky: ['#0A7CC2', '#0F1115'], midnight: ['#0A7CC2', '#081120'], violet: ['#5B3DF5', '#0B0A18'] };
 
 interface Form { id?: string; name: string; ip: string; icon: string; creds: boolean; user: string; pass: string; hadCreds: boolean; unencrypted: boolean; err: string; errField: string; allIcons: boolean }
 
+/** outer width of the main menu (.menu.main) */
+const MAIN_MENU_W = 324;
+/** outer width of the diagnostics popover (.diag) */
+const DIAG_W = 360;
 /** outer width of the router menu: .menu.router (268) + its padding and border */
 const ROUTER_MENU_W = 282;
 /** height of the router menu with all its items: keeps it inside the window */
@@ -106,14 +112,16 @@ export async function startOverlay(): Promise<void> {
 
   // ------------------------------------------------------------------ ⋮ main menu
   function mainMenu(r: Extract<OverlayRequest, { kind: 'mainMenu' }>): Node {
+    const S = tr();
+    const rtl = isRtl(resolvedLanguage(settings));
     const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
-      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', 'data-k': 'mi-' + ic, onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', 'data-k': 'mi-' + ic, onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k', dir: 'ltr' }, kbd));
     const sep = () => h('div', { class: 'sep', role: 'separator' });
     const set = (p: Partial<Settings>) => void bridge.settings.set(p);
     const zoomRow = h('div', { class: 'zoom-row-m' }, icon('search', 16, 2), h('span', { class: 'l' }, S.mm.zoom),
       h('span', { class: 'zoom-grp' },
         h('button', { 'aria-label': S.mm.zoomOut, 'data-k': 'zoom-out', onClick: () => bridge.browser.zoom(-1) }, '−'),
-        h('span', { 'aria-live': 'polite' }, settings.zoomPercent + '%'),
+        h('span', { 'aria-live': 'polite', dir: 'ltr' }, settings.zoomPercent + '%'),
         h('button', { 'aria-label': S.mm.zoomIn, 'data-k': 'zoom-in', onClick: () => bridge.browser.zoom(1) }, '+')),
       h('button', { class: 'fs-btn', 'aria-label': S.mm.fullscreen, 'data-k': 'fullscreen', onClick: () => bridge.browser.fullscreen() }, icon('fullscreen', 16, 2)));
     const themeRow = h('div', { class: 'theme-row' },
@@ -123,8 +131,9 @@ export async function startOverlay(): Promise<void> {
           h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeShort[t]))));
     const W = window.innerWidth, H = window.innerHeight;
     const top = r.anchor.y + r.anchor.height + 4;
+    const left = anchoredPanelLeft(r.anchor, MAIN_MENU_W, W, rtl);
     // a short window: the menu scrolls instead of running off the bottom
-    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, 'data-scroll': 'main-menu', style: { top: top + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px', 'max-height': H - top - 8 + 'px' } },
+    return backdrop(h('div', { class: 'menu main pop', role: 'menu', tabindex: '-1', 'aria-label': S.menu, 'data-scroll': 'main-menu', style: { top: top + 'px', left: left + 'px', 'max-height': H - top - 8 + 'px' } },
       it(S.mm.newTab, 'plus', () => { bridge.tabs.newTab(); close(); }, 'Ctrl+T'),
       it(S.mm.myRouters, 'router', () => { bridge.nav.showPage('routers'); close(); }, 'Ctrl+Shift+O'),
       it(S.mm.addRouter, 'routerAdd', () => bridge.overlay.open({ kind: 'routerDialog', routerId: null }), 'Ctrl+D'),
@@ -147,23 +156,23 @@ export async function startOverlay(): Promise<void> {
   // The menu closes first: the app shows a toast only once the overlay is free.
   const openSaved = (R: SavedRouter, target: 'current' | 'newTab' | 'newWindow' = 'current') => { bridge.nav.openRouter(R.id, target); close(); };
   const editSaved = (R: SavedRouter) => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id });
-  const removeSaved = (R: SavedRouter) => { close(); void bridge.routers.remove(R.id).then(() => toast(S.tRemoved(R.name), 'bad')); };
+  const removeSaved = (R: SavedRouter) => { close(); void bridge.routers.remove(R.id).then(() => toast(tr().tRemoved(R.name), 'bad')); };
 
   function routerMenu(r: Extract<OverlayRequest, { kind: 'routerMenu' }>): Node {
+    const S = tr();
+    const rtl = isRtl(resolvedLanguage(settings));
     const R = routers.find((x) => x.id === r.routerId);
     if (!R) { queueMicrotask(close); return h('div'); }
     const it = (label: string, ic: string, act: () => void, kbd = '', danger = false) =>
-      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k' }, kbd));
+      h('button', { class: ['mi', danger && 'danger'], role: 'menuitem', onClick: act }, icon(ic, 16, 2), h('span', { class: 'l' }, label), h('span', { class: 'k', dir: 'ltr' }, kbd));
     const sep = () => h('div', { class: 'sep', role: 'separator' });
     const a = r.anchor;
     const W = window.innerWidth, H = window.innerHeight;
-    // under ⋯ the menu ends 14px past the button, as on the canvas
-    let x = a.width > 0 ? a.x + a.width + 14 - ROUTER_MENU_W : a.x;
+    const x = routerMenuLeft(a, ROUTER_MENU_W, W, rtl);
     let y = a.width > 0 ? a.y + a.height + 4 : a.y;
-    x = Math.max(8, Math.min(x, W - ROUTER_MENU_W - 8));
     y = Math.max(8, Math.min(y, H - ROUTER_MENU_H - 8));
     return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, 'data-scroll': 'router-menu', style: { left: x + 'px', top: y + 'px', 'max-height': H - y - 8 + 'px' } },
-      h('div', { class: 'menu-head' }, `${R.name} · ${R.ip}`),
+      h('div', { class: 'menu-head' }, `${R.name} · `, h('span', { dir: 'ltr' }, R.ip)),
       it(S.rm.open, 'arrow', () => openSaved(R), 'Enter'),
       it(S.rm.newTab, 'tab', () => openSaved(R, 'newTab'), 'Ctrl+click'),
       it(S.rm.newWindow, 'window', () => openSaved(R, 'newWindow'), 'Shift+click'),
@@ -180,6 +189,7 @@ export async function startOverlay(): Promise<void> {
 
   // ------------------------------------------------------------------ add / edit dialog
   function dialog(): Node {
+    const S = tr();
     const f = form!;
     const isEdit = !!f.id;
     const inp = (k: 'name' | 'ip' | 'user' | 'pass', attrs: Record<string, unknown>) => h('input', {
@@ -189,9 +199,10 @@ export async function startOverlay(): Promise<void> {
       ...attrs,
     });
     const save = async () => {
+      const SNow = tr();
       const name = f.name.trim(), ip = f.ip.trim();
-      if (!name || !ip) { f.err = S.errNameIp; f.errField = !name ? 'name' : 'ip'; render(); return; }
-      if (!isIPv4(ip)) { f.err = S.errIp; f.errField = 'ip'; render(); return; }
+      if (!name || !ip) { f.err = SNow.errNameIp; f.errField = !name ? 'name' : 'ip'; render(); return; }
+      if (!isIPv4(ip)) { f.err = SNow.errIp; f.errField = 'ip'; render(); return; }
       const d: RouterDraft = { id: f.id, name, ip, icon: f.icon, rememberSignIn: f.creds };
       if (f.creds) { d.user = f.user.trim(); if (f.pass) d.password = f.pass; }
       else if (f.hadCreds) d.password = '';
@@ -199,11 +210,14 @@ export async function startOverlay(): Promise<void> {
       if (!res.ok) { f.err = res.message; f.errField = res.field; render(); return; }
       f.pass = '';
       close();
-      toast(isEdit ? S.tSaved(res.router.name) : S.tAdded(res.router.name));
+      toast(isEdit ? SNow.tSaved(res.router.name) : SNow.tAdded(res.router.name));
     };
     // the quick row keeps the chosen icon on show even when it was picked from the whole set
     const quick = DIALOG_ICONS.includes(f.icon) || !ICON_IDS.includes(f.icon) ? DIALOG_ICONS : [...DIALOG_ICONS.slice(0, -1), f.icon];
-    const pick = (id: string) => h('button', { class: 'dlg-icon', role: 'radio', 'aria-checked': String(f.icon === id), 'aria-label': S.iconLabel(id), title: CATALOG.find((c) => c.id === id)?.title, 'data-k': 'icon-' + id, onClick: () => { f.icon = id; render(); } }, h('img', { src: iconSrc(id), alt: '' }));
+    const pick = (id: string) => {
+      const cat = CATALOG.find((c) => c.id === id);
+      return h('button', { class: 'dlg-icon', role: 'radio', 'aria-checked': String(f.icon === id), 'aria-label': S.iconLabel(id), title: cat ? catalogTitle(cat.id, cat.title) : undefined, 'data-k': 'icon-' + id, onClick: () => { f.icon = id; render(); } }, h('img', { src: iconSrc(id), alt: '' }));
+    };
     const toggleIcons = () => {
       f.allIcons = !f.allIcons;
       render();
@@ -222,7 +236,7 @@ export async function startOverlay(): Promise<void> {
         h('div', { class: 'dlg-head' }, h('h2', null, isEdit ? S.dlgEdit : S.dlgAdd), h('button', { class: 'x-btn', 'aria-label': S.close, onClick: close }, icon('close', 16, 2.2))),
         h('div', { class: 'dlg-row' },
           h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
-          h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { placeholder: S.ipPh }))),
+          h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { dir: 'ltr', placeholder: S.ipPh }))),
         twin ? h('div', { class: 'dup-note', role: 'alert' }, h('span', null, f.err),
           h('button', { class: 'link', 'data-k': 'dlg-edit-twin', onClick: editTwin }, S.editInstead)) : null,
         h('div', { class: 'dlg-icons' }, h('span', { class: 'lbl' }, S.icon),
@@ -237,7 +251,7 @@ export async function startOverlay(): Promise<void> {
             inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
             inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
         h('div', { class: 'dlg-actions' },
-          isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(S.tRemoved(n), 'bad'); }); } }, S.remove) : null,
+          isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(tr().tRemoved(n), 'bad'); }); } }, S.remove) : null,
           h('span', { class: 'err', role: 'alert' }, twin ? '' : f.err),
           h('button', { class: 'btn-ghost', onClick: close }, S.cancel),
           h('button', { class: 'btn-primary', onClick: () => void save() }, isEdit ? S.saveChanges : S.addRouter))));
@@ -245,26 +259,31 @@ export async function startOverlay(): Promise<void> {
 
   // ------------------------------------------------------------------ diagnostics popover
   function diagnostics(r: Extract<OverlayRequest, { kind: 'diagnostics' }>): Node {
+    const S = tr();
+    const rtl = isRtl(resolvedLanguage(settings));
     const W = window.innerWidth;
     const d = diag;
-    const kv = (k: string, v: string | null | undefined, warn = false) => v ? h('div', { class: 'kv' }, h('span', null, k), h('b', { class: warn ? 'warn' : null }, v)) : null;
+    const kv = (k: string, v: string | null | undefined, warn = false, ltr = false) =>
+      v ? h('div', { class: 'kv' }, h('span', null, k), h('b', { class: warn ? 'warn' : null, dir: ltr ? 'ltr' : null }, v)) : null;
     const c = d?.connection;
-    return backdrop(h('div', { class: 'diag pop', role: 'dialog', tabindex: '-1', 'aria-label': S.diagnostics, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', right: Math.max(8, W - (r.anchor.x + r.anchor.width)) + 'px' } },
+    const left = anchoredPanelLeft(r.anchor, DIAG_W, W, rtl);
+    return backdrop(h('div', { class: 'diag pop', role: 'dialog', tabindex: '-1', 'aria-label': S.diagnostics, style: { top: r.anchor.y + r.anchor.height + 4 + 'px', left: left + 'px' } },
       h('div', { class: 'diag-title' }, icon('pulse', 18, 2), S.diagTitle),
       !d ? h('div', { class: 'diag-note' }, icon('spinner', 14, 2.6, { class: 'spin' }))
         : c ? h('div', { class: 'diag-sec' },
-          kv(S.diagRows.address, d.address), kv(S.diagRows.mode, S.diagModes[c.mode]), kv(S.diagRows.tls, c.tlsVersion, true), kv(S.diagRows.cipher, c.cipher),
-          kv(S.diagRows.cert, c.certSubject), kv(S.diagRows.valid, c.certValidTo), kv(S.diagRows.handshake, c.handshakeMs != null ? c.handshakeMs + ' ms' : null),
-          c.certProblems.length ? kv(S.diagRows.problems, c.certProblems.join(' · '), true) : null)
+          kv(S.diagRows.address, d.address, false, true), kv(S.diagRows.mode, S.diagModes[c.mode]), kv(S.diagRows.tls, c.tlsVersion, true, true), kv(S.diagRows.cipher, c.cipher, false, true),
+          kv(S.diagRows.cert, c.certSubject, false, true), kv(S.diagRows.valid, c.certValidTo, false, true), kv(S.diagRows.handshake, c.handshakeMs != null ? c.handshakeMs + ' ms' : null, false, true),
+          c.certProblems.length ? kv(S.diagRows.problems, c.certProblems.map((p) => certProblemLabel(p)).join(' · '), true) : null)
         : h('div', { class: 'diag-note' }, S.diagInternal),
       d ? h('div', { class: 'diag-sec' }, h('h4', null, S.diagNetwork),
-        kv(S.diagWifi, d.network.wifiName ?? 'Ethernet'), kv(S.diagPc, d.network.pcIp), kv(S.diagGateway, d.network.gateway),
-        kv(S.diagApp, S.diagAppLine(d.app.version, d.app.channel === 'modern' ? 'Modern' : 'Legacy', d.app.installKind, d.app.lowResource, d.app.hardwareAcceleration))) : null,
-      h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => { close(); toast(S.tReportCopied); }); } }, icon('copy', 15, 2), S.copyReport))));
+        kv(S.diagWifi, d.network.wifiName ?? S.ethernet), kv(S.diagPc, d.network.pcIp, false, true), kv(S.diagGateway, d.network.gateway, false, true),
+        kv(S.diagApp, S.diagAppLine(d.app.version, d.app.channel === 'modern' ? 'Modern' : 'Legacy', S.installKinds[d.app.installKind], d.app.lowResource, d.app.hardwareAcceleration))) : null,
+      h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => { close(); toast(tr().tReportCopied); }); } }, icon('copy', 15, 2), S.copyReport))));
   }
 
   // ------------------------------------------------------------------ confirm sign-in (not on the canvas; same style as the dialog)
   function confirm(r: Extract<OverlayRequest, { kind: 'confirmSignIn' }>): Node {
+    const S = tr();
     const ans = (a: 'allow' | 'allow-and-update' | 'deny') => bridge.overlay.respondSignIn(r.requestId, a);
     const cert = r.reason === 'cert-changed';
     const generic = r.reason === 'generic-first-use' || r.reason === 'generic-form-changed';
@@ -284,6 +303,7 @@ export async function startOverlay(): Promise<void> {
 
   // ------------------------------------------------------------------ find bar + toast (tight bounds)
   function findBar(): Node {
+    const S = tr();
     return h('div', { class: 'findbar', role: 'search' },
       icon('search', 16, 2),
       h('input', { type: 'text', 'aria-label': S.findPh, placeholder: S.findPh, value: findTyped, 'data-k': 'find', 'data-autofocus': '',

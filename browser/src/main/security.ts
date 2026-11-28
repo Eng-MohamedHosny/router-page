@@ -9,6 +9,7 @@
  *             permissions, and nothing of the router session (cookies, proxy, saved auth).
  */
 import { app, dialog, session, shell, type Session, type WebContents, type BrowserWindow } from 'electron';
+import type { ResolvedLanguage } from '../shared/contract';
 import type { RuntimeConfig } from './config';
 import type { ChannelPolicy } from './channel';
 import type { Compat } from './compat';
@@ -16,6 +17,7 @@ import { decideRequest, decideNavigation, isPublicToPrivate, shouldBlockPublicRe
 import { classifyHostSync, resolveScope, normalizeHost, type Resolver } from './scope-policy';
 import { decideCertVerify, PROXY_USERNAME, type ProxyState } from './proxy/state';
 import { stripReferrerHeaders } from './proxy/headers';
+import { mainStrings } from './ui/strings-main';
 
 export const ROUTER_PARTITION = 'router';
 export const UI_PARTITION = 'ui';
@@ -266,17 +268,22 @@ export function hardenRouterContents(wc: WebContents, ctx: SecurityContext): voi
 }
 
 /** Public link -> ask, then open in the system browser (http/https only). */
-export async function confirmOpenExternal(parent: BrowserWindow | undefined, url: string): Promise<void> {
+export async function confirmOpenExternal(
+  parent: BrowserWindow | undefined,
+  url: string,
+  lang: ResolvedLanguage = 'en',
+): Promise<void> {
   if (!/^https?:\/\//i.test(url)) return;
   const host = normalizeHost(new URL(url).hostname);
+  const m = mainStrings(lang);
   const opts = {
     type: 'question' as const,
-    buttons: ['Open in system browser', 'Cancel'],
+    buttons: [m.openInSystemBrowser, m.cancel],
     defaultId: 1,
     cancelId: 1,
-    title: 'Public address',
-    message: `Router Page only opens router (private network) addresses.`,
-    detail: `Open ${host} in your system browser instead?`,
+    title: m.publicAddrTitle,
+    message: m.publicAddrMessage,
+    detail: m.publicAddrDetail(host),
   };
   const r = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
   if (r.response === 0) await shell.openExternal(url);

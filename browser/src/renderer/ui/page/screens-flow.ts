@@ -1,14 +1,15 @@
 // Loading (idea 1, 00d loading view), Error (00d error view), Settings (00d settings view) and
 // Onboarding (00b).
-import type { RouterDraft, SettingsSection, ThemeId } from '../../../shared/contract';
+import type { LanguageSetting, RouterDraft, SettingsSection, ThemeId } from '../../../shared/contract';
 import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
 import { h, icon, isIPv4 } from '../lib/dom';
-import { S } from '../lib/strings';
+import { catalogTitle, t as tr } from '../lib/strings';
 import { type Ctx, footer, runScan, savedFor } from './ctx';
 
 // ------------------------------------------------------------------ loading
 export function loadingScreen(c: Ctx): Node[] {
+  const S = tr();
   const p = c.st.progress;
   if (!p) return [h('div', { class: 'loading' })];
   const done = p.stages.filter((s) => s.state === 'done').length;
@@ -16,7 +17,7 @@ export function loadingScreen(c: Ctx): Node[] {
   return [h('div', { class: 'loading', 'data-scroll': 'loading', 'aria-live': 'polite' },
     c.art('load', p.router.icon ?? 'white2c', 'steps', 'loading-art'),
     h('h1', null, S.openingRouter(p.router.name)),
-    h('p', { class: 'ip' }, p.router.ip),
+    h('p', { class: 'ip', dir: 'ltr' }, p.router.ip),
     h('div', { class: 'stages glass' }, p.stages.map((s) =>
       h('div', { class: ['stage', s.state, s.state !== 'pending' && 'reached'] },
         h('span', { class: 'c' },
@@ -26,6 +27,7 @@ export function loadingScreen(c: Ctx): Node[] {
 
 // ------------------------------------------------------------------ error
 export function errorScreen(c: Ctx): Node[] {
+  const S = tr();
   const e = c.st.error;
   if (!e) return [h('div', { class: 'error' })];
   const bridge = rp();
@@ -49,7 +51,7 @@ export function errorScreen(c: Ctx): Node[] {
   // the router was reached: power, network and address advice would be wrong
   const broken = e.code === 'bad-response';
   const openHttps = () => bridge.nav.open(`https://${r.ip.includes(':') ? `[${r.ip}]` : r.ip}`);
-  const copyReport = () => { void bridge.diagnostics.copyReport().then(() => bridge.overlay.toast({ tone: 'ok', text: S.tReportCopied })); };
+  const copyReport = () => { void bridge.diagnostics.copyReport().then(() => bridge.overlay.toast({ tone: 'ok', text: tr().tReportCopied })); };
   const tips: { n: string; title: string; text: string; btn?: string; primary?: boolean; act?: () => void }[] = broken ? [
     { n: '1', title: S.badTip1Title, text: S.badTip1Text },
     { n: '2', title: S.badTip2Title, text: S.badTip2Text(r.ip), btn: S.badTip2Btn, act: openHttps },
@@ -80,7 +82,7 @@ export function errorScreen(c: Ctx): Node[] {
       ui.details ? h('div', { class: 'tech' },
         broken ? S.techLineBad(e.technical.error, r.ip, e.waitedSeconds) : S.techLine1(e.technical.error, r.ip, e.technical.portsTried, e.waitedSeconds), h('br'),
         S.techLine2(e.network.pcIp, e.network.wifiName, e.network.gateway),
-        e.technical.tlsAttempts.length ? [h('br'), `Tried: ${e.technical.tlsAttempts.join(', ')}`] : null) : null))];
+        e.technical.tlsAttempts.length ? [h('br'), S.techTried(e.technical.tlsAttempts)] : null) : null))];
 }
 
 // ------------------------------------------------------------------ settings
@@ -89,12 +91,14 @@ const NAV: { id: SettingsSection; icon: string }[] = [
   { id: 'signins', icon: 'key' }, { id: 'routers', icon: 'router' }, { id: 'about', icon: 'info' },
 ];
 const SWATCH: Record<ThemeId, [string, string]> = { sky: ['#0A7CC2', '#0F1115'], midnight: ['#0A7CC2', '#081120'], violet: ['#5B3DF5', '#0B0A18'] };
+const HERO_GROUPS = ['3D', 'Photo', 'Isometric', 'Drawn'] as const;
 
 function sw(on: boolean, label: string, onClick: () => void, disabled = false): HTMLElement {
   return h('button', { class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-label': label, disabled, onClick }, h('span'));
 }
 
 export function settingsScreen(c: Ctx): Node[] {
+  const S = tr();
   const bridge = rp();
   const st = c.st;
   const section = st.route.section ?? 'general';
@@ -114,13 +118,25 @@ export function settingsScreen(c: Ctx): Node[] {
       h('div', { class: 'card-head' }, h('span', { class: 'card-title' }, S.signinsTitle), h('span', { class: 'note' }, S.signinsNote)),
       list.length ? list.map((r) => h('div', { class: 'signin' },
         h('img', { src: iconSrc(r.icon), alt: '' }),
-        h('span', { class: 't' }, r.name, ' ', h('span', null, `· ${r.ip} · ${r.user || 'admin'}`)),
-        h('button', { class: 'forget', onClick: () => { void bridge.routers.forgetSignIn(r.id).then(() => bridge.overlay.toast({ tone: 'ok', text: S.tForgot(r.name) })); } }, S.forget)))
+        h('span', { class: 't' }, r.name, ' ', h('span', { dir: 'ltr' }, `· ${r.ip} · ${r.user || 'admin'}`)),
+        h('button', { class: 'forget', onClick: () => { void bridge.routers.forgetSignIn(r.id).then(() => bridge.overlay.toast({ tone: 'ok', text: tr().tForgot(r.name) })); } }, S.forget)))
         : h('div', { class: 'card-empty' }, S.signinsEmpty));
   };
   // the head of a card that has an icon tile: General's tour card and About's product card
   const iconHead = (title: string, sub: string) => h('div', { class: 'about-head' }, h('span', { class: 'about-icon' }, icon('app', 28, 2)),
     h('span', null, h('div', { class: 'card-title' }, title), h('div', { class: 'card-sub' }, sub)));
+  const languageCard = () => h('div', { class: 'card glass' },
+    h('div', { class: 'card-title' }, S.languageTitle),
+    h('div', { class: 'card-sub' }, S.languageSub),
+    h('div', { class: 'seg', role: 'radiogroup', 'aria-label': S.languageTitle },
+      (['system', 'en', 'ar'] as LanguageSetting[]).map((l) =>
+        h('button', {
+          role: 'radio',
+          'aria-checked': String((st.settings.language ?? 'system') === l),
+          'data-k': 'lang-' + l,
+          'data-testid': 'lang-' + l,
+          onClick: () => bridge.settings.set({ language: l }),
+        }, S.languageNames[l]))));
   const tourCard = () => h('div', { class: 'card glass' },
     iconHead(S.generalTitle, S.generalSub),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('onboarding') }, S.showTour)));
@@ -129,35 +145,32 @@ export function settingsScreen(c: Ctx): Node[] {
     h('div', { class: 'zoom-row' },
       h('div', { class: 'zoom-grp' },
         h('button', { 'aria-label': S.mm.zoomOut, onClick: () => bridge.settings.set({ zoomPercent: Math.max(50, st.settings.zoomPercent - 10) }) }, '−'),
-        h('span', null, st.settings.zoomPercent + '%'),
+        h('span', { dir: 'ltr' }, st.settings.zoomPercent + '%'),
         h('button', { 'aria-label': S.mm.zoomIn, onClick: () => bridge.settings.set({ zoomPercent: Math.min(200, st.settings.zoomPercent + 10) }) }, '+'))));
-  const appearance = () => {
-    const groups = ['3D', 'Photo', 'Isometric', 'Drawn'];
-    return [
-      h('div', { class: 'card glass' },
-        h('div', { class: 'card-title' }, S.appearanceTitle), h('div', { class: 'card-sub' }, S.appearanceSub),
-        h('div', { class: 'theme-cards', role: 'radiogroup', 'aria-label': S.appearanceTitle },
-          (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-card', role: 'radio', 'aria-checked': String(st.settings.theme === t), onClick: () => bridge.settings.set({ theme: t }) },
-            h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeNames[t]))),
-        h('div', { class: 'card-title', style: { 'margin-top': '18px', 'font-size': '15px' } }, S.modeTitle),
-        h('div', { class: 'seg', role: 'radiogroup', 'aria-label': S.modeTitle },
-          (['light', 'dark', 'system'] as const).map((m) => h('button', { role: 'radio', 'aria-checked': String(st.settings.mode === m), onClick: () => bridge.settings.set({ mode: m }) }, S.modeNames[m])))),
-      h('div', { class: 'card glass hero-groups' },
-        h('div', { class: 'card-title' }, S.heroTitle), h('div', { class: 'card-sub' }, st.info.webgl3d ? S.heroSub : `${S.heroSub} ${S.hero3dOnlyModern}`),
-        groups.map((g) => [h('h4', null, g), h('div', { class: 'hero-grid', role: 'radiogroup', 'aria-label': `${S.heroTitle}: ${g}` },
-          CATALOG.filter((it) => it.group === g).map((it) => h('button', { class: 'hero-item', role: 'radio', 'aria-checked': String(st.settings.hero === it.id), 'data-testid': 'hero-' + it.id, onClick: () => bridge.settings.set({ hero: it.id }) },
-            it.kind === 'glb' ? h('span', { class: 'b3d' }, '3D') : null,
-            h('span', { class: 'th' }, it.kind === 'img' ? h('img', { src: it.src, alt: '' }) : it.kind === 'glb' ? h('img', { src: it.twin, alt: '' }) : c.art('pick-' + it.id, it.id, 'router', 'th-art')),
-            h('small', null, it.title))))])),
-    ];
-  };
+  const appearance = () => [
+    h('div', { class: 'card glass' },
+      h('div', { class: 'card-title' }, S.appearanceTitle), h('div', { class: 'card-sub' }, S.appearanceSub),
+      h('div', { class: 'theme-cards', role: 'radiogroup', 'aria-label': S.appearanceTitle },
+        (['sky', 'midnight', 'violet'] as ThemeId[]).map((t) => h('button', { class: 'theme-card', role: 'radio', 'aria-checked': String(st.settings.theme === t), onClick: () => bridge.settings.set({ theme: t }) },
+          h('span', { class: 'swatch' }, h('span', { style: { background: SWATCH[t][0] } }), h('span', { style: { background: SWATCH[t][1] } })), S.themeNames[t]))),
+      h('div', { class: 'card-title', style: { 'margin-top': '18px', 'font-size': '15px' } }, S.modeTitle),
+      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': S.modeTitle },
+        (['light', 'dark', 'system'] as const).map((m) => h('button', { role: 'radio', 'aria-checked': String(st.settings.mode === m), onClick: () => bridge.settings.set({ mode: m }) }, S.modeNames[m])))),
+    h('div', { class: 'card glass hero-groups' },
+      h('div', { class: 'card-title' }, S.heroTitle), h('div', { class: 'card-sub' }, st.info.webgl3d ? S.heroSub : `${S.heroSub} ${S.hero3dOnlyModern}`),
+      HERO_GROUPS.map((g) => [h('h4', null, S.heroGroups[g]), h('div', { class: 'hero-grid', role: 'radiogroup', 'aria-label': `${S.heroTitle}: ${S.heroGroups[g]}` },
+        CATALOG.filter((it) => it.group === g).map((it) => h('button', { class: 'hero-item', role: 'radio', 'aria-checked': String(st.settings.hero === it.id), 'data-testid': 'hero-' + it.id, onClick: () => bridge.settings.set({ hero: it.id }) },
+          it.kind === 'glb' ? h('span', { class: 'b3d' }, '3D') : null,
+          h('span', { class: 'th' }, it.kind === 'img' ? h('img', { src: it.src, alt: '' }) : it.kind === 'glb' ? h('img', { src: it.twin, alt: '' }) : c.art('pick-' + it.id, it.id, 'router', 'th-art')),
+          h('small', null, catalogTitle(it.id, it.title)))))])),
+  ];
   const routersCard = () => h('div', { class: 'card glass' },
     h('div', { class: 'card-title' }, S.routersCardTitle), h('div', { class: 'card-sub' }, S.routersCardSub(st.routers.length)),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('routers') }, S.openMyRouters)));
   const channelName = st.info.channel === 'modern' ? 'Modern' : 'Legacy';
   const about = () => [
     h('div', { class: 'card glass' },
-      iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName, st.info.installKind)),
+      iconHead(S.aboutTitle, S.aboutVersion(st.info.version, channelName, S.installKinds[st.info.installKind])),
       h('div', { class: 'card-sub', style: { 'margin-top': '12px' } }, S.aboutLead),
       h('div', { class: 'about-versions' }, S.aboutRuntime(st.info.electron, st.info.chromium, channelName))),
     h('div', { class: 'card glass author' },
@@ -169,7 +182,7 @@ export function settingsScreen(c: Ctx): Node[] {
           h('button', { class: 'author-link', title: 'LinkedIn', 'aria-label': 'LinkedIn', onClick: () => void bridge.app.openLink('linkedin') }, icon('linkedin', 16), 'LinkedIn')))),
   ];
   const body: Record<SettingsSection, () => Node[]> = {
-    general: () => [tourCard(), zoomCard()],
+    general: () => [languageCard(), tourCard(), zoomCard()],
     appearance,
     security: () => [securityCard()],
     signins: () => [signinsCard()],
@@ -186,11 +199,12 @@ export function settingsScreen(c: Ctx): Node[] {
 
 // ------------------------------------------------------------------ onboarding
 export function onboardingScreen(c: Ctx): Node[] {
+  const S = tr();
   const bridge = rp();
   const ui = c.st.ui;
   const step: number = ui.step ?? 1;
   ui.sel ??= 0;
-  ui.name ??= 'Home router';
+  ui.name ??= S.defaultRouterName;
   ui.icon ??= 'white2c';
   const found = (c.st.scan ?? []).slice(0, 3);
   const typed = (ui.obIp ?? '').trim();
@@ -206,8 +220,9 @@ export function onboardingScreen(c: Ctx): Node[] {
   const scanning = ui.scan === 'busy';
   const rescan = () => { ui.sel = 0; runScan(c); c.render(); };
   const finish = async () => {
+    const SNow = tr();
     const draft: RouterDraft = { name: (ui.name ?? '').trim() || chosenIp, ip: chosenIp, icon: ui.icon, rememberSignIn: !!ui.creds, user: ui.creds ? ui.user ?? '' : undefined, password: ui.creds ? ui.pass ?? '' : undefined };
-    if (!isIPv4(chosenIp)) { ui.err = S.errIp; c.render(); return; }
+    if (!isIPv4(chosenIp)) { ui.err = SNow.errIp; c.render(); return; }
     if (ui.saving) return; // saving takes a moment in the app: a second click must not add a second router
     ui.saving = true;
     const res = await bridge.routers.save(draft);
@@ -236,7 +251,7 @@ export function onboardingScreen(c: Ctx): Node[] {
     body = [h('h1', null, S.ob2Title), h('p', { class: 'lead' }, S.ob2Lead),
       h('div', { class: 'why' },
         h('div', { class: 'why-card' }, h('div', { class: 'why-head' }, S.ob2Browsers),
-          h('div', { class: 'why-body' }, h('span', { class: 'why-ic' }, icon('close', 16, 2.6)), h('span', { class: 'why-t' }, h('b', null, S.ob2Fail), h('code', null, S.ob2Code)))),
+          h('div', { class: 'why-body' }, h('span', { class: 'why-ic' }, icon('close', 16, 2.6)), h('span', { class: 'why-t' }, h('b', null, S.ob2Fail), h('code', { dir: 'ltr' }, S.ob2Code)))),
         h('div', { class: 'why-card good' }, h('div', { class: 'why-head' }, icon('app', 15, 2), S.appName),
           h('div', { class: 'why-body' }, h('span', { class: 'why-ic' }, icon('check', 17, 2.6)), h('span', { class: 'why-t' }, h('b', null, S.ob2Ok), h('span', null, S.ob2OkSub)))))];
   } else if (step === 3) {
@@ -245,14 +260,14 @@ export function onboardingScreen(c: Ctx): Node[] {
         scanning ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
         : found.length ? found.map((f, i) =>
             h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), 'data-k': 'ob-found-' + f.ip, onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
-              h('span', { class: 'radio' }), h('span', { class: 'ip' }, f.ip), h('span', { class: 'nm' }, savedFor(c.st, f)?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd' }, f.tls) : null))
+              h('span', { class: 'radio' }), h('span', { class: 'ip', dir: 'ltr' }, f.ip), h('span', { class: 'nm' }, savedFor(c.st, f)?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd', dir: 'ltr' }, f.tls) : null))
         : h('div', { class: 'found-note' }, S.ob3None)),
       h('div', { class: 'type-ip' },
         h('div', { class: 'type-head' },
           h('label', { class: 'lbl', for: 'ob-ip' }, S.ob3Type),
           h('button', { class: 'chip find-btn rescan', disabled: scanning, 'data-k': 'ob-rescan', onClick: rescan },
             scanning ? icon('spinner', 13, 3, { class: 'spin' }) : icon('reload', 13, 2.4), scanning ? S.scanning : S.scanAgain)),
-        h('input', { id: 'ob-ip', class: 'field sm', placeholder: 'e.g. 192.168.1.1', value: ui.obIp ?? '', 'data-k': 'ob-ip',
+        h('input', { id: 'ob-ip', class: 'field sm', dir: 'ltr', placeholder: S.ipExamplePh, value: ui.obIp ?? '', 'data-k': 'ob-ip',
           onInput: (e: Event) => {
             ui.obIp = (e.target as HTMLInputElement).value;
             // redraw only when the typed text changes what is selected or what the main button does
@@ -262,8 +277,8 @@ export function onboardingScreen(c: Ctx): Node[] {
   } else if (step === 4) {
     body = [h('h1', null, S.ob4Title), h('p', { class: 'lead', style: { 'margin-top': '8px' } }, S.ob4Lead),
       h('div', { class: 'save-row' },
-        h('label', null, h('span', { class: 'lbl' }, S.name), h('input', { class: 'field', value: ui.name, placeholder: 'Home router', 'data-k': 'ob-name', onInput: (e: Event) => { ui.name = (e.target as HTMLInputElement).value; } })),
-        h('span', { class: 'ip-pill' }, chosenIp || S.ob4NoIp),
+        h('label', null, h('span', { class: 'lbl' }, S.name), h('input', { class: 'field', value: ui.name, placeholder: S.defaultRouterName, 'data-k': 'ob-name', onInput: (e: Event) => { ui.name = (e.target as HTMLInputElement).value; } })),
+        h('span', { class: 'ip-pill', dir: chosenIp ? 'ltr' : null }, chosenIp || S.ob4NoIp),
         h('span', { class: 'icon-row', role: 'radiogroup', 'aria-label': S.icon }, ['white2c', 'black3e', 'setA3', 'setA6', 'setB1', 'graphite3'].map((id) =>
           h('button', { class: 'icon-pick', role: 'radio', 'aria-checked': String(ui.icon === id), 'aria-label': S.iconLabel(id), onClick: () => { ui.icon = id; c.render(); } }, h('img', { src: iconSrc(id), alt: '' }))))),
       h('div', { class: 'creds' },

@@ -20,7 +20,10 @@ import {
   type PreviewTheme,
   type PrintOptions,
 } from '../../../shared/print-preview';
+import type { ResolvedLanguage } from '../../../shared/contract';
+import { dirFor } from '../../../shared/locale';
 import { h, icon, setStyle } from '../lib/dom';
+import { stringsFor } from '../lib/strings';
 
 declare global {
   interface Window {
@@ -46,8 +49,11 @@ const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 function applyTheme(t: PreviewTheme): void {
   const root = document.documentElement;
+  const lang: ResolvedLanguage = t.language ?? 'en';
   root.setAttribute('data-theme', t.theme);
   root.setAttribute('data-mode', t.mode);
+  root.setAttribute('lang', lang);
+  root.setAttribute('dir', dirFor(lang));
   root.classList.toggle('rp-lowres', t.lowResource);
 }
 
@@ -58,6 +64,8 @@ async function start(): Promise<void> {
 
   const root = document.getElementById('root')!;
   const initial = await bridge.getData();
+  let lang: ResolvedLanguage = initial.theme.language ?? 'en';
+  const P = () => stringsFor(lang).print;
   applyTheme(initial.theme);
 
   let options: PrintOptions = { ...initial.options };
@@ -80,23 +88,25 @@ async function start(): Promise<void> {
 
   // ---- persistent DOM scaffolding (controls update without recreating canvases)
   const docNameEl = h('span', { class: 'pp-doc-name', title: initial.title }, initial.title);
-  const docSubEl = h('span', { class: 'pp-doc-sub' }, initial.filename);
-  const prevBtn = h('button', { type: 'button', 'aria-label': 'Previous page', title: 'Previous page' }, icon('chevronUp', 14, 2.2));
-  const nextBtn = h('button', { type: 'button', 'aria-label': 'Next page', title: 'Next page' }, icon('chevronDown', 14, 2.2));
-  const pageCountEl = h('span', { class: 'pp-page-count', 'data-testid': 'page-count' }, '—');
-  const zoomOutBtn = h('button', { type: 'button', 'aria-label': 'Zoom out', title: 'Zoom out (Ctrl+-)' }, '−');
-  const zoomValBtn = h('button', { type: 'button', class: 'pp-zoom-val', 'aria-label': 'Toggle fit to width', title: 'Toggle fit to width (Ctrl+0)' }, 'Fit');
-  const zoomInBtn = h('button', { type: 'button', 'aria-label': 'Zoom in', title: 'Zoom in (Ctrl+=)' }, '+');
-  const saveBtn = h('button', { type: 'button', class: 'btn-secondary', 'data-testid': 'save-pdf' }, icon('download', 15, 2.2), 'Save PDF');
-  const printBtn = h('button', { type: 'button', class: 'btn-primary', 'data-testid': 'print-btn' }, icon('print', 15, 2.2), 'Print');
+  const docSubEl = h('span', { class: 'pp-doc-sub', dir: 'ltr' }, initial.filename);
+  const prevBtn = h('button', { type: 'button' }, icon('chevronUp', 14, 2.2));
+  const nextBtn = h('button', { type: 'button' }, icon('chevronDown', 14, 2.2));
+  const pageCountEl = h('span', { class: 'pp-page-count', 'data-testid': 'page-count', dir: 'ltr' }, '—');
+  const pagerGrp = h('div', { class: 'pp-pager', role: 'group' }, prevBtn, pageCountEl, nextBtn);
+  const zoomOutBtn = h('button', { type: 'button' }, '−');
+  const zoomValBtn = h('button', { type: 'button', class: 'pp-zoom-val' }, P().fit);
+  const zoomInBtn = h('button', { type: 'button' }, '+');
+  const zoomGrp = h('div', { class: 'pp-zoom', role: 'group' }, zoomOutBtn, zoomValBtn, zoomInBtn);
+  const saveLabelEl = h('span', null);
+  const printLabelEl = h('span', null);
+  const saveBtn = h('button', { type: 'button', class: 'btn-secondary', 'data-testid': 'save-pdf' }, icon('download', 15, 2.2), saveLabelEl);
+  const printBtn = h('button', { type: 'button', class: 'btn-primary', 'data-testid': 'print-btn' }, icon('print', 15, 2.2), printLabelEl);
 
   const topBar = h('header', { class: 'pp-bar' },
     h('div', { class: 'pp-title-grp' },
       h('span', { class: 'pp-title-ic' }, icon('print', 16, 2)),
       h('div', { class: 'pp-title-text' }, docNameEl, docSubEl)),
-    h('div', { class: 'pp-mid' },
-      h('div', { class: 'pp-pager', role: 'group', 'aria-label': 'Page navigation' }, prevBtn, pageCountEl, nextBtn),
-      h('div', { class: 'pp-zoom', role: 'group', 'aria-label': 'Preview zoom' }, zoomOutBtn, zoomValBtn, zoomInBtn)),
+    h('div', { class: 'pp-mid' }, pagerGrp, zoomGrp),
     h('div', { class: 'pp-actions' }, saveBtn, printBtn));
 
   // ---- sidebar controls
@@ -105,99 +115,153 @@ async function start(): Promise<void> {
   const marginBtns = new Map<MarginPreset, HTMLButtonElement>();
 
   const makeSeg = <T extends string>(
-    label: string,
-    items: readonly [T, string][],
+    optKey: string,
+    items: readonly T[],
     map: Map<T, HTMLButtonElement>,
     onPick: (val: T) => void,
   ) => {
-    const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label });
-    for (const [val, text] of items) {
+    const seg = h('div', { class: 'seg', role: 'radiogroup' });
+    for (const val of items) {
       const btn = h('button', {
         type: 'button',
         role: 'radio',
         'aria-checked': 'false',
-        'data-opt': `${label.toLowerCase()}-${val}`,
+        'data-opt': `${optKey}-${val}`,
         onClick: () => onPick(val),
-      }, text);
+      });
       map.set(val, btn);
       seg.appendChild(btn);
     }
     return seg;
   };
 
-  const scaleDownBtn = h('button', { type: 'button', 'aria-label': 'Decrease print scale' }, '−');
-  const scaleValEl = h('span', { 'data-testid': 'print-scale' }, '100%');
-  const scaleUpBtn = h('button', { type: 'button', 'aria-label': 'Increase print scale' }, '+');
+  const paperLblEl = h('span', { class: 'lbl' });
+  const paperSeg = makeSeg<Paper>('paper', ['A4', 'Letter'], paperBtns, (paper) => void applyOptions({ ...options, paper }));
+  const orientLblEl = h('span', { class: 'lbl' });
+  const orientSeg = makeSeg<Orientation>('orientation', ['portrait', 'landscape'], orientBtns, (orientation) =>
+    void applyOptions({ ...options, orientation }));
+  const marginLblEl = h('span', { class: 'lbl' });
+  const marginSeg = makeSeg<MarginPreset>('margins', ['default', 'minimal', 'none'], marginBtns, (margins) =>
+    void applyOptions({ ...options, margins }));
 
+  const scaleLblEl = h('span', { class: 'lbl' });
+  const scaleDownBtn = h('button', { type: 'button' }, '−');
+  const scaleValEl = h('span', { 'data-testid': 'print-scale', dir: 'ltr' }, '100%');
+  const scaleUpBtn = h('button', { type: 'button' }, '+');
+
+  const pagesLblEl = h('span', { class: 'lbl' });
   const rangeModeBtns = new Map<'all' | 'custom', HTMLButtonElement>();
+  const rangeModeSeg = makeSeg<'all' | 'custom'>('pages', ['all', 'custom'], rangeModeBtns, (mode) => {
+    rangeMode = mode;
+    rangeError = '';
+    if (mode === 'all') {
+      rangeDraft = '';
+      if (options.pageRanges) void applyOptions({ ...options, pageRanges: '' });
+      else syncControls();
+    } else {
+      syncControls();
+      rangeInput.focus();
+    }
+  });
   const rangeInput = h('input', {
     type: 'text',
+    dir: 'ltr',
     class: 'field sm',
-    placeholder: 'e.g. 1-3, 5',
-    'aria-label': 'Custom page range',
     spellcheck: 'false',
     autocomplete: 'off',
   });
-  const rangeApplyBtn = h('button', { type: 'button', class: 'pp-range-apply' }, 'Apply');
+  const rangeApplyBtn = h('button', { type: 'button', class: 'pp-range-apply' });
   const rangeErrEl = h('div', { class: 'pp-err', role: 'alert' });
   const rangeWrap = h('div', { class: 'pp-range-wrap' },
     h('div', { class: 'pp-range-row' }, rangeInput, rangeApplyBtn),
     rangeErrEl);
 
+  const bgTitleEl = h('b', null);
+  const bgSubEl = h('span', null);
   const bgSwitch = h('button', {
     type: 'button',
     class: 'switch',
     role: 'switch',
     'aria-checked': 'true',
-    'aria-label': 'Background graphics',
     'data-testid': 'bg-switch',
   }, h('span'));
 
-  const sourceNoteEl = h('div', { class: 'pp-note' }, 'The router tab was closed. You can still zoom, save, or print this preview.');
+  const sourceNoteEl = h('div', { class: 'pp-note' });
 
-  const sidebar = h('aside', { class: 'pp-side', 'aria-label': 'Print settings' },
-    h('div', { class: 'pp-group' },
-      h('span', { class: 'lbl' }, 'Paper size'),
-      makeSeg<Paper>('Paper', [['A4', 'A4'], ['Letter', 'Letter']], paperBtns, (paper) => void applyOptions({ ...options, paper }))),
-    h('div', { class: 'pp-group' },
-      h('span', { class: 'lbl' }, 'Orientation'),
-      makeSeg<Orientation>('Orientation', [['portrait', 'Portrait'], ['landscape', 'Landscape']], orientBtns, (orientation) =>
-        void applyOptions({ ...options, orientation }))),
-    h('div', { class: 'pp-group' },
-      h('span', { class: 'lbl' }, 'Margins'),
-      makeSeg<MarginPreset>('Margins', [['default', 'Default'], ['minimal', 'Minimal'], ['none', 'None']], marginBtns, (margins) =>
-        void applyOptions({ ...options, margins }))),
+  const sidebar = h('aside', { class: 'pp-side' },
+    h('div', { class: 'pp-group' }, paperLblEl, paperSeg),
+    h('div', { class: 'pp-group' }, orientLblEl, orientSeg),
+    h('div', { class: 'pp-group' }, marginLblEl, marginSeg),
     h('div', { class: 'pp-group' },
       h('div', { class: 'pp-scale-row' },
-        h('span', { class: 'lbl' }, 'Scale'),
+        scaleLblEl,
         h('div', { class: 'zoom-grp' }, scaleDownBtn, scaleValEl, scaleUpBtn))),
-    h('div', { class: 'pp-group' },
-      h('span', { class: 'lbl' }, 'Pages'),
-      makeSeg<'all' | 'custom'>('Pages', [['all', 'All'], ['custom', 'Custom']], rangeModeBtns, (mode) => {
-        rangeMode = mode;
-        rangeError = '';
-        if (mode === 'all') {
-          rangeDraft = '';
-          if (options.pageRanges) void applyOptions({ ...options, pageRanges: '' });
-          else syncControls();
-        } else {
-          syncControls();
-          rangeInput.focus();
-        }
-      }),
-      rangeWrap),
-    h('div', { class: 'pp-switch-row' },
-      h('div', { class: 't' },
-        h('b', null, 'Background graphics'),
-        h('span', null, 'Colours, headers and status bars')),
-      bgSwitch),
+    h('div', { class: 'pp-group' }, pagesLblEl, rangeModeSeg, rangeWrap),
+    h('div', { class: 'pp-switch-row' }, h('div', { class: 't' }, bgTitleEl, bgSubEl), bgSwitch),
     sourceNoteEl);
 
-  const busyBadge = h('div', { class: 'pp-busy', role: 'status' }, icon('spinner', 14, 2.4, { class: 'spin' }), 'Updating preview…');
-  const stage = h('main', { class: 'pp-stage', 'aria-label': 'Preview pages', tabindex: '0' });
+  const busyTextEl = h('span', null);
+  const busyBadge = h('div', { class: 'pp-busy', role: 'status' }, icon('spinner', 14, 2.4, { class: 'spin' }), busyTextEl);
+  const stage = h('main', { class: 'pp-stage', tabindex: '0' });
   const stageWrap = h('div', { class: 'pp-stage-wrap' }, busyBadge, stage);
 
   root.replaceChildren(h('div', { class: 'pp-app' }, topBar, h('div', { class: 'pp-body' }, sidebar, stageWrap)));
+
+  function syncLabels(): void {
+    const p = P();
+    document.title = p.title;
+    prevBtn.setAttribute('aria-label', p.prevPage);
+    prevBtn.title = p.prevPage;
+    nextBtn.setAttribute('aria-label', p.nextPage);
+    nextBtn.title = p.nextPage;
+    pagerGrp.setAttribute('aria-label', p.pageNav);
+    zoomOutBtn.setAttribute('aria-label', p.zoomOut);
+    zoomOutBtn.title = p.zoomOutTitle;
+    zoomValBtn.setAttribute('aria-label', p.zoomFitToggle);
+    zoomValBtn.title = p.zoomFitTitle;
+    zoomInBtn.setAttribute('aria-label', p.zoomIn);
+    zoomInBtn.title = p.zoomInTitle;
+    zoomGrp.setAttribute('aria-label', p.previewZoom);
+    saveLabelEl.textContent = p.savePdf;
+    printLabelEl.textContent = p.print;
+    sidebar.setAttribute('aria-label', p.settings);
+
+    paperLblEl.textContent = p.paperSize;
+    paperSeg.setAttribute('aria-label', p.paperLabel);
+    paperBtns.get('A4')!.textContent = 'A4';
+    paperBtns.get('Letter')!.textContent = 'Letter';
+
+    orientLblEl.textContent = p.orientation;
+    orientSeg.setAttribute('aria-label', p.orientation);
+    orientBtns.get('portrait')!.textContent = p.portrait;
+    orientBtns.get('landscape')!.textContent = p.landscape;
+
+    marginLblEl.textContent = p.margins;
+    marginSeg.setAttribute('aria-label', p.margins);
+    marginBtns.get('default')!.textContent = p.marginDefault;
+    marginBtns.get('minimal')!.textContent = p.marginMinimal;
+    marginBtns.get('none')!.textContent = p.marginNone;
+
+    scaleLblEl.textContent = p.scale;
+    scaleDownBtn.setAttribute('aria-label', p.scaleDown);
+    scaleUpBtn.setAttribute('aria-label', p.scaleUp);
+
+    pagesLblEl.textContent = p.pages;
+    rangeModeSeg.setAttribute('aria-label', p.pages);
+    rangeModeBtns.get('all')!.textContent = p.pagesAll;
+    rangeModeBtns.get('custom')!.textContent = p.pagesCustom;
+    rangeInput.placeholder = p.rangePh;
+    rangeInput.setAttribute('aria-label', p.rangeLabel);
+    rangeApplyBtn.textContent = p.apply;
+
+    bgTitleEl.textContent = p.bgTitle;
+    bgSubEl.textContent = p.bgSub;
+    bgSwitch.setAttribute('aria-label', p.bgTitle);
+    sourceNoteEl.textContent = p.sourceClosedNote;
+    busyTextEl.textContent = p.updating;
+    stage.setAttribute('aria-label', p.previewPages);
+  }
+  syncLabels();
 
   // ---- helpers
   function syncControls(): void {
@@ -238,7 +302,7 @@ async function start(): Promise<void> {
     pageCountEl.textContent = numPages > 0 ? `${currentPage} / ${numPages}` : '—';
     prevBtn.disabled = numPages <= 1 || currentPage <= 1;
     nextBtn.disabled = numPages <= 1 || currentPage >= numPages;
-    zoomValBtn.textContent = zoomMode === 'fit' ? 'Fit' : `${Math.round(zoomScale * 100)}%`;
+    zoomValBtn.textContent = zoomMode === 'fit' ? P().fit : `${Math.round(zoomScale * 100)}%`;
     zoomOutBtn.disabled = zoomMode === 'fixed' && zoomScale <= ZOOM_STEPS[0];
     zoomInBtn.disabled = zoomMode === 'fixed' && zoomScale >= ZOOM_STEPS[ZOOM_STEPS.length - 1];
     saveBtn.disabled = saving || updating || numPages === 0;
@@ -341,10 +405,10 @@ async function start(): Promise<void> {
       syncControls();
       await renderPages();
     } catch (e) {
-      loadError = (e as Error).message || 'Could not render the preview';
+      loadError = (e as Error).message || P().renderError;
       numPages = 0;
       clearCanvases();
-      stage.appendChild(h('div', { class: 'pp-empty' }, h('b', null, 'Preview could not be shown'), h('span', null, loadError)));
+      stage.appendChild(h('div', { class: 'pp-empty' }, h('b', null, P().cannotShow), h('span', null, loadError)));
       syncControls();
     }
   }
@@ -358,7 +422,7 @@ async function start(): Promise<void> {
       const res = await bridge.updateOptions(next);
       if (!res.ok) {
         rangeError = res.error;
-        if (/closed/i.test(res.error)) canRerender = false;
+        if (res.sourceClosed || /closed/i.test(res.error)) canRerender = false;
         return;
       }
       options = res.options;
@@ -371,7 +435,7 @@ async function start(): Promise<void> {
   }
 
   function submitRange(): void {
-    const parsed = parsePageRanges(rangeInput.value);
+    const parsed = parsePageRanges(rangeInput.value, undefined, lang);
     if (!parsed.ok) {
       rangeError = parsed.error;
       syncControls();
@@ -493,7 +557,12 @@ async function start(): Promise<void> {
     }
   });
 
-  bridge.onTheme((t) => applyTheme(t));
+  bridge.onTheme((t) => {
+    lang = t.language ?? 'en';
+    applyTheme(t);
+    syncLabels();
+    syncControls();
+  });
   bridge.onSourceClosed(() => {
     canRerender = false;
     syncControls();
@@ -516,6 +585,7 @@ async function start(): Promise<void> {
 void start().catch((e) => {
   const root = document.getElementById('root');
   if (root) {
-    root.replaceChildren(h('div', { class: 'pp-empty' }, h('b', null, 'Preview failed to load'), h('span', null, String((e as Error)?.message ?? e))));
+    const fallbackLang: ResolvedLanguage = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
+    root.replaceChildren(h('div', { class: 'pp-empty' }, h('b', null, stringsFor(fallbackLang).print.loadFailed), h('span', null, String((e as Error)?.message ?? e))));
   }
 });

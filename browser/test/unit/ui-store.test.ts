@@ -376,6 +376,8 @@ describe('SettingsStore', () => {
       theme: 'sky',
       mode: 'light',
       systemDark: true,
+      language: 'system',
+      systemLanguage: 'en',
       zoomPercent: 100,
       security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false, strictPublic: true },
       recentIps: [],

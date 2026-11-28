@@ -3,7 +3,7 @@ import type { AppInfo, FoundRouter, InternalPage, OpenError, OpenProgress, Route
 import { rp } from '../lib/app';
 import { type ArtHandle, mountHero, mountRouterArt } from '../lib/art';
 import { h, icon } from '../lib/dom';
-import { S } from '../lib/strings';
+import { t as tr } from '../lib/strings';
 
 export interface PageState {
   info: AppInfo;
@@ -31,9 +31,14 @@ export function makeArtCache(dark: () => boolean) {
   const nodes = new Map<string, { el: HTMLElement; handle: ArtHandle; sig: string; lit?: number }>();
   return {
     get(key: string, id: string, kind: 'hero' | 'router' | 'steps', cls: string): HTMLElement {
+      const S = tr();
       const sig = `${id}|${kind}|${dark()}`;
       const cur = nodes.get(key);
-      if (cur && cur.sig === sig) { cur.el.className = cls; return cur.el; }
+      if (cur && cur.sig === sig) {
+        cur.el.className = cls;
+        cur.el.setAttribute('aria-label', S.heroAlt);
+        return cur.el;
+      }
       cur?.handle.dispose();
       const el = h('div', { class: cls, role: 'img', 'aria-label': S.heroAlt });
       // mount after insertion so the art can measure its box
@@ -68,9 +73,12 @@ export function runScan(c: Ctx, then?: () => void): void {
   });
 }
 
-export const footer = () => h('div', { class: 'footer' },
-  h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), S.footerTls),
-  h('span', null, '·'), h('span', null, S.footerCerts), h('span', null, '·'), h('span', null, S.footerLocal));
+export const footer = () => {
+  const S = tr();
+  return h('div', { class: 'footer' },
+    h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), S.footerTls),
+    h('span', null, '·'), h('span', null, S.footerCerts), h('span', null, '·'), h('span', null, S.footerLocal));
+};
 
 export function statusOf(st: PageState, id: string): RouterStatus['status'] {
   return st.status.get(id)?.status ?? 'checking';
@@ -98,8 +106,10 @@ export function anchorFrom(e: MouseEvent, fromButton: boolean) {
 export const savedFor = (st: PageState, f: FoundRouter): SavedRouter | undefined => st.routers.find((r) => r.ip === f.ip);
 
 /** "Add router" next to a found device that is not saved yet: the Add router dialog, already filled in. */
-export const addFound = (f: FoundRouter): HTMLElement =>
-  h('button', {
+export const addFound = (f: FoundRouter): HTMLElement => {
+  const S = tr();
+  return h('button', {
     class: 'add-found', 'aria-label': S.addFoundAt(f.ip), title: S.addFoundAt(f.ip), 'data-k': 'add-' + f.ip,
     onClick: () => rp().overlay.open({ kind: 'routerDialog', routerId: null, prefill: { ip: f.ip, name: f.label ?? '' } }),
   }, icon('routerAdd', 18, 2), h('span', null, S.addFound));
+};

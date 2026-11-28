@@ -37,7 +37,7 @@ export class Hub {
   frozen = false;
   maximized = false;
   settings: Settings = {
-    theme: 'sky', mode: 'light', systemDark: false, zoomPercent: 100,
+    theme: 'sky', mode: 'light', systemDark: false, language: 'system', systemLanguage: 'en', zoomPercent: 100,
     security: { allowLegacyTls: true, acceptOldCerts: true, strictPublic: true, askBeforeSavedSignIn: false },
     recentIps: ['192.168.1.250', '192.168.1.1'], onboardingDone: true, hero: 'glb:rezus',
   };

@@ -1,5 +1,7 @@
-// Shared boot for the three views: the bridge and the theme/mode/low-resource classes on <html>.
-import type { AppInfo, RpBridge, Settings } from '../../../shared/contract';
+// Shared boot for the three views: the bridge and the theme/mode/language/dir/low-resource attributes on <html>.
+import type { AppInfo, ResolvedLanguage, RpBridge, Settings } from '../../../shared/contract';
+import { dirFor, resolveLanguage } from '../../../shared/locale';
+import { setLanguage } from './strings';
 
 export function rp(): RpBridge {
   if (!window.rp) throw new Error('window.rp is missing: the preload (app) or the mock (preview) must provide it');
@@ -10,10 +12,22 @@ export function resolvedMode(s: Settings): 'light' | 'dark' {
   return s.mode === 'system' ? (s.systemDark ? 'dark' : 'light') : s.mode;
 }
 
+export function resolvedLanguage(s: Pick<Settings, 'language' | 'systemLanguage'>): ResolvedLanguage {
+  return resolveLanguage(s.language ?? 'system', s.systemLanguage ?? 'en');
+}
+
+export function applyLanguage(lang: ResolvedLanguage): void {
+  const root = document.documentElement;
+  root.setAttribute('lang', lang);
+  root.setAttribute('dir', dirFor(lang));
+  setLanguage(lang);
+}
+
 export function applyTheme(s: Settings, info?: AppInfo): void {
   const root = document.documentElement;
   root.setAttribute('data-theme', s.theme);
   root.setAttribute('data-mode', resolvedMode(s));
+  applyLanguage(resolvedLanguage(s));
   if (info) {
     root.setAttribute('data-channel', info.channel);
     root.classList.toggle('rp-lowres', info.lowResource);

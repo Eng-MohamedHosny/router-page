@@ -19,9 +19,12 @@ export function tabWidth(width: number, count: number): number {
 }
 
 /** The position a tab dropped at `x` (window coordinates) takes among `count` tabs: 0..count. */
-export function dropIndex(x: number, width: number, count: number): number {
+export function dropIndex(x: number, width: number, count: number, rtl = false): number {
   if (!count) return 0;
-  const index = Math.round((x - STRIP.left) / tabWidth(width, count));
+  const w = tabWidth(width, count);
+  // In RTL, window controls (captions) stay at the right edge followed by the app icon, and tabs grow leftward.
+  const offset = rtl ? width - STRIP.captions - STRIP.left - x : x - STRIP.left;
+  const index = Math.round(offset / w);
   return Math.min(count, Math.max(0, index));
 }
 
@@ -41,15 +44,16 @@ const inside = (p: Point, r: Rect) => p.x >= r.x && p.x < r.x + r.width && p.y >
  * strip takes the tab, anywhere else in it (or on no window at all) is "outside". A window hidden behind
  * it never receives a tab.
  */
-export function resolveDrop<T>(cursor: Point, candidates: readonly DropCandidate<T>[]): Drop<T> {
+export function resolveDrop<T>(cursor: Point, candidates: readonly DropCandidate<T>[], rtl = false): Drop<T> {
   const hit = candidates.find((c) => inside(cursor, c.bounds));
   if (!hit || cursor.y >= hit.bounds.y + TAB_STRIP_HEIGHT) return { kind: 'outside' };
-  return { kind: 'strip', window: hit.window, index: dropIndex(cursor.x - hit.bounds.x, hit.bounds.width, hit.tabs) };
+  return { kind: 'strip', window: hit.window, index: dropIndex(cursor.x - hit.bounds.x, hit.bounds.width, hit.tabs, rtl) };
 }
 
 /** Top-left of a window torn off at `cursor` (its first tab ends up under the pointer), kept on the screen. */
-export function tearOffPosition(cursor: Point, size: { width: number; height: number }, work: Rect): Point {
-  const x = cursor.x - (STRIP.left + STRIP.tabWidth / 2);
+export function tearOffPosition(cursor: Point, size: { width: number; height: number }, work: Rect, rtl = false): Point {
+  const tabCenterX = rtl ? size.width - STRIP.captions - STRIP.left - STRIP.tabWidth / 2 : STRIP.left + STRIP.tabWidth / 2;
+  const x = cursor.x - tabCenterX;
   const y = cursor.y - TAB_STRIP_HEIGHT / 2;
   return {
     x: Math.round(Math.max(work.x, Math.min(x, work.x + work.width - Math.min(size.width, work.width)))),

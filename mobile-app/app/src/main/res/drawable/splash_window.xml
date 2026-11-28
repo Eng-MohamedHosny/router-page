@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Board M1 splash: bg, the 120 dp tile with the mark, and the name 48 dp from the bottom. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item
+        android:width="200dp"
+        android:height="200dp"
+        android:gravity="center"
+        android:top="32dp">
+        <shape android:shape="oval">
+            <gradient
+                android:centerColor="@color/splash_shadow"
+                android:endColor="@color/splash_shadow_end"
+                android:gradientRadius="100dp"
+                android:startColor="@color/splash_shadow"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="@color/splash_tile" />
+        </shape>
+    </item>
+    <item
+        android:width="66dp"
+        android:height="66dp"
+        android:drawable="@drawable/splash_mark"
+        android:gravity="center" />
+    <item
+        android:width="88.44dp"
+        android:height="18.9dp"
+        android:bottom="48dp"
+        android:drawable="@drawable/splash_wordmark"
+        android:gravity="bottom|center_horizontal" />
+</layer-list>

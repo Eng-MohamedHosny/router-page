@@ -1,15 +1,18 @@
-# Mobile handoff (Android) — snapshot 2026-11-28 ~22:30 Cairo
+# Mobile handoff (Android) — snapshot 2026-11-28 ~23:00
 
 Start here in a fresh chat: read `docs/ORCHESTRATION.md` and this file (and only what it points to), then continue from "Next steps". Reply to the owner in Egyptian Arabic. History lives in `docs/mobile/STATUS.md`; don't re-read it whole.
 
 Scope: `mobile-app/` and `docs/mobile/` only. Desktop (`browser/`, desktop docs) belongs to another orchestrator in the same checkout.
 
-## Now (in flight)
-- **Running:**
-  - P-UX finish (Sonnet; merges `t3/75fb9488` onto main, resolves StartScreen, local rp-api36 recordings, SignInFlowTest once): `thread:delegated-task:command%3Amcp%3A5edb198f-53a6-4d0c-9f28-9ac7eccdacfc%3Adelegate-task%3Acf8d7077-e66d-46be-85ac-491919591caa`
-  - P-3D polish (Sonnet; still image when totalMem < 3 GiB / lowRam / no WebGL + debug force switch, RAM trim, splash blank gap + flaky flight phase; verifies on **Revyl cloud** emulator, not local): `thread:delegated-task:command%3Amcp%3A5edb198f-53a6-4d0c-9f28-9ac7eccdacfc%3Adelegate-task%3Abfdade53-8116-4a64-916c-3115b095fee9`
-  - ZTE plan: Neon answered NOT AGREED with 6 objections (net error codes come via `error.description` names not numbers; keep CL:0; first-chunk pre-read rules; https fallback GET/port 80 only + keep signIn armed; disposition token match + GatedMitmRelay stays strict; copyUpTo clean-EOF only). I accepted all 6 and asked for AGREED in the debate thread. On AGREED → new Neon `delegate_task` with plan below + those 6.
-- Do **not** resume the old mobile chat `thread:mcp:9329bfce-9bef-4f2d-9065-a2b9af4f3e7c:390ca6b2-e400-469d-b629-4f1d54c42d0f:1` or its dead sub-agents (cache-miss cost).
+## Now (in flight) — MOVED TO THE INSTABOX MACHINE (2026-11-28 ~23:00)
+- The owner shut down the Windows dev PC. All mobile work continues on the remote T3 machine (`instabox-remote-mo`, Linux, repo at `/data/home/Projects/router-page`, cloned from GitHub).
+- The two Sonnet tasks on the old PC were stopped mid-work and their WIP was pushed as branches (exception to "push main only", owner's instruction so the work can move):
+  - `wip/mobile-pux-finish` — P-UX merged onto main (`t3/75fb9488` + P-3D), StartScreen resolved. Left: re-record legit snapshots, build, targeted tests, recordings, SignInFlowTest once, `docs/mobile/pux-notes.md`, real commit message.
+  - `wip/mobile-p3d-polish` — still image when totalMem < 3 GiB / lowRam / no WebGL (+ debug force switch + unit test), RAM trim, splash blank gap + deterministic router-in-card/flight phase. Partially done (uncommitted edits in Router3DEngine/View, pace.js, SplashScreen were committed as WIP). Left: finish, re-measure RAM, verify splash 3x.
+  - Read each WIP commit message for the agent's own "where I am".
+- ZTE plan: Neon (mobile debate thread) answered NOT AGREED with 6 objections; I accepted all 6 and asked for AGREED. Check the last message of the debate thread; on AGREED → delegate the fix (non-UI → Neon).
+- **The instabox machine has no Android SDK/emulator yet.** First check `java -version`, Android SDK (`sdkmanager`), KVM (`ls /dev/kvm`). If there is no SDK: install cmdline-tools + platform 36 + build-tools via sdkmanager (JDK 17+), set `ANDROID_HOME`. Emulator only if `/dev/kvm` exists; otherwise use **Revyl** cloud emulators for UI checks (install Revyl CLI on Linux and ask the owner to log in, or ask him) and JVM/Roborazzi tests locally. Android tests needing the PC mocks/LAN routers wait for the owner's phone.
+- Do **not** resume the old mobile chats (cache-miss cost).
 
 ## Last done
 - **P-3D merged** (`8804e83`, branch `t3/dfdf4572`): 3D router WebView (lockdown reviewed: JS only, no file/content/network, 403 for all but its assets, deny permissions), splash D/F/DF rework, diagnostics wrap, router icons. Notes `docs/mobile/p3d-notes.md`. Idle start RAM: 84.8 → 216.6 MB PSS (+132; polish task addresses it). Release APK 2.79 → 3.52 MB. Targeted 153/153; full gate not yet run.

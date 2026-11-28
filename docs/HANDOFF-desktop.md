@@ -48,4 +48,6 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
 - **Background waits:** `t3_background_wait` needs the Bash background task id, not a delegate id.
 - **`ui:shots`:** it rewrites ~190 tracked PNGs in `docs/ui-build/screens`. Revert them with `git checkout -- docs/ui-build/screens` unless the change is intended.
 - **HTTPS short bodies:** the TLS-bridge path is still not lenient to them. WS11's analysis says to wait for a field report, then do a per-host opt-in.
+- **Linux box toolchain (checked 2026-11-28):** `cd browser && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci`, then `npm run typecheck` (clean) and `npx vitest run <files>` work. All unit tests pass except `ci-guard.test.ts` (3 tests), which needs the Electron binary. That's expected on Linux, so ignore it here.
+- **The desktop Neon debate thread** (id in ORCHESTRATION) lives on the Windows PC's T3 and is unreachable from the Linux box. Start ONE new debate thread here when the next debate begins, and record its id in this file.
 - **Auto-logout:** dropped by the owner. It only works for known models, so don't re-propose it.

@@ -11,10 +11,9 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 /**
- * Removes every trace of the previous router session (plan §5). Runs at startup and must finish
- * before the first load, which also covers a process that was killed without any exit hook.
- *
- * TODO(M2): also run it when a router is closed or switched.
+ * Removes every trace of the previous router session (plan §5). Runs at startup (awaited before
+ * the first load, which also covers a process killed without any exit hook) and on router close or
+ * switch.
  */
 object SessionWipe {
     suspend fun run(context: Context, webView: WebView) = withContext(Dispatchers.Main) {

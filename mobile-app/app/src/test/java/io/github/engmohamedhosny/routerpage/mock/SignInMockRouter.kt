@@ -309,7 +309,9 @@ class SignInMocks(private val basePort: Int = BASE_PORT, private val log: (Strin
         output.flush()
         // as above: let the caller close first
         try {
-            while (socket.getInputStream().read() >= 0) Unit
+            while (socket.getInputStream().read() >= 0) {
+                // drain until client closes
+            }
         } catch (_: IOException) {
             // the read timeout
         }

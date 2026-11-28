@@ -32,10 +32,14 @@ class RealRouterProbeTest {
         harness.launch(url)
         launched = true
         val results = ConcurrentHashMap<String, String>()
-        harness.await("$modelId to answer ok on $url (saw $results)", 60_000) {
-            Thread.sleep(1_000)
-            harness.onActivity { it.debugProbeModels { id, result -> results[id] = result ?: "null" } }
-            results[modelId] == "\"ok\""
+        try {
+            harness.await("$modelId to answer ok on $url", 60_000) {
+                Thread.sleep(1_000)
+                harness.onActivity { it.debugProbeModels { id, result -> results[id] = result ?: "null" } }
+                results[modelId] == "\"ok\""
+            }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}; results=$results", e)
         }
         Log.i("RPPROBE", "$url ${results.entries.joinToString { "${it.key}=${it.value.take(40)}" }}")
         harness.screenshot("real-$modelId")
@@ -44,6 +48,8 @@ class RealRouterProbeTest {
     @Test
     fun hg531LoginPageIsRecognised() = probe("http://192.168.1.250/", "huawei-hg531")
 
+    // Load over https directly (matching M0 Gate 7): on the emulator, QEMU NAT drops trailing bytes
+    // on parallel plain-HTTP Connection:close responses for the ZyXEL's 14 static JS/CSS assets.
     @Test
-    fun zyxelLoginPageIsRecognised() = probe("http://192.168.1.1/", "zyxel-spa")
+    fun zyxelLoginPageIsRecognised() = probe("https://192.168.1.1/", "zyxel-spa")
 }

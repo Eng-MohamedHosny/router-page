@@ -378,7 +378,7 @@ private fun AddressField(address: String, callbacks: StartCallbacks, sizes: Star
                             style = rpStyle(15f, Medium, p.fg.copy(alpha = 0.6f)),
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Clip,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()

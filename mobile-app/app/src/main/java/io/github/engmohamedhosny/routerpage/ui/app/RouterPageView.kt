@@ -112,7 +112,6 @@ data class RouterPageUi(
 data class RouterPageActions(
     val view: RouterViewCallbacks = RouterViewCallbacks(),
     val onCancelLoading: () -> Unit = {},
-    val onErrorBack: () -> Unit = {},
     val onErrorPrimary: (ErrorPrimaryAction) -> Unit = {},
     val onErrorSecondary: (ErrorSecondaryAction) -> Unit = {},
     val onErrorTip: (ErrorTipAction) -> Unit = {},
@@ -141,11 +140,17 @@ fun RouterPageView(
     val top = ui.view.topBar
     Box(Modifier.fillMaxSize().background(RouterPageTheme.palette.bg)) {
         if (ui.error != null) {
-            SystemBars {
+            // not SystemBars: the top bar itself reaches behind the status bar, as on a router page
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
                 RouterErrorScreen(
                     state = ui.error,
-                    onBack = actions.onErrorBack,
-                    onMenuClick = actions.view.topBar.onMenu,
+                    tabCount = top.tabCount,
+                    topBar = actions.view.topBar,
                     onPrimaryAction = actions.onErrorPrimary,
                     onSecondaryAction = actions.onErrorSecondary,
                     onTipAction = actions.onErrorTip,

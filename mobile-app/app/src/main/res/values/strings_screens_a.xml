@@ -16,7 +16,7 @@
     <!-- start page -->
     <string name="sa_start_title">Let\'s open your router</string>
     <string name="sa_start_sub">Built for old ISP routers that newer browsers block with security errors.</string>
-    <string name="sa_start_field_hint">Enter the IP of your router — e.g. 192.168.1.1</string>
+    <string name="sa_start_field_hint">e.g. 192.168.1.1</string>
     <string name="sa_open">Open</string>
     <string name="sa_chips_label">Recent and found addresses</string>
     <string name="sa_connection_details">Connection details</string>

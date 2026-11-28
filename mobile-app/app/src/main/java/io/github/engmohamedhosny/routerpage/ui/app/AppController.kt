@@ -398,6 +398,13 @@ class AppController(
         }
     }
 
+    /** The error page's "Open https": the same router and path on https, in this tab. */
+    fun openHttps() {
+        val target = tab.target ?: return
+        val url = Addresses.httpsUrl(tab.url.ifEmpty { target.url }) ?: return
+        openInCurrent(target.copy(url = url))
+    }
+
     /** The tab goes back to the start page. */
     fun leaveRouter(which: BrowserTab = tab) {
         which.leave()

@@ -4,17 +4,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
 import io.github.engmohamedhosny.routerpage.ui.screens.errors.ErrorPageVariant
 import io.github.engmohamedhosny.routerpage.ui.screens.errors.RouterErrorPageState
 import io.github.engmohamedhosny.routerpage.ui.screens.errors.RouterErrorScreen
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 import io.github.engmohamedhosny.routerpage.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,8 +47,8 @@ class ErrorsScreenshotTest {
                 Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
                     RouterErrorScreen(
                         state = state,
-                        onBack = {},
-                        onMenuClick = {},
+                        tabCount = 2,
+                        topBar = TopBarCallbacks(),
                         onPrimaryAction = {},
                         onSecondaryAction = {},
                     )
@@ -66,6 +73,7 @@ class ErrorsScreenshotTest {
         wifiSsid = "Home-5G",
         wifiSubnet = "192.168.1.x",
         waitedSeconds = 5,
+        scheme = "http",
     )
 
     private fun wifiOffState() = RouterErrorPageState.fromProxyError(
@@ -146,14 +154,61 @@ class ErrorsScreenshotTest {
     @Test fun errors_bad_response_light() = capture(
         "errors_bad_response_light",
         ThemeMode.Light,
-        RouterErrorPageState.fromProxyError("bad-response", "192.168.1.250", "Home router"),
+        RouterErrorPageState.fromProxyError("bad-response", "192.168.1.250", "Home router", scheme = "http"),
     )
 
     @Test fun errors_bad_response_dark() = capture(
         "errors_bad_response_dark",
         ThemeMode.Dark,
-        RouterErrorPageState.fromProxyError("bad-response", "192.168.1.250", "Home router"),
+        RouterErrorPageState.fromProxyError("bad-response", "192.168.1.250", "Home router", scheme = "http"),
     )
+
+    // ------------------------------------------------------------------ Actions and top bar
+    @Test
+    fun offersHttpsOnlyForRouterPagesThatFailedOverHttp() {
+        fun offers(code: String, scheme: String?) =
+            RouterErrorPageState.fromProxyError(code, "192.168.1.1", scheme = scheme).offersHttps
+
+        listOf("dns", "unreachable", "timeout", "bad-response").forEach { code ->
+            assertTrue(code, offers(code, "http"))
+            assertFalse(code, offers(code, "https"))
+            assertFalse(code, offers(code, null))
+        }
+        listOf("tls-handshake", "pin-mismatch").forEach { assertFalse(it, offers(it, "https")) }
+        listOf(
+            "no-lan-network",
+            "vpn-lockdown",
+            "out-of-scope",
+            RouterErrorPageState.CODE_LOCAL_NETWORK_DENIED,
+            RouterErrorPageState.CODE_WEBVIEW_TOO_OLD,
+        ).forEach { assertFalse(it, offers(it, "http")) }
+    }
+
+    @Test
+    fun errorScreenActionsAndTopBarReportTheirTaps() {
+        val taps = mutableListOf<String>()
+        composeRule.setContent {
+            RouterPageTheme(mode = ThemeMode.Light, isLowRamOverride = false) {
+                Box(modifier = Modifier.size(width = 360.dp, height = 800.dp)) {
+                    RouterErrorScreen(
+                        state = cantReachState(),
+                        tabCount = 2,
+                        topBar = TopBarCallbacks(
+                            onAddressClick = { taps += "address" },
+                            onTabs = { taps += "tabs" },
+                        ),
+                        onPrimaryAction = { taps += it.name },
+                        onSecondaryAction = { taps += it.name },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("192.168.1.3").performClick()
+        composeRule.onNodeWithContentDescription("2 open tabs").performClick()
+        composeRule.onNodeWithText("Open https").performScrollTo().performClick()
+        composeRule.onNodeWithText("Copy report").performScrollTo().performClick()
+        assertEquals(listOf("address", "tabs", "OpenHttps", "CopyReport"), taps)
+    }
 
     // ------------------------------------------------------------------ Proxy error code mapping
     @Test

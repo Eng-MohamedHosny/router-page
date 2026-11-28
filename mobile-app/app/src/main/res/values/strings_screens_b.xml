@@ -58,6 +58,8 @@
     <!-- M8 Errors -->
     <string name="rp_b_error_badge">ERROR</string>
     <string name="rp_b_error_edit_router">Edit router</string>
+    <string name="rp_b_error_open_https">Open https</string>
+    <string name="rp_b_error_copy_report">Copy report</string>
     <string name="rp_b_error_open_settings">Open settings</string>
     <string name="rp_b_error_update">Update</string>
     <string name="rp_b_error_open_in_browser">Open in browser</string>

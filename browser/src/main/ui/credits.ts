@@ -13,6 +13,7 @@ export function credits(channel: ChannelId): AppInfo['credits'] {
     { title: 'Router We (3D model)', author: 'AmrTi70', ...CC_BY },
     { title: 'Router with antennas (3D model)', author: 'assetfactory', license: 'Sketchfab Standard' },
     { title: 'Plus Jakarta Sans', author: 'Tokotype', license: 'SIL OFL 1.1', url: 'https://github.com/tokotype/PlusJakartaSans' },
+    { title: 'PDF.js', author: 'Mozilla and contributors', license: 'Apache-2.0', url: 'https://mozilla.github.io/pdf.js/' },
   ];
   // the 3D viewer ships on Modern only
   if (channel === 'modern') list.push({ title: 'three.js', author: 'three.js authors', license: 'MIT', url: 'https://threejs.org/' });

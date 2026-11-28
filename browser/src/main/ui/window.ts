@@ -3,7 +3,8 @@
  * that shows an internal screen, a router view per router tab, and the overlay view on top. Tabs,
  * screen state, overlay, find and diagnostics are all scoped to this window.
  */
-import { app, BrowserWindow, clipboard, screen, webContents as allWebContents, type Event, type Input, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, screen, webContents as allWebContents, type Event, type Input, type WebContents, type WebContentsPrintOptions } from 'electron';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,8 +46,23 @@ import { watchSideButtons, type SideButton, type SideButtonSource } from './mous
 import { matchShortcut, type Shortcut } from './shortcuts';
 import { buildReport } from './report';
 import { styleRouterScrollbars } from './scrollbars';
-import { paperFor, removePreview, renderPdf, writePreview, type PreviewFile } from './print-preview';
-import { backgroundFor } from './theme';
+import {
+  defaultPrintOptions,
+  isWide,
+  paperFor,
+  parsePageRanges,
+  previewName,
+  removePreview,
+  renderPdf,
+  sanitizePrintOptions,
+  toWebContentsPrintOptions,
+  updatePreview,
+  writePreview,
+  type PreviewFile,
+  type PrintOptions,
+} from './print-preview';
+import type { PreviewPayload, PreviewSaveResult, PreviewTheme, PreviewUpdateResult } from '../../shared/print-preview';
+import { backgroundFor, isDark } from './theme';
 import type { Services } from './services';
 
 export interface OpenRequest {
@@ -65,6 +81,18 @@ export interface WindowHost {
   closed(win: AppWindow): void;
   clearBrowsingData(): Promise<void>;
   exit(): void;
+  registerPreview(wc: WebContents, tab: Tab, fileUrl: string): void;
+  unregisterPreview(wc: WebContents): void;
+  notifyPreviewSourceClosed(sourceTab: Tab): void;
+}
+
+export interface PreviewState extends PreviewFile {
+  title: string;
+  options: PrintOptions;
+  /** the router tab that produced this preview, if still alive on the same open `sourceSeq` */
+  sourceTab?: Tab;
+  sourceSeq: number;
+  rendering: boolean;
 }
 
 type Entry = { kind: 'internal'; page: InternalPage; section?: SettingsSection } | { kind: 'router' } | { kind: 'pdf' };
@@ -90,8 +118,8 @@ export interface Tab {
   state: 'loading' | 'router' | 'error';
   view?: CompatView;
   viewReady?: Promise<boolean>;
-  /** a print preview tab: `view` then shows this file in the PDF viewer, and is never a router view */
-  pdf?: PreviewFile;
+  /** a print preview tab: `view` then shows our PDF.js preview UI for this file, and is never a router view */
+  pdf?: PreviewState;
   routerId: string | null;
   name: string;
   url: string;
@@ -316,7 +344,13 @@ export class AppWindow {
     const color = backgroundFor(this.s.settings.get());
     this.s.compat.setViewBackground(this.chrome, color);
     this.s.compat.setViewBackground(this.pageView, color);
+    for (const t of this.tabs) if (t.pdf && t.view) this.s.compat.setViewBackground(t.view, color);
     if (!this.window.isDestroyed()) this.window.setBackgroundColor(color);
+  }
+
+  private previewTheme(): PreviewTheme {
+    const settings = this.s.settings.get();
+    return { theme: settings.theme, mode: isDark(settings) ? 'dark' : 'light', lowResource: this.s.tuning.lowResource };
   }
 
   private ownViews(): CompatView[] {
@@ -345,6 +379,11 @@ export class AppWindow {
   get pdfContents(): WebContents | undefined {
     const tab = this.active();
     return tab?.pdf && !tab.view?.webContents.isDestroyed() ? tab.view?.webContents : undefined;
+  }
+
+  /** test hook: the temporary PDF file path of the active preview tab */
+  get pdfFile(): string | undefined {
+    return this.active()?.pdf?.file;
   }
 
   /** test hook: bounds each attached view was given */
@@ -613,12 +652,14 @@ export class AppWindow {
 
   private destroyTab(tab: Tab): void {
     this.cancelOpen(tab);
+    this.host.notifyPreviewSourceClosed(tab);
     this.dropView(tab);
   }
 
   /** Destroys the tab's view; of a print preview, the temporary file goes with it. */
   private dropView(tab: Tab): void {
     if (tab.view) {
+      if (tab.pdf) this.host.unregisterPreview(tab.view.webContents);
       this.attached = this.attached.filter((v) => v !== tab.view);
       this.s.compat.destroyView(this.window, tab.view);
       tab.view = undefined;
@@ -813,6 +854,7 @@ export class AppWindow {
 
     // a preview tab that is used for a router drops its PDF: that view must never load a router
     if (tab.pdf) this.dropView(tab);
+    else this.host.notifyPreviewSourceClosed(tab);
 
     // the new open replaces an earlier router entry of this tab (one router view per tab)
     const before = tab.entries.slice(0, tab.index + 1).filter((e) => e.kind === 'internal');
@@ -1362,7 +1404,7 @@ export class AppWindow {
     this.window.setFullScreen(!this.window.isFullScreen());
   }
 
-  /** "Print…" / Ctrl+P: a preview of the router page as a PDF, in its own tab (Legacy: the system dialog). */
+  /** "Print…" / Ctrl+P: a preview of the router page as a PDF, in its own tab (both Modern and Legacy). */
   print(): void {
     const tab = this.active();
     const kind = tab && this.kindOf(tab);
@@ -1370,7 +1412,6 @@ export class AppWindow {
     if (kind === 'pdf') return this.toast({ tone: 'ok', text: 'Use the print button at the top of the preview' });
     const wc = kind === 'router' ? this.routerContents(tab) : undefined;
     if (!tab || !wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
-    if (!this.s.compat.caps.pdfPreview) return this.printWithDialog(wc);
     if (this.tabs.length >= MAX_TABS) return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
     if (this.rendering) return;
     void this.preview(tab, wc);
@@ -1383,9 +1424,20 @@ export class AppWindow {
     const gone = () => tab.owner.disposed || seq !== tab.seq || wc.isDestroyed() || !tab.owner.tabs.includes(tab);
     try {
       this.toast({ tone: 'ok', text: 'Preparing the print preview…' });
-      const data = await renderPdf(wc, paperFor(app.getLocaleCountryCode()));
+      const wide = await isWide(wc);
       if (gone()) return;
-      await tab.owner.openPreview(writePreview(app.getPath('temp'), tab.name, data));
+      const options = defaultPrintOptions(paperFor(app.getLocaleCountryCode()), wide);
+      const data = await renderPdf(wc, options, this.s.compat.caps.pdfMarginsInInches);
+      if (gone()) return;
+      const file = writePreview(app.getPath('temp'), tab.name, data);
+      await tab.owner.openPreview({
+        ...file,
+        title: tab.name || 'Router page',
+        options,
+        sourceTab: tab,
+        sourceSeq: seq,
+        rendering: false,
+      });
     } catch (e) {
       this.s.log(`print preview failed: ${(e as Error).message}`);
       if (!gone()) tab.owner.printWithDialog(wc);
@@ -1395,10 +1447,11 @@ export class AppWindow {
   }
 
   /**
-   * A tab showing the PDF in Chromium's viewer. The view has no preload, no IPC and no router session: it can
-   * load that one file and nothing else.
+   * A tab showing the PDF rendered onto canvases by our bundled PDF.js viewer. The view runs in the
+   * isolated `preview` session (no network, no router cookies, no `window.rp`), with only the narrow
+   * `ui-preview.js` preload for fetching the PDF bytes, changing print options, saving, and printing.
    */
-  private async openPreview(pdf: PreviewFile): Promise<void> {
+  private async openPreview(pdf: PreviewState): Promise<void> {
     if (this.tabs.length >= MAX_TABS) {
       removePreview(pdf.dir);
       return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
@@ -1408,24 +1461,28 @@ export class AppWindow {
     try {
       view = s.compat.createView({
         session: s.sessions.preview,
+        preload: path.join(s.preloadDir, 'ui-preview.js'),
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
         webSecurity: true,
         spellcheck: false,
-        plugins: true, // the built-in PDF viewer
+        plugins: false,
       });
     } catch (e) {
       removePreview(pdf.dir);
       throw e;
     }
     const wc = view.webContents;
-    const url = pathToFileURL(pdf.file).href;
+    const url = pathToFileURL(path.join(s.uiDir, 'print-preview.html')).href;
     wc.on('will-navigate', (e: Event) => e.preventDefault());
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     s.compat.setViewBackground(view, backgroundFor(s.settings.get()));
 
     const tab = this.addTab({ kind: 'pdf' }, { view, pdf });
+    this.host.registerPreview(wc, tab, url);
+    // the preview tab is open: clear the "Preparing…" toast if it is still up
+    if (this.overlay.kind === 'toast') this.overlay.close();
     wc.on('before-input-event', (e: Event, input: Input) => {
       const shortcut = matchShortcut(input);
       if (!shortcut || !VIEWER_SHORTCUTS.includes(shortcut)) tab.owner.onKey(e, input, wc);
@@ -1433,12 +1490,116 @@ export class AppWindow {
     await wc.loadURL(url).catch((e: Error) => s.log(`print preview did not load: ${e.message}`));
   }
 
+  /** Returns the live router WebContents for a preview tab if the source tab is still on the same page. */
+  private livePreviewSource(pdf: PreviewState): WebContents | undefined {
+    const src = pdf.sourceTab;
+    if (!src || src.owner.disposed || src.seq !== pdf.sourceSeq || !src.owner.tabs.includes(src)) return undefined;
+    return src.owner.routerContents(src);
+  }
+
+  /** IPC: initial PDF bytes + metadata for a print preview tab. */
+  previewGetData(tab: Tab): PreviewPayload {
+    const pdf = tab.pdf;
+    if (!pdf) throw new Error('preview tab has no PDF');
+    const buf = fs.readFileSync(pdf.file);
+    return {
+      pdfBytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      title: pdf.title,
+      filename: path.basename(pdf.file),
+      options: { ...pdf.options },
+      theme: this.previewTheme(),
+      canRerender: !!this.livePreviewSource(pdf),
+    };
+  }
+
+  /** IPC: re-renders the preview PDF with updated options from the preview sidebar. */
+  async previewUpdateOptions(tab: Tab, rawOptions: unknown): Promise<PreviewUpdateResult> {
+    const pdf = tab.pdf;
+    if (!pdf) return { ok: false, error: 'Preview is no longer open' };
+    const next = sanitizePrintOptions(rawOptions, pdf.options);
+    const parsed = parsePageRanges(next.pageRanges);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    const normalized: PrintOptions = { ...next, pageRanges: parsed.normalized };
+
+    const sourceWc = this.livePreviewSource(pdf);
+    if (!sourceWc) {
+      pdf.sourceTab = undefined;
+      return { ok: false, error: 'Source router page was closed' };
+    }
+    if (pdf.rendering) return { ok: false, error: 'Preview is already updating' };
+    pdf.rendering = true;
+    try {
+      const data = await renderPdf(sourceWc, normalized, this.s.compat.caps.pdfMarginsInInches);
+      if (tab.pdf !== pdf) return { ok: false, error: 'Preview closed' };
+      updatePreview(pdf, data);
+      pdf.options = normalized;
+      return {
+        ok: true,
+        pdfBytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+        options: { ...normalized },
+      };
+    } catch (e) {
+      const msg = (e as Error).message || 'Could not update preview';
+      this.s.log(`print preview update failed: ${msg}`);
+      return { ok: false, error: msg };
+    } finally {
+      pdf.rendering = false;
+    }
+  }
+
+  /** IPC: sends the previewed page to the system print dialog with the chosen options. */
+  previewPrint(tab: Tab, rawOptions: unknown): void {
+    const pdf = tab.pdf;
+    if (!pdf) return;
+    const opts = sanitizePrintOptions(rawOptions, pdf.options);
+    const parsed = parsePageRanges(opts.pageRanges);
+    const finalOpts: PrintOptions = { ...opts, pageRanges: parsed.ok ? parsed.normalized : '' };
+    const sourceWc = this.livePreviewSource(pdf);
+    if (sourceWc) {
+      this.printWithDialog(sourceWc, toWebContentsPrintOptions(finalOpts) as unknown as WebContentsPrintOptions);
+      return;
+    }
+    const previewWc = tab.view?.webContents;
+    if (previewWc && !previewWc.isDestroyed()) {
+      this.printWithDialog(previewWc, {
+        silent: false,
+        printBackground: true,
+        landscape: finalOpts.orientation === 'landscape',
+        pageSize: finalOpts.paper,
+      });
+    }
+  }
+
+  /** IPC: saves the generated PDF to a user-chosen file path. */
+  async previewSavePdf(tab: Tab): Promise<PreviewSaveResult> {
+    const pdf = tab.pdf;
+    if (!pdf || this.disposed || this.window.isDestroyed()) return { saved: false, canceled: true };
+    const defaultName = path.basename(pdf.file) || previewName(pdf.title);
+    const defaultPath = path.join(app.getPath('downloads'), defaultName);
+    const r = await dialog.showSaveDialog(this.window, {
+      title: 'Save PDF',
+      defaultPath,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (r.canceled || !r.filePath) return { saved: false, canceled: true };
+    try {
+      fs.copyFileSync(pdf.file, r.filePath);
+      this.toast({ tone: 'ok', text: `Saved ${path.basename(r.filePath)}` });
+      return { saved: true };
+    } catch (e) {
+      const msg = (e as Error).message;
+      this.s.log(`save pdf failed: ${msg}`);
+      this.toast({ tone: 'bad', text: 'Could not save the PDF' });
+      return { saved: false, error: msg };
+    }
+  }
+
   /**
    * The system print dialog of the router page. It lives outside the window (Windows 11 hosts it in
    * another process; Electron 22 opens it without an owner), so it can end up behind the app: say that it
    * was asked for, and report what happened.
    */
-  private printWithDialog(wc: WebContents): void {
+  private printWithDialog(wc: WebContents, options: WebContentsPrintOptions = {}): void {
     const failed = (why: string) => {
       this.s.log(`print failed: ${why}`);
       if (!this.disposed) this.toast({ tone: 'bad', text: 'Printing failed — check the printer' });
@@ -1451,7 +1612,7 @@ export class AppWindow {
     });
     this.s.log('print: asked for the print dialog');
     try {
-      wc.print({}, (success: boolean, reason: string) => {
+      wc.print(options, (success: boolean, reason: string) => {
         if (success) this.s.log('print: sent to the printer');
         else if (/cancel/i.test(reason)) this.s.log('print: cancelled');
         else failed(reason || 'no reason given');
@@ -1488,7 +1649,13 @@ export class AppWindow {
   onSettings(): void {
     this.applyBackground();
     this.applyZoom(this.pageView.webContents);
-    for (const t of this.tabs) this.applyZoom(this.routerContents(t));
+    const theme = this.previewTheme();
+    for (const t of this.tabs) {
+      this.applyZoom(this.routerContents(t));
+      if (t.pdf && t.view && !t.view.webContents.isDestroyed()) {
+        t.view.webContents.send('rp-preview:theme', theme);
+      }
+    }
     this.emit('settings.onChange', this.s.settings.get());
   }
 

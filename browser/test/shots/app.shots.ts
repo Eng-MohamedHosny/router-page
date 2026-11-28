@@ -76,12 +76,12 @@ async function unhover(): Promise<void> {
 async function shot(name: string, wait = 900): Promise<void> {
   await unhover();
   for (const mode of ['light', 'dark'] as const) {
-    await ui.page.evaluate((m) => window.rp.settings.set({ mode: m }), mode);
+    await ui.chrome.evaluate((m) => window.rp.settings.set({ mode: m }), mode);
     await until(() => ui.chrome.locator('html').getAttribute('data-mode'), (m) => m === mode);
     await settle(wait);
     await ui.capture(path.join(OUT, `${name}-sky-${mode}-${channelId}.png`));
   }
-  await ui.page.evaluate(() => window.rp.settings.set({ mode: 'light' }));
+  await ui.chrome.evaluate(() => window.rp.settings.set({ mode: 'light' }));
 }
 const heroReady = async () => {
   await ui.page.locator('.hero-slot img, .hero-slot canvas').first().waitFor();
@@ -145,4 +145,22 @@ test('the error page', async () => {
   await ui.waitView('error', 30_000);
   await ui.page.locator('.err-card').waitFor();
   await shot('error');
+});
+
+test('print preview', async () => {
+  await open('Home router');
+  await ui.waitView('router', 30_000);
+  await ui.key('router', 'P', ['control']);
+  await ui.waitView('pdf', 30_000);
+  await until(
+    () =>
+      ui.app.evaluate(async () => {
+        const wc = (globalThis as any).__rp.manager.all()[0].pdfContents;
+        if (!wc) return false;
+        return wc.executeJavaScript(`document.querySelectorAll('.pp-page canvas').length > 0`).catch(() => false);
+      }),
+    (ok) => ok === true,
+    25_000,
+  );
+  await shot('print-preview', 900);
 });

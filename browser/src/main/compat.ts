@@ -30,11 +30,16 @@ export interface Capabilities {
   /** `will-frame-navigate` (Electron 25+). Otherwise will-navigate + webRequest subFrame checks. */
   willFrameNavigate: boolean;
   /**
-   * The built-in PDF viewer works as the app runs it (the print preview). Not on Electron 22: its viewer stays
-   * blank with `disable-site-isolation-trials`, which low-resource mode sets and Legacy is always in. Otherwise
-   * "Print…" opens the system dialog.
+   * Print preview is available on every channel via our bundled PDF.js preview renderer (works even
+   * with `disable-site-isolation-trials` on Legacy and Modern low-resource mode, where Chromium's
+   * built-in PDF plugin stays blank).
    */
   pdfPreview: boolean;
+  /**
+   * Electron 24+ `webContents.printToPDF` takes `{ top, bottom, left, right }` in inches;
+   * Electron 22 takes `{ marginType: 'default' | 'none' | 'custom', ... }`.
+   */
+  pdfMarginsInInches: boolean;
 }
 
 export function detectCapabilities(electron: ElectronLike, versions: { electron?: string } = process.versions): Capabilities {
@@ -43,7 +48,8 @@ export function detectCapabilities(electron: ElectronLike, versions: { electron?
     // alone proves nothing: WebContentsView is only usable from 30 on.
     webContentsView: electronMajor(versions) >= 30 && typeof electron.WebContentsView === 'function',
     willFrameNavigate: electronMajor(versions) >= 25,
-    pdfPreview: electronMajor(versions) >= 30,
+    pdfPreview: true,
+    pdfMarginsInInches: electronMajor(versions) >= 24,
   };
 }
 

@@ -36,6 +36,7 @@ export const ICONS: Record<string, { d: string; fill?: boolean }> = {
   exit: { d: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>' },
   find: { d: '<path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-3.5-3.5"/>' },
   print: { d: '<path d="M7 9V4h10v5M6 17H4v-7h16v7h-2M7 14h10v6H7z"/>' },
+  download: { d: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>' },
   routerAdd: { d: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V7M17 2v8M13 6h8"/><path d="M7 16.5h.01M11 16.5h.01"/>' },
   star: { d: '<path d="M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z"/>' },
   trash: { d: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>' },

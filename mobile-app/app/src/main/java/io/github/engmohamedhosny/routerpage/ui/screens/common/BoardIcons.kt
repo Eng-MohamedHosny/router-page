@@ -244,15 +244,6 @@ object BoardIcons {
         strokeIcon("Plus24", "M12 5v14M5 12h14", strokeWidth = 2.4f)
     }
 
-    val RouterBox: ImageVector by lazy {
-        // 2-antenna router icon (never a grid)
-        strokeIcon(
-            "RouterBox",
-            "M3 13h18v7H3zM7 13V7M17 13V7M7 16.5h.01M11 16.5h.01",
-            strokeWidth = 2f,
-        )
-    }
-
     val Star: ImageVector by lazy {
         strokeIcon(
             "Star",

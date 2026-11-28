@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** D and DF must end with their router exactly where the start page draws its hero: no jump. */
+/** D, F and DF must end with their router exactly where the start page draws its hero: no jump. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w420dp-h900dp-xhdpi")
@@ -44,7 +44,7 @@ class SplashHandoffTest {
                     if (shown == null) {
                         StartScreen(StartUiState(tabCount = 1), StartCallbacks())
                     } else {
-                        SplashFrame(shown, { 1f })
+                        SplashFrame(shown, { 1f }, start = StartUiState(tabCount = 1))
                     }
                 }
             }
@@ -52,7 +52,7 @@ class SplashHandoffTest {
         composeRule.waitForIdle()
         val hero = composeRule.onNodeWithTag(START_HERO_TAG).fetchSemanticsNode().boundsInRoot
 
-        for (end in listOf(SplashConcept.D, SplashConcept.DF)) {
+        for (end in listOf(SplashConcept.D, SplashConcept.F, SplashConcept.DF)) {
             concept = end
             composeRule.waitForIdle()
             val landed = composeRule.onNodeWithTag(SPLASH_HERO_TAG).fetchSemanticsNode().boundsInRoot

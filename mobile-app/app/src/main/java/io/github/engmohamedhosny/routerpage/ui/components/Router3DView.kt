@@ -1,0 +1,141 @@
+package io.github.engmohamedhosny.routerpage.ui.components
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.provider.Settings
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.viewinterop.AndroidView
+import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
+
+/*
+ * The desktop's 3D router (three.js, `glb:rezus`) for any screen:
+ *
+ *     Router3DView(Modifier.size(300.dp, 190.dp))          // drag to turn, tap to hop
+ *     Router3DHero(heroDrawable, Modifier...)              // 3D when the hero is the 3D router
+ *
+ * The camera frames the router by the slot's height, so give it the shape of the boards' slot
+ * (300x190) or taller. Until WebGL has drawn it, a still of its first pose stands in; on low-RAM
+ * phones and without WebGL a still is all there is. One WebView serves every call
+ * (see [Router3DEngine]); the newest one on screen holds it.
+ */
+
+/**
+ * @param fallback the still for phones that get no 3D
+ * @param fallbackModifier insets that still inside the slot, where its framing differs
+ * @param flying the router is being flown into place: drawn at 60 fps instead of 30 and held at its
+ * first pose, so that the screen it lands on can take it over without a visible change
+ */
+@Composable
+fun Router3DView(
+    modifier: Modifier = Modifier,
+    @DrawableRes fallback: Int = HeroRouterImage,
+    contentDescription: String? = null,
+    flying: Boolean = false,
+    fallbackModifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val described = if (contentDescription == null) {
+        modifier
+    } else {
+        modifier.semantics { this.contentDescription = contentDescription }
+    }
+    Box(described.clipToBounds()) {
+        if (activity == null || RouterPageTheme.isLowRam || Router3DSupport.unavailable || LocalInspectionMode.current) {
+            RouterPicture(fallback, Modifier.fillMaxSize().then(fallbackModifier))
+        } else {
+            LiveRouter(activity, flying)
+        }
+    }
+}
+
+/** The start page's router: the 3D one when [hero] is it, else the picture the user picked. */
+@Composable
+fun Router3DHero(
+    @DrawableRes hero: Int,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    flying: Boolean = false,
+) {
+    if (hero == HeroRouterImage) {
+        Router3DView(modifier, hero, contentDescription, flying)
+    } else {
+        val described = if (contentDescription == null) {
+            modifier
+        } else {
+            modifier.semantics { this.contentDescription = contentDescription }
+        }
+        RouterPicture(hero, described)
+    }
+}
+
+@Composable
+private fun LiveRouter(activity: Activity, flying: Boolean) {
+    val resolver = activity.contentResolver
+    val still = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val look = Router3DLook(RouterPageTheme.isDark, still)
+    val engine = remember(activity) { Router3DEngine.of(activity) }
+    val slot = remember(engine) { Router3DSlot(activity) }
+
+    if (!slot.live) {
+        // the page's first frame, so that the change to WebGL does not show
+        Image(
+            painter = painterResource(if (look.dark) R.drawable.r3d_poster_dark else R.drawable.r3d_poster),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillHeight,
+        )
+    }
+    key(slot) {
+        AndroidView(
+            factory = { slot },
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned {
+                    val onScreen = !it.boundsInWindow().isEmpty
+                    if (slot.onScreen != onScreen) {
+                        slot.onScreen = onScreen
+                        engine.changed()
+                    }
+                },
+        )
+    }
+    DisposableEffect(slot, look) {
+        slot.look = look
+        slot.flying = flying
+        engine.claim(slot)
+        onDispose { engine.release(slot) }
+    }
+    SideEffect {
+        if (slot.flying != flying) {
+            slot.flying = flying
+            engine.changed()
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}

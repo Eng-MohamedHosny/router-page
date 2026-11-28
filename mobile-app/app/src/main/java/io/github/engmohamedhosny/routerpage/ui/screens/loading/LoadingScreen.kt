@@ -42,7 +42,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.BoardButton
 import io.github.engmohamedhosny.routerpage.ui.components.BoardGlyphs
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
-import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
+import io.github.engmohamedhosny.routerpage.ui.components.Router3DView
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
@@ -77,8 +77,8 @@ data class LoadingUiState(
     /** Only the steps this open really has (no security step over plain HTTP). */
     val steps: List<LoadingStep>,
     /**
-     * TODO(plan §8): replace the still with pre-rendered frames whose LEDs wake up step by step
-     * (the board's `setLit(stage * 2)`).
+     * The saved router's picture, for phones without the 3D router. The 3D model has no step-lit
+     * lights (the desktop's 3D hero has none either), so the checklist alone shows the progress.
      */
     @param:DrawableRes val image: Int = R.drawable.router_white2c,
 )
@@ -110,17 +110,15 @@ fun LoadingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val wake = stringResource(R.string.sa_wake_cd, state.routerName)
-                // The board's 300x210 slot. The still is inset so that its LEDs land where the
+                // The board's 300x210 slot. A still is inset so that its LEDs land where the
                 // board's 3D router has them.
-                Box(
+                Router3DView(
                     Modifier
                         .size(300.dp, 210.dp)
-                        .semantics { contentDescription = wake }
-                        .padding(top = 12.dp, bottom = 15.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    RouterPicture(state.image, Modifier.fillMaxSize())
-                }
+                        .semantics { contentDescription = wake },
+                    fallback = state.image,
+                    fallbackModifier = Modifier.padding(top = 12.dp, bottom = 15.dp),
+                )
                 Text(
                     stringResource(R.string.sa_opening, state.routerName),
                     style = rpStyle(25f, ExtraBold, p.fg, tracking = -0.02f, align = TextAlign.Center),

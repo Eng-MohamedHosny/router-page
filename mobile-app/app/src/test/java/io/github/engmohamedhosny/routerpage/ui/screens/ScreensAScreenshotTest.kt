@@ -185,7 +185,7 @@ class ScreensAScreenshotTest(private val mode: ThemeMode) {
     // ------------------------------------------------------------------ M1b splash concepts (320x712 frames)
 
     private fun splash(concept: SplashConcept, time: Float, name: String) =
-        shot(name, 320, 712) { SplashFrame(concept, { time }) }
+        shot(name, 320, 712) { SplashFrame(concept, { time }, start = Samples.start) }
 
     @Test
     @Config(qualifiers = "w320dp-h712dp-xhdpi")
@@ -213,9 +213,22 @@ class ScreensAScreenshotTest(private val mode: ThemeMode) {
 
     // the owner's mix, at a real phone's size so that it compares with the start page
 
-    @Test
-    fun splashDFMiddle() = shot("m1b_splash_df_mid") { SplashFrame(SplashConcept.DF, { 0.5f }) }
+    private fun splashDF(time: Float, name: String) =
+        shot(name) { SplashFrame(SplashConcept.DF, { time }, start = Samples.start) }
 
     @Test
-    fun splashDFEnd() = shot("m1b_splash_df_end") { SplashFrame(SplashConcept.DF, { 0.93f }) }
+    fun splashDFOpening() = splashDF(0.36f, "m1b_splash_df_open")
+
+    @Test
+    fun splashDFMiddle() = splashDF(0.5f, "m1b_splash_df_mid")
+
+    @Test
+    fun splashDFReveal() = splashDF(0.69f, "m1b_splash_df_reveal")
+
+    @Test
+    fun splashDFEnd() = splashDF(0.93f, "m1b_splash_df_end")
+
+    /** The first run: the onboarding follows, so no start page comes up under the card. */
+    @Test
+    fun splashDFFirstRun() = shot("m1b_splash_df_first_run") { SplashFrame(SplashConcept.DF, { 0.93f }) }
 }

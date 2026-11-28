@@ -54,8 +54,8 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
 ### B. Owner decisions still open (ask, don't assume)
 - [x] ~~Auto-logout on tab/app close for single-session routers~~: **dropped by the owner** (2026-11-28). It would only work for known models (ZyXEL, HG531), not as a general fix.
 - [x] 3D hero: **keep the current full spin** (owner, 2026-11-28).
-- [x] Legacy print preview: **add it** (owner, 2026-11-28), but without turning site isolation back on. In progress: WS9 (Neon).
-- [x] Final distribution: **both portable zip and installer**, per channel (owner, 2026-11-28). In progress: WS10 (Neon).
+- [x] Legacy print preview: **add it** (owner, 2026-11-28), but without turning site isolation back on. Merged (WS9): PDF.js preview on both channels.
+- [x] Final distribution: **both portable zip and installer**, per channel (owner, 2026-11-28). Merged (WS10).
 
 ### C. Quality and performance before release
 - [ ] RAM optimisation, with no visual change. Targets: Modern < 320 MB working set, Legacy < 200 MB on the start page. Now about 563/455 Modern and 372 Legacy.

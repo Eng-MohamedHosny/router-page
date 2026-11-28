@@ -1,69 +1,44 @@
 # Desktop handoff (Router Page for Windows, `browser/`)
 
-Snapshot for a fresh orchestrator chat. Updated 2026-11-28. Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest).
+Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest; Round 7 is being written).
 
 ## Scope
 - **Mine:** `browser/` and `docs/`, except `docs/mobile/`.
-- **Mobile:** another orchestrator thread owns `mobile-app/` and `docs/mobile/`, in the same checkout. Never touch, reformat or commit its paths.
+- **Mobile:** another orchestrator owns `mobile-app/` and `docs/mobile/`, in the same checkout: "Router Page: Mobile (Android) app – Chat 2", `mcp:3c8efd41-dba2-4596-9067-5135db85d5a5`. Never touch, reformat or commit its paths.
 - **Owner:** reply in Egyptian Arabic. The owner follows from a phone, so keep updates short, with "test this" steps.
+- **Implementer:** the owner chose Neon for desktop work: `delegate_task`, provider `antigravity`, model `gemini-4-neon`, options `{thought_level: "high"}`, `isolation: "worktree"`.
+  - Give each brief the rules preamble: read ORCHESTRATION + this file, `browser/` only, the test budget, a Co-Authored-By line for Gemini 4 Neon, and a report-back format.
+  - Neon shells inherit `ELECTRON_RUN_AS_NODE=1` from T3, so tell it to unset that before e2e.
 
 ## Now (in flight)
-- **Running:** 3 Neon implementers launched 2026-11-28. The owner chose Neon (`antigravity` / `gemini-4-neon`, thought_level high, worktree) as implementer for the remaining work. Shared brief: the scratchpad `preamble.md` (rules + test budget).
-  - **WS9 Legacy print preview:** printToPDF + a bundled PDF renderer, no site isolation. Thread `thread:delegated-task:command%3Amcp%3A87f6c9d7-7cfb-4108-b19d-6bc9014359d6%3Adelegate-task%3Ac03b7bce-03b4-417c-9024-c6f2945f21d6`
-  - **WS10 installer + portable per channel**, plus `installKind` at runtime: `...%3Adelegate-task%3A7ec00a68-263f-41fc-8093-c7dfdb7dd986`
-  - **WS11:** TLS version in the banner, Ctrl+1..9 / tab reorder keys, the proxy listener leak, a TLS-bridge short-body analysis: `...%3Adelegate-task%3Af79f0aac-3b4d-4381-869c-eaa8900768a4`
-  - **Merge order** when they finish: WS11, WS10, WS9. Then the full gate once, Round 7 in STATUS, push `main`.
-  - **Next wave:** RAM + Electron 42 cold-start hang (after WS9, both touch `tuning.ts`). Then auto-update (needs a design), then Arabic UI.
-- **Owner decisions 2026-11-28:**
-  - both portable and installer;
-  - add the Legacy print preview;
-  - keep the 3D hero spin as it is.
-  - Auto-logout: dropped (it only helps known models, not a general fix).
-- **Remote:** private `https://github.com/Eng-MohamedHosny/router-page`; push `main` after each handoff update. The owner has another machine linked in T3 Code: open a thread there only when he says so.
-- **Mobile:** a new mobile orchestrator chat, "Router Page: Mobile (Android) app – Chat 2" (`mcp:3c8efd41-dba2-4596-9067-5135db85d5a5`), was launched 2026-11-28 to recover from the old 790k-context chat and to fix the ZTE short-body bug from `docs/reports/2026-11-28-zte-h168n-short-body.md`.
-
-## Last done
-- **Round 6 / WS8:** ZTE ZXHN H168N `net error -354` (`ERR_CONTENT_LENGTH_MISMATCH`).
-  - The fix is merged and **confirmed by the tester on the real router**: the page opens and auto sign-in works.
-  - What changed:
-    - lenient http-forward that re-frames the body and ends short bodies cleanly;
-    - a cut-off attachment download still fails;
-    - a one-time HTTPS fallback;
-    - a new `bad-response` error screen;
-    - net-error names in reports.
-- **Builds from main `faea7f5`, 2026-11-28:**
-  - `H:\Side Projects\RouterPage-release\modern\modern\RouterPage-0.1.0-modern-x64.zip`
-  - `...\legacy\legacy\RouterPage-0.1.0-legacy-ia32.zip`
-  - The nested folders exist because `ROUTERPAGE_RELEASE_DIR` already gets `<channel>` appended. Next time set it to `H:\Side Projects\RouterPage-release` only.
+- **Round 7 is merged on `main`:**
+  - **WS11:** TLS version in the http→https banner; Ctrl+1..8 / Ctrl+9 / Ctrl+Shift+PgUp/PgDn; proxy listener leak fixed.
+  - **WS9:** a PDF.js print preview on both channels, with no site isolation. It's lazy-loaded: +0 MB idle, about +76 MB while open on Legacy.
+  - **WS10:** portable zip plus an NSIS `-setup.exe` per channel. Modern and Legacy install side by side, `installKind` shows in About and in the report, and the installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
+  - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
+    - **The LinkedIn URL is a guess** (`linkedin.com/in/eng-mohamedhosny`). The owner was asked for the real one; replace it when he answers.
+- **Full gate:** running after these merges. Then: Round 7 in STATUS, push `main`, and build to `H:\Side Projects\RouterPage-release`. The dist script appends `<channel>`, so do NOT add `\modern` yourself.
+- **Watch in the gate:** Legacy `ui-window.e2e.ts:529` (tear-off: `torn.views` missing `chrome`) failed once in WS9's run.
 
 ## Next steps (ordered)
-1. Collect more tester reports (roadmap A): model, ISP, opened?, sign-in?, Copy report, `selftest.log`.
-2. **Owner decisions (roadmap B):**
-   - auto-logout on close for single-session routers;
-   - 3D hero spin vs sway;
-   - Legacy print preview (costs RAM);
-   - portable vs installer vs both.
-3. **Quality (roadmap C):**
-   - RAM targets: Modern < 320 MB, Legacy < 200 MB;
-   - Electron 42 cold-start hang;
-   - real Win7 test (`docs/win7-test.md`);
-   - the TLS version missing in the http→https banner;
-   - Ctrl+1..9.
-4. **Release (roadmap D):**
-   - auto-update (design + Neon debate, GitHub Releases);
-   - Arabic UI;
-   - v1.0.0 + changelog;
-   - optional signing.
+1. Finish the gate, Round 7, and the builds. Tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts.
+2. **Next Neon wave:**
+   - RAM (targets: Modern < 320 MB, Legacy < 200 MB working set, now about 563/455 and 372);
+   - the Electron 42 cold-start hang. Both touch `tuning.ts`, so run them as one task or one after the other.
+3. **Auto-update:** design first. GitHub Releases feed, per channel, portable-aware (use `installKind`), signed. Debate it in the desktop Neon thread (ORCHESTRATION lists the id).
+4. Arabic UI (`strings.ts`), then v1.0.0, a changelog and a release page. Signing is optional.
+5. Tester reports (roadmap A) whenever the owner brings them.
+6. The real Win7 test on the owner's 2 GB Pentium (`docs/win7-test.md`), including the Legacy installer.
 
 ## Open decisions for the owner
-- None right now.
-
+- The real LinkedIn URL.
 
 ## Gotchas learned
-- The full e2e gate flakes under machine load:
+- **The full e2e gate flakes under machine load:**
   - Symptoms: the sandbox-probe timeout, the `platform` shims test, and the `ui-window` drag via `post-drag.ps1`.
-  - Rerun only the failed specs once with `node scripts/channel.mjs e2e modern -- <spec names>`.
-  - Pipe through grep that keeps `x `/`failed`/`passed` lines, so the failed test names aren't lost.
-- `t3_background_wait` needs the Bash background task id, not a delegate id.
-- Known small issue: `handleRequest` adds a socket listener per request on reused proxy connections (`MaxListenersExceededWarning`).
-- The HTTPS (TLS-bridge) path is not lenient to short bodies yet.
+  - Rerun only the failed specs once: `node scripts/channel.mjs e2e <ch> -- <spec names>`.
+  - Grep for `x `/`N) `/`passed`/`failed` lines, so the failed names aren't lost.
+- **Background waits:** `t3_background_wait` needs the Bash background task id, not a delegate id.
+- **`ui:shots`:** it rewrites ~190 tracked PNGs in `docs/ui-build/screens`. Revert them with `git checkout -- docs/ui-build/screens` unless the change is intended.
+- **HTTPS short bodies:** the TLS-bridge path is still not lenient to them. WS11's analysis says to wait for a field report, then do a per-host opt-in.
+- **Auto-logout:** dropped by the owner. It only works for known models, so don't re-propose it.

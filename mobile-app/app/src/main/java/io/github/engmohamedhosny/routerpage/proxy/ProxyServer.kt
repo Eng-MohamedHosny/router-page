@@ -77,6 +77,7 @@ internal class ProxyContext(
     val ladder: TlsLadder,
     val ca: EphemeralCa,
     val pin: SignInPin,
+    val authGate: AuthGate,
     val failures: FailureLog,
     val listener: ProxyListener,
     val timeouts: ProxyTimeouts,
@@ -86,6 +87,12 @@ internal class ProxyContext(
 ) {
     fun pipe(client: PipeEnd, server: PipeEnd, upgraded: Boolean) =
         Pipe(client, server, pipes, scheduler, timeouts.tunnelIdleMillis, timeouts.upgradedIdleMillis, upgraded)
+
+    fun gatedMitmRelay(authority: Authority, client: PipeEnd, server: PipeEnd) =
+        GatedMitmRelay(
+            authority, client, server, authGate, pipes, scheduler,
+            timeouts.tunnelIdleMillis, timeouts.upgradedIdleMillis, log,
+        )
 }
 
 /**
@@ -115,17 +122,37 @@ class ProxyServer(
     /** Armed by the sign-in orchestrator while credentials are on their way (plan §3.4). */
     val signInPin = SignInPin()
 
+    private val authGate = AuthGate(log)
+
     private val connections: ExecutorService = boundedPool("rp-conn")
     private val pipes: ExecutorService = boundedPool("rp-pipe")
     private val acceptor = Executors.newSingleThreadExecutor(daemonThreads("rp-accept"))
 
     private val failures = FailureLog(listener, log)
     private val context =
-        ProxyContext(scope, dialer, ladder, ca, signInPin, failures, listener, timeouts, pipes, scheduler, log)
+        ProxyContext(scope, dialer, ladder, ca, signInPin, authGate, failures, listener, timeouts, pipes, scheduler, log)
 
     private lateinit var server: ServerSocket
 
     val port: Int get() = server.localPort
+
+    /**
+     * Marks [host] as having issued an HTTP auth challenge in this process (plan §18).
+     * While unarmed, Basic/Digest `Authorization` headers to [host] are stripped.
+     */
+    fun noteAuthChallenge(host: String) = authGate.noteAuthChallenge(host)
+
+    /** Authorizes [host] for the current session so Basic/Digest credentials pass through. */
+    fun armAuth(host: String) = authGate.armAuth(host)
+
+    /** Clears authorization for [host]; if [host] previously challenged, it becomes gated again. */
+    fun disarmAuth(host: String) = authGate.disarmAuth(host)
+
+    /** Closes all active and idle connections to [host] across every port (both directions). */
+    fun closeTunnels(host: String) = authGate.closeTunnels(host)
+
+    /** True when [host] is currently gated (has challenged in this process and is not armed). */
+    fun isAuthGated(host: String): Boolean = authGate.isGated(host)
 
     /**
      * Why the latest attempt to reach `host:port` failed, or null when it did not. This is the only
@@ -223,6 +250,7 @@ class ProxyServer(
     }
 
     override fun close() {
+        authGate.closeAll()
         if (::server.isInitialized) {
             try {
                 server.close()

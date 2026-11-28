@@ -53,6 +53,7 @@ internal class ForwardHandler(private val context: ProxyContext) {
         }
         // A plaintext connection never satisfies an armed pin.
         val lease = context.pin.admit(address, parsed.port, null, abort)
+        val tunnelLease = context.authGate.register(parsed.host, abort)
         // Socket timeouts only cover reads; a router that stops reading would block a write.
         val lastProgress = AtomicLong(System.nanoTime())
         val progress = { lastProgress.set(System.nanoTime()) }
@@ -66,9 +67,11 @@ internal class ForwardHandler(private val context: ProxyContext) {
             upstream.soTimeout = context.timeouts.readMillis
             upstream.tcpNoDelay = true
             val label = "$method http://$authority${parsed.originForm.substringBefore('?')}"
+            val stripAuth = context.authGate.isGated(parsed.host) ||
+                (request.first("Host")?.let { context.authGate.isGated(it) } == true)
 
             try {
-                val head = requestHead(request, parsed, authority, framing)
+                val head = requestHead(request, parsed, authority, framing, stripAuth)
                 val upstreamOutput = guarded(upstream.getOutputStream())
                 HttpHead.write(upstreamOutput, "$method ${parsed.originForm} HTTP/1.1", head)
                 upstreamOutput.flush()
@@ -90,6 +93,7 @@ internal class ForwardHandler(private val context: ProxyContext) {
             relayResponse(method, label, authority, upstreamInput, clientOutput, progress)
         } finally {
             watchdog.cancel(false)
+            tunnelLease.close()
             lease?.close()
             upstream.closeQuietly()
         }
@@ -102,15 +106,28 @@ internal class ForwardHandler(private val context: ProxyContext) {
     private fun expectsContinue(request: HttpHead): Boolean =
         request.all("Expect").any { it.equals("100-continue", ignoreCase = true) }
 
-    private fun requestHead(request: HttpHead, target: ForwardTarget, authority: Authority, framing: BodyFraming): List<Header> {
+    private fun requestHead(
+        request: HttpHead,
+        target: ForwardTarget,
+        authority: Authority,
+        framing: BodyFraming,
+        stripAuth: Boolean,
+    ): List<Header> {
         // Host comes from the request target (RFC 9112 3.2.2). Hop-by-hop headers, including
         // Proxy-Authorization (the per-launch secret must never reach the LAN), are dropped.
         val hostValue = if (target.port == 80) authority.toString().removeSuffix(":80") else authority.toString()
+        var strippedAuth = false
         val kept = request.endToEndHeaders().filterNot {
-            it.name.equals("Host", ignoreCase = true) ||
+            val dropAuth = stripAuth &&
+                it.name.equals("Authorization", ignoreCase = true) &&
+                AuthGate.isGatedAuthScheme(it.value)
+            if (dropAuth) strippedAuth = true
+            dropAuth ||
+                it.name.equals("Host", ignoreCase = true) ||
                 it.name.equals("Content-Length", ignoreCase = true) ||
                 (it.name.equals("Expect", ignoreCase = true) && expectsContinue(request))
         }
+        if (strippedAuth) context.log("auth.strip ${context.authGate.canonical(target.host)}")
         val bodyHeaders = when (framing) {
             BodyFraming.Chunked -> chunkedHeaders(request)
             is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))
@@ -187,6 +204,10 @@ internal class ForwardHandler(private val context: ProxyContext) {
 
         context.failures.succeeded(authority)
         context.log("forward $label -> ${status.code}")
+        // Self-register on plain-http 401 with Basic/Digest (plan §18).
+        if (status.code == 401 && AuthGate.hasGatedChallenge(response)) {
+            context.authGate.noteAuthChallenge(authority.host)
+        }
         val headers = responseHeaders(response).filterNot { it.name.equals("Content-Length", ignoreCase = true) }
         val framingHeaders = when (framing) {
             is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))

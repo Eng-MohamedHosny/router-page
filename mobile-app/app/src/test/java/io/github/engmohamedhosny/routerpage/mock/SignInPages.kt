@@ -103,4 +103,8 @@ object SignInPages {
     """.trimIndent()
 
     const val BASIC_HOME = """<!doctype html><html><head><title>Basic home</title></head><body><h3>Router status</h3></body></html>"""
+
+    const val DIGEST_HOME = """<!doctype html><html><head><title>Digest home</title></head><body><h3>Router status</h3></body></html>"""
+
+    const val KEEP_ALIVE_INDEX = """<!doctype html><html><head><title>Keep-Alive router</title></head><body><a href="/admin">Admin</a></body></html>"""
 }

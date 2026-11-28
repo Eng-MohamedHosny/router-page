@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common navigation & actions (M2 screens B) -->
+    <string name="rp_b_back">Back</string>
+    <string name="rp_b_menu">Menu</string>
+    <string name="rp_b_cancel">Cancel</string>
+    <string name="rp_b_close">Close</string>
+    <string name="rp_b_skip">Skip</string>
+    <string name="rp_b_next">Next</string>
+    <string name="rp_b_allow">Allow</string>
+    <string name="rp_b_not_now">Not now</string>
+    <string name="rp_b_try_again">Try again</string>
+    <string name="rp_b_open">Open</string>
+
+    <!-- M2 Onboarding -->
+    <string name="rp_b_onboarding_step_of">Step %1$d of 5</string>
+    <string name="rp_b_onboarding_done">Done</string>
+    <string name="rp_b_onboarding_hero_cd">Gaming router with four antennas</string>
+    <string name="rp_b_onboarding_get_started">Get started</string>
+    <string name="rp_b_onboarding_got_it">Got it</string>
+    <string name="rp_b_onboarding_use_this">Use this router</string>
+    <string name="rp_b_onboarding_save_open">Save and open</string>
+    <string name="rp_b_onboarding_open_router">Open router</string>
+
+    <string name="rp_b_onboarding_t1">Welcome to Router Page</string>
+    <string name="rp_b_onboarding_x1">Opens the router pages Chrome refuses.</string>
+    <string name="rp_b_onboarding_f1">Works with old routers</string>
+    <string name="rp_b_onboarding_f2">Only on your home network</string>
+    <string name="rp_b_onboarding_f3">Signs you in for you</string>
+
+    <string name="rp_b_onboarding_t2">Why your browser says no</string>
+    <string name="rp_b_onboarding_x2">Your router uses old security. Chrome blocks it.</string>
+    <string name="rp_b_onboarding_chrome">Chrome</string>
+    <string name="rp_b_onboarding_cant_secure">This site can\'t provide a secure connection</string>
+    <string name="rp_b_onboarding_ssl_code">ERR_SSL_VERSION_OR_CIPHER_MISMATCH</string>
+    <string name="rp_b_onboarding_connected_to">Connected to %1$s</string>
+    <string name="rp_b_onboarding_connected_sub">Legacy TLS 1.0 · local only</string>
+
+    <string name="rp_b_onboarding_t3">Allow local network access</string>
+    <string name="rp_b_onboarding_x3">So Router Page can reach your router.</string>
+    <string name="rp_b_onboarding_perm_1">Only addresses like 192.168.x.x</string>
+    <string name="rp_b_onboarding_perm_2">Nothing leaves this phone</string>
+
+    <string name="rp_b_onboarding_t4">Let\'s find your router</string>
+    <string name="rp_b_onboarding_x4">Pick yours, or type its address.</string>
+    <string name="rp_b_onboarding_type_ip">Or type an IP, e.g. 192.168.1.1</string>
+
+    <string name="rp_b_onboarding_t5">Save it for next time</string>
+    <string name="rp_b_onboarding_x5">One tap from your start page next time.</string>
+    <string name="rp_b_onboarding_name_cd">Name</string>
+    <string name="rp_b_onboarding_icon_cd">Icon %1$d</string>
+    <string name="rp_b_onboarding_remember">Remember sign-in</string>
+    <string name="rp_b_onboarding_encrypted">Encrypted on this phone</string>
+
+    <string name="rp_b_onboarding_t6">You\'re all set</string>
+    <string name="rp_b_onboarding_x6">%1$s is on your start page.</string>
+
+    <!-- M8 Errors -->
+    <string name="rp_b_error_badge">ERROR</string>
+    <string name="rp_b_error_edit_router">Edit router</string>
+    <string name="rp_b_error_open_settings">Open settings</string>
+    <string name="rp_b_error_update">Update</string>
+    <string name="rp_b_error_open_in_browser">Open in browser</string>
+
+    <string name="rp_b_error_cant_reach_title">Can\'t reach %1$s</string>
+    <string name="rp_b_error_cant_reach_timeout">%1$s didn\'t answer. Router Page waited %2$d seconds.</string>
+    <string name="rp_b_error_cant_reach_dns">Couldn\'t find %1$s on your local network.</string>
+    <string name="rp_b_error_cant_reach_tip1_t">Is it switched on?</string>
+    <string name="rp_b_error_cant_reach_tip1_x">Check that its power light is on and not blinking red.</string>
+    <string name="rp_b_error_cant_reach_tip2_t">Are you on the same network?</string>
+    <string name="rp_b_error_cant_reach_tip2_x_wifi">This phone is on Wi-Fi “%1$s” (%2$s), the same range as %3$s.</string>
+    <string name="rp_b_error_cant_reach_tip2_x_generic">Check that your phone is on the same Wi-Fi or Ethernet network as %1$s.</string>
+    <string name="rp_b_error_cant_reach_tip3_t">Did its address change?</string>
+    <string name="rp_b_error_cant_reach_tip3_x">Routers sometimes get a new IP after a restart. Scan to find it.</string>
+    <string name="rp_b_error_scan_network">Scan network</string>
+
+    <string name="rp_b_error_wifi_off_title">Wi-Fi is off</string>
+    <string name="rp_b_error_wifi_off_text">Your router is on your home Wi-Fi. Mobile data can\'t reach it.</string>
+    <string name="rp_b_error_wifi_off_tip1_t">Turn on Wi-Fi</string>
+    <string name="rp_b_error_wifi_off_tip1_x">Then connect to your home network.</string>
+    <string name="rp_b_error_wifi_settings">Wi-Fi settings</string>
+    <string name="rp_b_error_wifi_off_tip2_t">Only mobile data?</string>
+    <string name="rp_b_error_wifi_off_tip2_x">Router pages only open on the same Wi-Fi or Ethernet as the router.</string>
+
+    <string name="rp_b_error_vpn_title">A VPN is blocking local access</string>
+    <string name="rp_b_error_vpn_text">While a VPN is on, Android sends 192.168.x.x through it, away from your router.</string>
+    <string name="rp_b_error_vpn_tip1_t">Pause the VPN</string>
+    <string name="rp_b_error_vpn_tip1_x">Turn it off for a moment, then try again.</string>
+    <string name="rp_b_error_vpn_tip2_t">Or allow local network</string>
+    <string name="rp_b_error_vpn_tip2_x">Many VPN apps have “Allow LAN” or “Local network sharing”. Turn it on.</string>
+
+    <string name="rp_b_error_perm_title">Router Page can\'t see your network</string>
+    <string name="rp_b_error_perm_text">You denied the local network permission, so Android hides your router from the app.</string>
+    <string name="rp_b_error_perm_tip1_t">Allow local network access</string>
+    <string name="rp_b_error_perm_tip1_x">Router Page only talks to private addresses like 192.168.x.x.</string>
+    <string name="rp_b_error_perm_tip2_t">Changed your mind later?</string>
+    <string name="rp_b_error_perm_tip2_x">Settings › Apps › Router Page › Permissions.</string>
+
+    <string name="rp_b_error_webview_title">Android System WebView is too old</string>
+    <string name="rp_b_error_webview_text">Router Page needs WebView %1$d or newer to open router pages. This phone has %2$d.</string>
+    <string name="rp_b_error_webview_tip1_t">Update it from Google Play</string>
+    <string name="rp_b_error_webview_tip1_x">It\'s free and takes about a minute.</string>
+    <string name="rp_b_error_webview_tip2_t">Can\'t update?</string>
+    <string name="rp_b_error_webview_tip2_x">Some very old phones can\'t. Router Page will tell you which routers still work.</string>
+
+    <string name="rp_b_error_scope_title">Only local routers open here</string>
+    <string name="rp_b_error_scope_text">%1$s is outside your local network. Router Page only opens private addresses.</string>
+    <string name="rp_b_error_scope_tip1_t">Need to open a website?</string>
+    <string name="rp_b_error_scope_tip1_x">Open public links in your normal browser instead.</string>
+    <string name="rp_b_error_scope_tip2_t">Check the router address</string>
+    <string name="rp_b_error_scope_tip2_x">Home routers usually use 192.168.x.x, 10.x.x.x or 172.16.x.x.</string>
+
+    <string name="rp_b_error_tls_title">Couldn\'t agree on router security</string>
+    <string name="rp_b_error_tls_text">Router Page couldn\'t finish a secure TLS connection with %1$s.</string>
+    <string name="rp_b_error_tls_tip1_t">Allow legacy TLS 1.0 – 1.1</string>
+    <string name="rp_b_error_tls_tip1_x">Older ISP routers need legacy TLS turned on in Settings.</string>
+    <string name="rp_b_error_tls_tip2_t">Try plain HTTP</string>
+    <string name="rp_b_error_tls_tip2_x">Some routers only answer on http://%1$s instead of https://.</string>
+
+    <string name="rp_b_error_pin_title">Router certificate changed</string>
+    <string name="rp_b_error_pin_text">%1$s (%2$s) presented a different certificate than the one saved for sign-in.</string>
+    <string name="rp_b_error_pin_tip1_t">Did you reset or replace the router?</string>
+    <string name="rp_b_error_pin_tip1_x">A firmware update or factory reset can create a new self-signed certificate.</string>
+    <string name="rp_b_error_pin_tip2_t">Check which Wi-Fi you\'re on</string>
+    <string name="rp_b_error_pin_tip2_x">Another network can use the same 192.168.x.x address for a different router.</string>
+
+    <string name="rp_b_error_bad_resp_title">%1$s sent an unreadable response</string>
+    <string name="rp_b_error_bad_resp_text">%1$s returned a malformed response that Router Page couldn\'t safely read.</string>
+    <string name="rp_b_error_bad_resp_tip1_t">Try again in a moment</string>
+    <string name="rp_b_error_bad_resp_tip1_x">Some older routers drop a connection right after rebooting or signing out.</string>
+    <string name="rp_b_error_bad_resp_tip2_t">Restart the router</string>
+    <string name="rp_b_error_bad_resp_tip2_x">Unplug it for 10 seconds if its web interface stays stuck.</string>
+
+    <!-- M9 Sheets -->
+    <string name="rp_b_sheets_menu_cd">Router Page menu</string>
+    <string name="rp_b_sheets_new_tab">New tab</string>
+    <string name="rp_b_sheets_my_routers">My routers</string>
+    <string name="rp_b_sheets_add_router">Add a router</string>
+    <string name="rp_b_sheets_zoom">Zoom</string>
+    <string name="rp_b_sheets_zoom_in_cd">Zoom in</string>
+    <string name="rp_b_sheets_zoom_out_cd">Zoom out</string>
+    <string name="rp_b_sheets_theme">Theme</string>
+    <string name="rp_b_sheets_find">Find on page</string>
+    <string name="rp_b_sheets_security">Security for old routers</string>
+    <string name="rp_b_sheets_saved_signins">Saved sign-ins</string>
+    <string name="rp_b_sheets_clear_data">Clear browsing data</string>
+    <string name="rp_b_sheets_settings">Settings</string>
+    <string name="rp_b_sheets_help">Help and feedback</string>
+    <string name="rp_b_sheets_about">About Router Page</string>
+
+    <string name="rp_b_diag_title">Connection diagnostics</string>
+    <string name="rp_b_diag_copy">Copy diagnostics</string>
+    <string name="rp_b_diag_tls_version">TLS version</string>
+    <string name="rp_b_diag_cipher">Cipher</string>
+    <string name="rp_b_diag_certificate">Certificate</string>
+    <string name="rp_b_diag_shims">Shims</string>
+    <string name="rp_b_diag_ladder_rung">Ladder rung</string>
+    <string name="rp_b_diag_network">Network</string>
+    <string name="rp_b_diag_gateway">Gateway</string>
+
+    <string name="rp_b_find_label">Find on page</string>
+    <string name="rp_b_find_count">%1$d of %2$d</string>
+    <string name="rp_b_find_prev_cd">Previous match</string>
+    <string name="rp_b_find_next_cd">Next match</string>
+
+    <!-- M10 Settings & About -->
+    <string name="rp_b_settings_title">Settings</string>
+    <string name="rp_b_settings_general">General</string>
+    <string name="rp_b_settings_general_sub">Start page, tabs, language</string>
+    <string name="rp_b_settings_appearance">Appearance</string>
+    <string name="rp_b_settings_appearance_sub">Light, dark or system · theme</string>
+    <string name="rp_b_settings_security">Security for old routers</string>
+    <string name="rp_b_settings_security_sub">Legacy TLS, old certificates</string>
+    <string name="rp_b_settings_signins">Saved sign-ins</string>
+    <string name="rp_b_settings_signins_sub">%1$d saved · encrypted on this phone</string>
+    <string name="rp_b_settings_my_routers">My routers</string>
+    <string name="rp_b_settings_my_routers_sub">%1$d saved</string>
+    <string name="rp_b_settings_about">About</string>
+    <string name="rp_b_settings_about_sub">Version, help, credits</string>
+
+    <string name="rp_b_appearance_mode">Mode</string>
+    <string name="rp_b_appearance_mode_light">Light</string>
+    <string name="rp_b_appearance_mode_dark">Dark</string>
+    <string name="rp_b_appearance_mode_system">System</string>
+    <string name="rp_b_appearance_theme">Theme</string>
+    <string name="rp_b_appearance_theme_sky_graphite">Sky · Graphite</string>
+    <string name="rp_b_appearance_theme_sky_midnight">Sky · Midnight</string>
+    <string name="rp_b_appearance_theme_violet">Violet</string>
+    <string name="rp_b_appearance_hero">Start page router</string>
+    <string name="rp_b_appearance_hero_sub">Pick the router on your start page. 3D turns slowly.</string>
+    <string name="rp_b_appearance_3d_badge">3D</string>
+    <string name="rp_b_appearance_low_ram_note">On low-RAM phones the 3D models show as still images.</string>
+
+    <string name="rp_b_security_sub">These only apply to private addresses like 192.168.x.x and 10.x.x.x.</string>
+    <string name="rp_b_security_legacy_tls_t">Allow legacy TLS 1.0 – 1.1</string>
+    <string name="rp_b_security_legacy_tls_x">Needed by most ISP routers made before 2018.</string>
+    <string name="rp_b_security_old_certs_t">Accept old and self-signed certificates</string>
+    <string name="rp_b_security_old_certs_x">Remembered per router. You get a warning if one changes.</string>
+    <string name="rp_b_security_ask_signin_t">Ask before using a saved sign-in</string>
+    <string name="rp_b_security_ask_signin_x">Off: Router Page signs in for you.</string>
+    <string name="rp_b_security_block_public_t">Block public addresses</string>
+    <string name="rp_b_security_block_public_x">Links to the internet open in your normal browser.</string>
+    <string name="rp_b_security_forget">Forget</string>
+
+    <string name="rp_b_about_tagline">The browser for your router\'s settings page.</string>
+    <string name="rp_b_about_help">Help and feedback</string>
+    <string name="rp_b_about_tour">Show the welcome tour</string>
+    <string name="rp_b_about_privacy">Privacy</string>
+    <string name="rp_b_about_licences">Open-source licences</string>
+
+    <!-- M11 Dialogs & Empty States -->
+    <string name="rp_b_dialog_link_title">Open this public link in your browser?</string>
+    <string name="rp_b_dialog_link_text">Router Page only opens addresses on your local network. This link goes to the internet.</string>
+    <string name="rp_b_dialog_link_from">From %1$s</string>
+    <string name="rp_b_dialog_link_ok">Open in browser</string>
+
+    <string name="rp_b_dialog_save_title">Save file</string>
+    <string name="rp_b_dialog_save_text">%1$s wants to save a file to this phone.</string>
+    <string name="rp_b_dialog_save_ok">Save</string>
+    <string name="rp_b_dialog_saved_toast">Saved to Downloads</string>
+
+    <string name="rp_b_dialog_popup_title">Pop-up from %1$s</string>
+
+    <string name="rp_b_dialog_auth_title">Sign in</string>
+    <string name="rp_b_dialog_auth_text">%1$s asks for a username and password.</string>
+    <string name="rp_b_dialog_auth_user">Username</string>
+    <string name="rp_b_dialog_auth_pass">Password</string>
+    <string name="rp_b_dialog_auth_remember">Remember for this router</string>
+    <string name="rp_b_dialog_auth_ok">Sign in</string>
+
+    <string name="rp_b_empty_routers_title">No routers saved yet</string>
+    <string name="rp_b_empty_routers_text">Open your router once and save it. It will wait here, one tap away.</string>
+    <string name="rp_b_empty_routers_btn">Add a router</string>
+    <string name="rp_b_empty_routers_link">Scan my network</string>
+
+    <string name="rp_b_empty_scan_title">No routers found</string>
+    <string name="rp_b_empty_scan_text_wifi">Nothing answered on Wi-Fi “%1$s”. Check that you\'re on your home Wi-Fi, or type the address from the sticker on your router.</string>
+    <string name="rp_b_empty_scan_text_generic">Nothing answered on this network. Check that you\'re on your home Wi-Fi, or type the address from the sticker on your router.</string>
+    <string name="rp_b_empty_scan_btn">Scan again</string>
+    <string name="rp_b_empty_scan_link">Type an address</string>
+</resources>

@@ -2,6 +2,7 @@ package io.github.engmohamedhosny.routerpage.web
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Message
 import android.view.LayoutInflater
@@ -10,6 +11,7 @@ import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -164,13 +166,25 @@ object RouterWebView {
     }
 
     /**
-     * Denies all permissions, handles `window.open` / `window.close` child windows, and mirrors
-     * the page console to logcat in debug builds only.
+     * Denies all permissions, handles `window.open` / `window.close` child windows, reports load
+     * progress, hands file inputs to [onFileChooser], and mirrors the page console to logcat in
+     * debug builds only.
      */
     class Chrome(
         private val onCreateChildWindow: () -> WebView? = { null },
         private val onCloseChildWindow: (WebView) -> Unit = {},
+        private val onProgress: (WebView, Int) -> Unit = { _, _ -> },
+        /** True when the callback will be answered; false leaves it to WebView (nothing happens). */
+        private val onFileChooser: (ValueCallback<Array<Uri>>, FileChooserParams) -> Boolean = { _, _ -> false },
     ) : WebChromeClient() {
+
+        override fun onProgressChanged(view: WebView, newProgress: Int) = onProgress(view, newProgress)
+
+        override fun onShowFileChooser(
+            webView: WebView,
+            filePathCallback: ValueCallback<Array<Uri>>,
+            fileChooserParams: FileChooserParams,
+        ): Boolean = onFileChooser(filePathCallback, fileChooserParams)
 
         override fun onPermissionRequest(request: PermissionRequest) = request.deny()
 

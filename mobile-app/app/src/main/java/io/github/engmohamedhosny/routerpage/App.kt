@@ -16,10 +16,13 @@ import io.github.engmohamedhosny.routerpage.proxy.HostResolver
 import java.net.InetAddress
 import java.net.Socket
 import io.github.engmohamedhosny.routerpage.proxy.ProxyCredentials
-import io.github.engmohamedhosny.routerpage.proxy.ProxyListener
 import io.github.engmohamedhosny.routerpage.proxy.ProxyServer
 import io.github.engmohamedhosny.routerpage.proxy.Scope
+import io.github.engmohamedhosny.routerpage.proxy.TlsLadder
 import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
+import io.github.engmohamedhosny.routerpage.session.AuthGatePort
+import io.github.engmohamedhosny.routerpage.session.HttpAuthGate
+import io.github.engmohamedhosny.routerpage.session.UpstreamTlsRecords
 import io.github.engmohamedhosny.routerpage.signin.ModelRegistry
 import io.github.engmohamedhosny.routerpage.signin.PinControl
 import io.github.engmohamedhosny.routerpage.signin.SignInStorage
@@ -63,35 +66,55 @@ private class SwitchableDialer(private val lan: LanDialer) : Dialer, HostResolve
 /** The in-app proxy and the WebView's registration with it. */
 class RouterTransport(context: Context) {
     private val credentials = ProxyCredentials.random()
-    private val networks = NetworkTracker(context.applicationContext, RpLog::i)
-    private val dialer = SwitchableDialer(LanDialer(networks))
-    val scope = Scope(dialer)
+
+    /** The Wi-Fi/Ethernet networks, shared by the proxy, discovery and downloads. */
+    val networks = NetworkTracker(context.applicationContext, RpLog::i)
+    private val switchable = SwitchableDialer(LanDialer(networks))
+
+    /** Every upstream socket and name lookup of the app: bound to the LAN (plan §3.5). */
+    val dialer: Dialer get() = switchable
+    val resolver: HostResolver get() = switchable
+    val scope = Scope(switchable)
     val ca = EphemeralCa()
 
     val authGate = ProxyAuthGate(credentials)
 
-    /** The certificate of each router connection, as the proxy last saw it. */
-    val upstreamCerts = UpstreamCertStore()
+    /** Filled by the proxy, on its threads. */
+    private val upstream = UpstreamTlsRecords()
 
-    /** Called on proxy threads; must not throw. */
-    private val listener = object : ProxyListener {
-        override fun onUpstreamTls(info: UpstreamTlsInfo) {
-            val ip = info.address.hostAddress ?: return
-            upstreamCerts.record(info.host, ip, info.port, info.certificateSha256)
-        }
-    }
+    /** The certificate of each router connection, as the proxy last saw it. */
+    val upstreamCerts: UpstreamCertStore get() = upstream.certs
+
+    /** What the proxy last negotiated with `host:port`: version, cipher, certificate, ladder rung. */
+    fun upstreamTls(host: String, port: Int): UpstreamTlsInfo? = upstream.lookup(host, port)
 
     private val proxy: ProxyServer = ProxyServer(
         credentials, scope, ca, RpLog::i,
         onAuthenticated = { authGate.onAuthenticated() },
-        dialer = dialer,
-        listener = listener,
+        dialer = switchable,
+        listener = upstream,
     )
+
+    /** The proxy's HTTP auth cache gate (plan §18). */
+    val httpAuth = HttpAuthGate(
+        object : AuthGatePort {
+            override fun noteAuthChallenge(host: String) = proxy.noteAuthChallenge(host)
+
+            override fun armAuth(host: String) = proxy.armAuth(host)
+
+            override fun disarmAuth(host: String) = proxy.disarmAuth(host)
+
+            override fun closeTunnels(host: String) = proxy.closeTunnels(host)
+        },
+    )
+
+    /** The proxy's TLS ladder; downloads share its warm rungs. */
+    val ladder: TlsLadder get() = proxy.ladder
 
     /** Debug builds only: dial directly instead of through the bound LAN network. */
     var directDial: Boolean
-        get() = dialer.direct
-        set(value) { dialer.direct = value && BuildConfig.DEBUG }
+        get() = switchable.direct
+        set(value) { switchable.direct = value && BuildConfig.DEBUG }
 
     /** The typed error code of the proxy's last failure for this target, if any (for error pages). */
     fun errorFor(host: String, port: Int): String? = proxy.lastFailure(host, port)?.error?.code

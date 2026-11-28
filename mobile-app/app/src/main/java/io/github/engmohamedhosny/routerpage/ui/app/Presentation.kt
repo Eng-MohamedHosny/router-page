@@ -1,8 +1,10 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
+import io.github.engmohamedhosny.routerpage.discovery.CertParser
 import io.github.engmohamedhosny.routerpage.discovery.DiscoveryResult
 import io.github.engmohamedhosny.routerpage.discovery.RouterScheme
 import io.github.engmohamedhosny.routerpage.discovery.TlsSummary
+import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
@@ -105,6 +107,14 @@ fun discoveredOptions(
             },
         )
     }
+
+/** What the proxy negotiated with the router, for the badge and Diagnostics. */
+fun tlsSummary(info: UpstreamTlsInfo, nowMillis: Long = System.currentTimeMillis()): TlsSummary = TlsSummary(
+    version = info.version,
+    cipherSuite = info.cipherSuite,
+    secureRenegotiation = info.secureRenegotiation,
+    cert = info.certificateDer?.let { CertParser.parse(it, nowMillis) },
+)
 
 /** What the diagnostics sheet and its copy button know. */
 data class DiagnosticsInfo(

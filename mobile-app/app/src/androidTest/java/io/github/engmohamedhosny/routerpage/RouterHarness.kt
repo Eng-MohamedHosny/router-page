@@ -158,6 +158,8 @@ class RouterHarness {
         const val BASIC = "$MOCK_HOST:18603"
         const val BASIC_BAD = "$MOCK_HOST:18604"
         const val BASIC_PLAIN = "$MOCK_HOST:18605"
+        const val DIGEST = "$MOCK_HOST:18606"
+        const val DIGEST_PLAIN = "$MOCK_HOST:18607"
         private const val CONTROL = "http://$MOCK_HOST:18609"
 
         /** The mock's control port, reached directly: not through the app's proxy. */

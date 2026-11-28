@@ -64,8 +64,16 @@ class RouterSignIn(
     /**
      * A challenge that is not the proxy's. [handler] is either answered here with the saved
      * sign-in, or [manual] is called (now or later) and has to answer it.
+     *
+     * @param answering runs just before the saved sign-in is given to [handler]
      */
-    fun onHttpAuth(handler: HttpAuthHandler, host: String, realm: String, manual: () -> Unit) {
+    fun onHttpAuth(
+        handler: HttpAuthHandler,
+        host: String,
+        realm: String,
+        answering: () -> Unit = {},
+        manual: () -> Unit,
+    ) {
         if (closed) return handler.cancel()
         tracker.challengeOpened()
         orchestrator.onHttpAuth(host, realm) { reply ->
@@ -74,7 +82,10 @@ class RouterSignIn(
                 // the router is being closed: the WebView goes away with the challenge
                 closed -> handler.cancel()
                 // the char array is zeroed when this returns; proceed() needs a String
-                reply is AuthReply.Supply -> handler.proceed(reply.user, String(reply.password))
+                reply is AuthReply.Supply -> {
+                    answering()
+                    handler.proceed(reply.user, String(reply.password))
+                }
                 else -> manual()
             }
         }

@@ -4,9 +4,10 @@
 #
 #   tools/m0-gates.sh <serial> <out-dir> <scenario>...
 #
-# Scenarios drive the DEBUG build through intent extras, except "release-*", which types the
-# address into the RELEASE build's field. Only the mocks are ever driven by these scenarios;
-# real routers are opened read-only with the "page" scenario: it loads one URL and touches nothing.
+# Scenarios drive the DEBUG build through intent extras to its debug screen (the exported alias
+# .DebugActivity, which only debug builds have), except "release-*", which types the address into
+# the RELEASE build's start page. Only the mocks are ever driven by these scenarios; real routers
+# are opened read-only with the "page" scenario: it loads one URL and touches nothing.
 set -u
 export MSYS_NO_PATHCONV=1
 
@@ -52,7 +53,7 @@ start() {
   adbs shell input keyevent KEYCODE_WAKEUP
   adbs shell wm dismiss-keyguard >/dev/null 2>&1
   adbs logcat -c
-  adbs shell am start -S -n "$APP/.MainActivity" --es url "$url" "$@" >/dev/null
+  adbs shell am start -S -n "$APP/.DebugActivity" --es url "$url" "$@" >/dev/null
 }
 
 # Centre of the first UI node whose attribute matches, e.g. node_centre 'class="android.widget.EditText"'
@@ -63,25 +64,29 @@ node_centre() {
     awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
 }
 
-# The release build ignores intent extras, so type the address like a user would.
+# The release build ignores intent extras, so type the address like a user would: on the start
+# page of the app, past the tour on a fresh install.
 release_start() {
   local url=$1
   adbs shell input keyevent KEYCODE_WAKEUP
   adbs shell wm dismiss-keyguard >/dev/null 2>&1
   adbs logcat -c
-  adbs shell am start -S -n "$APP/.MainActivity" >/dev/null
-  wait_for 'proxy override in place' 40
-  adbs shell sleep 3
-  local field go
+  adbs shell am start -S -n "$APP/.AppActivity" >/dev/null
+  adbs shell sleep 8
+  local field skip
+  skip=$(node_centre 'text="Skip"')
+  if [ -n "$skip" ]; then
+    adbs shell input tap $skip
+    adbs shell sleep 2
+  fi
   field=$(node_centre 'class="android.widget.EditText"')
   [ -n "$field" ] || { echo "   no text field found"; return 1; }
   adbs shell input tap $field
   adbs shell sleep 1
   adbs shell input text "$url"
   adbs shell sleep 1
-  go=$(node_centre 'text="Go"')
-  [ -n "$go" ] || { echo "   no Go button found"; return 1; }
-  adbs shell input tap $go
+  # the keyboard's Go
+  adbs shell input keyevent KEYCODE_ENTER
 }
 
 for scenario in "$@"; do
@@ -100,9 +105,9 @@ for scenario in "$@"; do
     channel-http)     start "$HTTP/plain" --ez rp.channelProbe true; wait_for 'RPTEST summary' 150; save "$scenario" ;;
     channel-https)    start "$HTTPS/" --ez rp.channelProbe true; wait_for 'RPTEST summary' 150; save "$scenario" ;;
     channel-redirect) start "$HTTP/" --ez rp.channelProbe true --es rp.channelOrigins "$HTTP,$HTTPS"; wait_for 'RPTEST summary' 150; save "$scenario" ;;
-    release-https)    release_start "$HTTPS/"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
-    release-3des)     release_start "$DES/plain"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
-    release-http)     release_start "$HTTP/"; wait_for 'page finished https' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-https)    release_start "$HTTPS/"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-3des)     release_start "$DES/plain"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
+    release-http)     release_start "$HTTP/"; wait_for 'page finished https|page.finished' 60; adbs shell sleep 7; save "$scenario" ;;
     page:*)
       # page:<name>:<url>  load one page and record it; nothing is typed or tapped inside it.
       rest=${scenario#page:}

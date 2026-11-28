@@ -1,6 +1,6 @@
 # HTTP Auth Cache Gate — Proxy Notes (Plan §18)
 
-Implements the proxy side of the HTTP auth cache gate (plan §18). Call-site wiring in `web/**`, `signin/**`, and `session/**` is intentionally left for the merge/wiring step.
+Implements the proxy side of the HTTP auth cache gate (plan §18). The call sites are wired in the session core (`session/HttpAuthGate.kt`, `session/RouterSession.kt`); see `m2wire-notes.md`, "Consolidation".
 
 ## Public API on `ProxyServer`
 
@@ -41,7 +41,7 @@ Existing ports (`18600`–`18605`, `18609`) are unchanged:
 
 All four are registered on the control port (`18609`) for `/stats` and `/rotate?<name>`.
 
-## Wiring Reminder (for post-merge integration)
+## Wiring (done)
 1. In `onReceivedHttpAuthRequest(host, realm)` (for router hosts, not proxy 407): call `proxy.noteAuthChallenge(host)` before answering.
 2. On every answer path (auto sign-in, manual dialog, "allow and update"): call `proxy.armAuth(host)` **before** `handler.proceed(user, pass)`.
 3. On tab close, Forget, router switch, wrong-password outcome, or session wipe: call `proxy.disarmAuth(host)` and `proxy.closeTunnels(host)`.

@@ -34,6 +34,8 @@ class RouterClient(
     /** A challenge that is not the proxy's. The callee must answer the handler. */
     private val onRouterAuth: (WebView, HttpAuthHandler, host: String, realm: String) -> Unit =
         { _, handler, _, _ -> handler.cancel() },
+    /** The page's scale changed: a pinch, a double tap, `zoomBy` or a new layout. */
+    private val onScaleChangedCallback: (WebView, oldScale: Float, newScale: Float) -> Unit = { _, _, _ -> },
 ) : WebViewClient() {
 
     @Volatile
@@ -195,6 +197,10 @@ class RouterClient(
                 "http ${errorResponse.statusCode} ${redacted(request.url.toString())} main=${request.isForMainFrame}"
             }
         }
+    }
+
+    override fun onScaleChanged(view: WebView, oldScale: Float, newScale: Float) {
+        onScaleChangedCallback(view, oldScale, newScale)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

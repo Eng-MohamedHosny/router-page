@@ -191,6 +191,18 @@ sealed interface SignInEvent {
     data class Finished(val outcome: SignInOutcome) : SignInEvent
 }
 
+/** How a look for a login form ended when there is nothing to sign in to and no event says so. */
+enum class SearchEnd {
+    /** a model recognised its app already signed in */
+    SIGNED_IN,
+
+    /** no login form, and no password box that would be reported as unsupported */
+    NO_FORM,
+
+    /** this finished page is not one to search: an error status, or another host */
+    NOT_SEARCHED,
+}
+
 /** The answer to an HTTP auth challenge. */
 sealed interface AuthReply {
     /** `handler.proceed(user, String(password))` at once: [password] is zeroed when the callback returns. */

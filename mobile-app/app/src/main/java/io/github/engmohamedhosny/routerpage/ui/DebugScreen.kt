@@ -142,7 +142,7 @@ fun DebugScreen(
     onUrlChange: (String) -> Unit,
     onGo: () -> Unit,
     status: String,
-    webView: View,
+    webView: View?,
     signIn: SignInUi,
     actions: SignInActions,
     webViewKey: Int = 0,
@@ -211,8 +211,11 @@ fun DebugScreen(
                 }
                 // clipped: a WebView with nothing drawn yet paints over the bar above it
                 Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-                    key(webViewKey) {
-                        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                    // none while nothing is open
+                    if (webView != null) {
+                        key(webViewKey) {
+                            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                        }
                     }
                     if (pageError != null) {
                         ErrorPanel(

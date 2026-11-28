@@ -29,6 +29,8 @@ class SignInDeps(
     val askBeforeSavedSignIn: () -> Boolean = { false },
     val log: (String) -> Unit = {},
     val timings: SignInTimings = SignInTimings(),
+    /** The look for a login form ended with nothing to do and no [SignInEvent]. */
+    val searchEnded: (SearchEnd) -> Unit = {},
 )
 
 /**
@@ -105,7 +107,12 @@ class SignInOrchestrator(
             is PageEvent.HttpError -> if (event.status >= 400) failedUrl = event.url
             is PageEvent.LoadError -> failedUrl = event.url
             // an error page finishes too: it must not use up the one search of this open
-            is PageEvent.Finished -> if (event.url == failedUrl) failedUrl = null else startSearch(event.url)
+            is PageEvent.Finished -> if (event.url == failedUrl) {
+                failedUrl = null
+                if (!searched) searchOver(SearchEnd.NOT_SEARCHED)
+            } else {
+                startSearch(event.url)
+            }
             else -> {}
         }
     }
@@ -144,7 +151,11 @@ class SignInOrchestrator(
         if (used || searched) return
         val router = deps.routers.get(routerId) ?: return
         val address = router.parsedAddress ?: return
-        if (!router.hasPassword || Origin.of(url)?.host != address.host) return
+        val host = Origin.of(url)?.host
+        if (!router.hasPassword || host != address.host) {
+            if (router.hasPassword && host != null) searchOver(SearchEnd.NOT_SEARCHED)
+            return
+        }
         searched = true
         scope.launch { guarded { runForm(address) } }
     }
@@ -160,6 +171,8 @@ class SignInOrchestrator(
             deps.log("sign-in $routerId: internal error (${e.javaClass.simpleName})")
             if (used) {
                 if (sent) unsure(generic = false) else finish(SignInOutcome.Skipped(SignInReason.INTERNAL))
+            } else {
+                searchOver(SearchEnd.NO_FORM)
             }
         }
     }
@@ -197,7 +210,7 @@ class SignInOrchestrator(
         var candidateAt = 0L
         var probed = false
         while (!used) {
-            val current = routerOrigin(address) ?: return null
+            val current = routerOrigin(address) ?: return searchOver(SearchEnd.NO_FORM)
             if (current != origin) {
                 origin = current
                 models = deps.models.forOrigin(current.toString())
@@ -240,7 +253,7 @@ class SignInOrchestrator(
                 }
                 when (value) {
                     "ok" -> return Found(model, current, null)
-                    "signed-in" -> return null
+                    "signed-in" -> return searchOver(SearchEnd.SIGNED_IN)
                     "wait" -> {
                         starting = true
                         waiting = true
@@ -265,7 +278,14 @@ class SignInOrchestrator(
         if (evaluate(passwordBoxScript(origin.toString())) == true && !used) {
             deps.log("sign-in $routerId: no model knows this login page")
             emit(SignInEvent.NotSupported)
+            return null
         }
+        return searchOver(SearchEnd.NO_FORM)
+    }
+
+    /** Only tells the app; a cancelled or claimed open says nothing. */
+    private fun searchOver(end: SearchEnd): Nothing? {
+        if (!used && !cancelled) deps.searchEnded(end)
         return null
     }
 

@@ -156,6 +156,7 @@ class Harness(
     val events = ArrayList<SignInEvent>()
     val eventTimes = ArrayList<Long>()
     val log = ArrayList<String>()
+    val searchEnds = ArrayList<SearchEnd>()
     var bssid: String? = null
     var askBefore = false
 
@@ -187,6 +188,7 @@ class Harness(
             bssid = { bssid },
             askBeforeSavedSignIn = { askBefore },
             log = { log.add(it) },
+            searchEnded = { searchEnds.add(it) },
         ),
         scope,
     )

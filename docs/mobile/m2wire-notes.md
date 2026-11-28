@@ -1,8 +1,7 @@
 # M2-wire: the screens are now the app
 
-`AppActivity` is the launcher. `MainActivity` stays as the debug screen, `exported=false`, unchanged.
-`MainActivity.kt`, `DebugScreen.kt`, `web/**`, `androidTest/**`, `App.kt`, `signin/**`, `discovery/**` and
-`downloads/**` are not modified.
+`AppActivity` is the launcher. `MainActivity` stays as the debug screen, `exported=false`. Both are hosts of
+the shared session core in `session/` (see "Consolidation" below).
 
 ## Layout (`ui/app/`)
 
@@ -11,11 +10,10 @@
 | `Navigator.kt` | The screen stack, the app sheets, and `backAction` (what system back does). Pure. |
 | `TabsModel.kt` | Tabs, limits (4, or 2 on low RAM), which background tabs to discard. Pure. |
 | `PageModel.kt`, `Presentation.kt` | Addresses and chips, the loading checklist, toasts, scroll and zoom rules, cards, diagnostics. Pure. |
-| `Sessions.kt` | The session wipe rules with tabs, and a counted wrapper of the sign-in pin. |
-| `BrowserTab.kt` | One tab: its `RouterWebView`, one `RouterSignIn` per open, popups, find, zoom, download, discard/restore. |
+| `BrowserTab.kt` | One tab: a `RouterSession` and what the screens show about it (cover, find, zoom, download, discard/restore). |
 | `AppController.kt` | Tabs, routers, onboarding, discovery, status dots, editor, downloads, back. |
 | `AppRoot.kt`, `RouterTabScreen.kt`, `RouterPageView.kt` | Controller state to the stateless screens. |
-| `AppPrefs.kt`, `AppNetwork.kt`, `AppChromeClient.kt` | Settings, the LAN dialer, progress and file chooser. |
+| `AppPrefs.kt` | Settings. |
 
 Edits outside `ui/app`, all additive:
 
@@ -66,9 +64,9 @@ The owner saw the login page appear and then get filled. Now, for a saved router
 | none of these | after 20 s anyway (restarted when the credential is sent) |
 | no saved sign-in | at the first finished page |
 
-- The silent case has no event, so the tab wraps the engine's `PageDriver` and watches when it stops
-  touching the page. On the emulator an already signed-in page appeared about 4 s after it finished (the
-  engine itself searches for 2.5 s). An `outcome` exposed by `RouterSignIn` would be cleaner.
+- The silent case: the engine reports it through `SignInDeps.searchEnded` (`SearchEnd`). Signed in already,
+  or no login form: the page appears as soon as the page is finished and the engine says so. A page that is
+  not searched (error status, another host) appears after 1.2 s unless it moves on.
 - A skipped sign-in now says "Not signed in — sign in manually" (the engine has no wording for it).
 - A discarded tab that reloads and may still sign in is covered the same way.
 
@@ -96,46 +94,84 @@ The owner saw the login page appear and then get filled. Now, for a saved router
   background ones on memory pressure.
 - Activity recreation (locale or density change) and process death lose the open tabs.
 
-## Found while testing (not fixed here)
+## Found while testing
 
-1. **Chromium's HTTP auth cache survives the session wipe.** After a Basic sign-in, opening that router again
-   sends the credential with no challenge, so neither the sign-in policy nor the plain-HTTP question runs. It
-   lasts until the app process dies, also after "Forget saved sign-in" or "Clear browsing data". `SessionWipe`
-   (`web/`) clears only the saved-password database; `MainActivity` behaves the same. Worth a look:
-   `androidx.webkit`'s `WebStorageCompat.deleteBrowsingData`, or a process restart for Basic routers.
+1. **Fixed (plan §18, `authgate-notes.md`):** Chromium's HTTP auth cache survives the session wipe. The proxy
+   gate is now wired into the session core.
 2. **The error board has no tab button**, so from an error page the switcher is reachable only after Back.
 3. A saved router typed as `host:port` of a TLS-only port is opened over http and waits for the proxy's 60 s
    timeout (real routers answer on port 80 and redirect).
+4. Zooming in scrolls the page, which hides the top bar like any scroll down (as before; swipe down shows it).
 
-## Missing hooks (not added, files untouched)
+## Consolidation: the shared session core (`session/`)
 
-| Need | Where | What the app does today |
-|---|---|---|
-| The proxy's negotiated TLS version and cipher | `RouterTransport` (`App.kt`) drops `UpstreamTlsInfo` after recording the cert | A **second, read-only handshake** (`discovery.Prober`, rung 1, one per host) feeds the badge, strip and diagnostics. A router the proxy reaches only on rungs 2–4 shows `TLS 1.x`. |
-| The LAN dialer, networks and warm TLS ladder | private in `RouterTransport` | `AppNetwork` builds its own; downloads use a cold ladder |
-| Load progress, `onShowFileChooser` | `RouterWebView.Chrome` is final with no such parameters | `AppChromeClient` wraps it and forwards every policy callback |
-| `onScaleChanged` | `RouterClient` | the zoom percentage is counted, so a pinch does not update the menu's number |
+One implementation of everything security-relevant; `AppActivity` (through `AppController` / `BrowserTab`)
+and the debug `MainActivity` only present it.
 
-Suggested fix for the first two, in `App.kt`: keep the last `UpstreamTlsInfo` per host:port in the existing
-listener and expose it, plus `dialer`, `networks` and `proxy.ladder`.
-
-## Duplications to consolidate with `MainActivity`
-
-| In `ui/app` | Copy of |
+| File | What |
 |---|---|
-| `BrowserTab.createMainWebView` / `createPopup` / `closePopup` / `closeAllPopups` | `createMainWebView`, `createChildWindow`, `closeChildWindow`, `closeAllChildWindows` |
-| `BrowserTab.createClient` | `createRouterClient` |
-| `BrowserTab.open` / `endSession` / `createSignIn` | `open`, `endSession`, `createSignIn` |
-| `BrowserTab.onRouterAuth` / `askManually` / `submitAuth` / `cancelAuth` | the HTTP auth block |
-| `BrowserTab.onRenderProcessGone` / `retry` / `reload` | `handleRenderProcessGone`, `retry`, `reload` |
-| `AppController.openInBrowser` | `openExternalLink` |
-| `AppController.saveEditor` / `forgetSignIn` / `removeRouter` | `saveRouter`, `forgetSignIn`, `deleteRouter` |
-| `AppController.start` (wipe + `transport.ready`) | `sessionReady` in `onCreate` |
-| `Addresses.savedUrl` | the address logic of `openRouter` |
-| `AppNetwork` | `SwitchableDialer` and `NetworkTracker` of `RouterTransport` |
-| `AppActivity.applyDebugExtras` | `rp.directDial`, `rp.allowLoopback`, `url` of `applyDebugExtras` |
+| `RouterSession.kt` | One router window: main WebView and popups, client and chrome setup, open / close / suspend / reopen, the one sign-in, 401 and "remember", the HTTP auth gate calls, page errors, external-link filter, renderer-crash recovery. |
+| `RouterSessionHost.kt` | What a screen has to present. All callbacks have defaults except external links. |
+| `RouterSessions.kt` | Per Activity: startup wipe and `ready()`, wipes between routers, the counted pin, one sign-in per router. |
+| `SessionIsolation.kt` | **The only place** router WebViews are made (`RouterWebViews`) and wiped (`Wipes`, the only caller of `SessionWipe`), with the wipe rules. Every wipe also disarms the HTTP auth gate. |
+| `HttpAuthGate.kt` | The app side of §18: note, arm, disarm + close tunnels, disarm all. One per process (`RouterTransport.httpAuth`). |
+| `SavedRouterEdits.kt` | Save / forget / delete: ends the router's opens, disarms its host, zeroes the typed password. |
+| `ExternalLinks.kt`, `DebugSwitches.kt` | Confirmed public links and starting other apps; `rp.directDial` / `rp.allowLoopback`. |
+| `RouterTarget.kt`, `SharedPin.kt`, `UpstreamTlsRecords.kt` | What is open and its first URL; the counted pin; the proxy's TLS facts per host:port. |
 
-## Verification
+Every duplication listed here before is resolved:
+
+| Was duplicated | Now |
+|---|---|
+| WebView / popup creation, client setup | `RouterSession`, `RouterWebViews` |
+| open / end session / create sign-in | `RouterSession` |
+| the HTTP auth block | `RouterSession` |
+| renderer crash, retry, reload | `RouterSession` |
+| external links | `ExternalLinks` |
+| saved-router edits | `SavedRouterEdits` |
+| startup wipe and proxy readiness | `RouterSessions.start` |
+| the saved router's first URL | `SavedRouter.startUrl()` |
+| the second LAN tracker and dialer (`AppNetwork`, deleted) | `RouterTransport.networks` / `dialer` / `resolver` |
+| debug extras | `DebugSwitches` |
+
+Hooks added (the former "missing hooks"):
+
+| Hook | Where |
+|---|---|
+| Negotiated TLS per (host, port): version, cipher, certificate, rung | `RouterTransport.upstreamTls()`, fed with the pin's `upstreamCerts` by one listener. The second TLS handshake is gone. |
+| LAN networks, dialer, resolver, TLS ladder | `RouterTransport`; discovery and `RouterDownloader` use them (downloads share warm rungs) |
+| Load progress and file chooser | `RouterWebView.Chrome` (`AppChromeClient` deleted) |
+| Scale changes | `RouterClient.onScaleChangedCallback`; `ZoomTracker` shows pinches in the menu's number |
+| "Nothing to sign in to" | `SignInDeps.searchEnded(SearchEnd)`; no policy change |
+| `tools/m0-gates.sh` | debug builds export an alias, `.DebugActivity`; release scenarios type on the app's start page |
+
+**HTTP auth gate wiring (§18):** `challenged` on every router challenge; `arm` before the automatic and the
+typed answer; `disarm` (with `closeTunnels`) on leaving a router (close, switch, unless another tab has the
+same router open), on every wipe, on Forget / delete / a changed sign-in, on a failed sign-in and when an
+answer is challenged again. A discarded background tab stays armed, like its cookies.
+
+Behaviour that differs from before:
+
+- Debug screen only: editing a saved router ends its open only when what may be sent changed (the app's rule);
+  after a renderer crash the open stays the open router; nothing is shown while no router is open.
+- The app: leaving a Basic/Digest router (also one opened by a typed address) means signing in again, which
+  is §18's point.
+
+**Verified (2026-11-28):**
+
+- `SignInFlowTest` 11/11 on `rp-api36`; new `AuthGateFlowTest` 5/5 (Basic and Digest, https and plain http:
+  reopen after close is challenged again; after Forget the router receives nothing until the user types; the
+  typed answer does not outlive the close; a wrong password is exactly one attempt and the typed one passes).
+  Run it like `SignInFlowTest` (`m3wire-notes.md`), with the class name changed. API 24 was not run.
+- The release APK was installed and launched on the emulator (`tools/m0-gates.sh … release-https`): the mock
+  opened from the start page, `TLS 1.0`, every page probe ok.
+- `AppActivity` smoke on the bound Wi-Fi against the mocks: saved HG531 covered until success, one attempt,
+  `TLS 1.0` badge and Diagnostics from the proxy, zoom 100 → 125 → 150 %, a page with no form shown when the
+  search ends. No real router was contacted.
+- Emulator: right after boot, reinstall or data clear the first start can still fail with "failed to complete
+  startup"; wait for I/O to settle (`/proc/pressure/io`) before running anything.
+
+## Verification (M2-wire, before the consolidation)
 
 - **Gate (once, final code):** `testDebugUnitTest assembleRelease`: **482 tests, 52 suites, 0 failures, 0
   skipped**; `lintVitalRelease` passed.
@@ -176,5 +212,3 @@ listener and expose it, plus `dialer`, `networks` and `proxy.ladder`.
 - Onboarding's local-network step: "Allow" only advances (no runtime permission at targetSdk 36).
 - The Wi-Fi name and subnet in error and empty pages (no SSID by design).
 - Turntable hero and LED wake-up frames (still images).
-- `tools/m0-gates.sh` starts `MainActivity` with `am start`, which the shell can no longer do now that it is not
-  exported. The script needs a debug-only exported override or the new activity.

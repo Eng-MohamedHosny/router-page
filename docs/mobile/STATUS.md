@@ -125,3 +125,10 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - **Logged in** (the owner approved it): Free plan, 1,200 Android-emulator minutes per month (resets Dec 28), 2 devices at once, no card, so no charges.
   - Cloud Android emulators only, no real phones.
   - Use it sparingly: only on the wired app (after M2-wire), for UI flows and crash checks.
+- **M2 screens A merged** (`6456a11`): start, router-view top bar, tabs, routers, add/edit, loading, sign-in prompts, toasts, splash D/E/F, launcher icon; 49 snapshots.
+  - Gate: 436/436, release APK 1.90 MB.
+  - I checked start (light) and My routers (dark): they match the boards.
+- **Owner decision (icon):** the mark fills ~77% (the layer spec) vs ~55% (the board's launcher-mask previews). A two-number change; see m2a-notes.
+- **Running:**
+  - M2-wire (Sonnet): a new launcher `AppActivity` + `ui/app/**`; MainActivity stays a debug activity for the harness. Thread `thread:delegated-task:command%3Amcp%3A8fc059e2-cb3b-4b2d-80d7-942d67df1685%3Adelegate-task%3Ac3c7e6c9-5b8b-4950-9f99-5b1aa318d895`.
+  - Neon: the SignInFlowTest fix (cause: the emulator screen was off/locked; a1 passes now).

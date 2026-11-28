@@ -37,7 +37,8 @@ Scope: `mobile-app/` and `docs/mobile/` only. Desktop (`browser/`, desktop docs)
    - Error screen: `bad-response` = "<host> answered, but its page arrived broken" with Try again / Open https / Copy report (no power/same-network/scan steps). Reports print `ERR_CONTENT_LENGTH_MISMATCH (-354)` style names. (UI copy change is tiny; Neon may touch ErrorScreen strings only, or hand it to Sonnet.)
    - One-time https fallback: if the http load fails with bad-response/-354 and the router's 443 negotiated TLS (Prober/ladder), retry once on https.
    - JVM fake-router tests on 127.0.0.1: (a) CL 1000 + 200 bytes + close → page OK, short-body logged; (b) more bytes than declared → extra discarded; (c) normal chunked + fixed-length → byte-identical; (d) HEAD and 304 → no body, length kept; (e) cut-off attachment → fails; (f) empty 200 with CL>0 → bad-response.
-4. Full mobile gate once after the merges; new debug APK for the owner; STATUS "Round 6"; refresh this file; push main.
+4. Revyl cloud check (owner asked, 2026-11-28): after P-3D/P-UX merge, upload the debug APK and record splash / onboarding / start 3D drag / tab swipe+undo / sheets on a cloud Android emulator (`revyl device ...`); look at the videos myself before the owner gets the APK. Check `revyl billing status` first.
+5. Full mobile gate once after the merges; new debug APK for the owner; STATUS "Round 6"; refresh this file; push main.
 
 ## Open decisions for the owner
 - Splash default: DF stays unless he picks D or F after the P-3D build.

@@ -1,6 +1,6 @@
 # Desktop handoff (Router Page for Windows, `browser/`)
 
-Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest; Round 7 is being written).
+Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (overnight, Linux). Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest; Round 7 is being written).
 
 ## Scope
 - **Mine:** `browser/` and `docs/`, except `docs/mobile/`.
@@ -17,13 +17,17 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - **WS10:** portable zip plus an NSIS `-setup.exe` per channel. Modern and Legacy install side by side, `installKind` shows in About and in the report, and the installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
   - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
-- **Overnight 2026-11-28 (Linux box, owner asleep, asked to finish everything possible):**
-  - The new desktop debate thread on Linux is `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`. Auto-update design AGREED, see `docs/auto-update-design.md`. Reuse this thread for future desktop debates.
-  - **WS12 is MERGED on main:** Arabic UI + RTL + Settings → Language (System/English/العربية).
-    - Neon hit its quota mid-task; Opus finished the CSS, tests and review.
-    - On Linux: typecheck OK, unit 454/457 (only `ci-guard` fails, as expected), and esbuild builds both channels.
-    - Still needs a Windows visual check of RTL (chrome tab strip, popovers, tear-off, print preview, the Arabic font on Win7) and the e2e gate (e2e selectors may depend on English text).
-  - **WS13 (auto-update) is RUNNING** with Neon in a worktree, per `docs/auto-update-design.md`: `thread:delegated-task:command%3Amcp%3A69c6b5d2-390a-41e1-86f6-f3e9b9a15aef%3Adelegate-task%3A87f0fc48-93c6-44ca-b89a-f464aa11c71e`. If Neon's quota cuts it off, finish from the worktree (it was told to commit often).
+- **Overnight 2026-11-28/29 (Linux box), all merged on main, NOT gated on Windows:**
+  - **WS12:** Arabic UI + RTL + Settings → Language.
+    - Neon hit its quota mid-task; Opus finished it.
+    - Still to check on Windows: RTL visuals (tab strip, popovers, tear-off, print preview) and the Arabic font (Tahoma) on Win7.
+  - **WS13:** signed auto-updater per `docs/auto-update-design.md`.
+    - The owner's steps are in `docs/auto-update.md`.
+    - It's DISABLED until `UPDATE_REPO` and `packaging/update-keys.json` are set.
+    - In review, Opus fixed the `app.on('login')` order: proxy auth no longer depends on the WebContents.
+  - **On Linux after both merges:** typecheck OK, unit 491/494 (only `ci-guard`, as expected), and esbuild builds both channels.
+  - **Linux debate thread** (reuse it): `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`.
+  - **Neon quota is shared with the mobile chat** and ran out twice tonight. Keep delegated tasks small and tell Neon to commit often.
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
   - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).
@@ -46,17 +50,24 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - On Linux, do code + typecheck + unit tests + design work, and commit + push `main`. Before each new task, `git pull --rebase origin main`, because the mobile chat pushes to `main` too.
 
 ## Next steps (ordered)
-1. On the next Windows session: run the full gate once (rerun failed specs once only) and fix real failures. Then write Round 7 in STATUS, push, and `dist` both channels to `H:\Side Projects\RouterPage-release`. Then tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts.
-2. **Next Neon wave:**
+1. **On the next Windows session**, run the full gate once (rerun failed specs once only) and fix real failures. It now also covers WS12 and WS13. Then:
+   - write Round 7 in STATUS (WS9/10/11 + About + WS12 + WS13) and push;
+   - `dist` both channels to `H:\Side Projects\RouterPage-release`;
+   - tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts, Arabic (Settings → Language), and the About → Updates card (shows "disabled in this build").
+2. **Windows e2e for the updater:** a loopback mock feed on an unpackaged build (`ROUTERPAGE_TEST_MODE=1` + `ROUTERPAGE_UPDATE_TEST_FEED_URL` + `ROUTERPAGE_UPDATE_TEST_KEYS`), a silent NSIS upgrade + relaunch (`/S --updated --force-run`), and the portable reveal. Also Win7 TLS to github.com.
+3. **Next Neon wave:**
    - RAM (targets: Modern < 320 MB, Legacy < 200 MB working set, now about 563/455 and 372);
-   - the Electron 42 cold-start hang. Both touch `tuning.ts`, so run them as one task or one after the other.
-3. **Auto-update:** design first. GitHub Releases feed, per channel, portable-aware (use `installKind`), signed. Debate it in the desktop Neon thread (ORCHESTRATION lists the id).
-4. Arabic UI (`strings.ts`), then v1.0.0, a changelog and a release page. Signing is optional.
+   - the Electron 42 cold-start hang. Both touch `tuning.ts`, so run them as one task or one after the other. They need Windows to measure.
+4. v1.0.0, a changelog and the first public release, once the owner has done the auto-update steps. Signing is optional.
 5. Tester reports (roadmap A) whenever the owner brings them.
 6. The real Win7 test on the owner's 2 GB Pentium (`docs/win7-test.md`), including the Legacy installer.
 
 ## Open decisions for the owner
-- None right now.
+- **Auto-update go-live (owner action, see `docs/auto-update.md`):**
+  - create a PUBLIC releases-only repo (no source);
+  - run `release-keygen` on his PC and keep the private key off the repo;
+  - give the orchestrator the public key + the repo name to commit.
+  - Until then, the updater stays disabled.
 
 ## Gotchas learned
 - **The full e2e gate flakes under machine load:**

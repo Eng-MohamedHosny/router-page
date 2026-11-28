@@ -65,8 +65,8 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
 - [x] Ctrl+1..8 / Ctrl+9 (last) tab switching; Ctrl+Shift+PageUp/PageDown moves the tab (WS11, merged).
 
 ### D. Release engineering
-- [ ] Auto-update, signed and portable-aware, per channel. Needs a design and a Neon debate first; GitHub Releases is the likely feed.
-- [ ] Arabic UI strings (`strings.ts` is ready for it).
+- [x] Auto-update, signed and portable-aware, per channel (WS13, merged; `docs/auto-update-design.md`, owner steps in `docs/auto-update.md`). It stays disabled until the owner creates the public releases repo + key. Windows e2e is pending.
+- [x] Arabic UI + RTL + a language setting (WS12, merged). A Windows visual check is pending.
 - [ ] Version 1.0.0, a changelog, and a release page (GitHub Releases recommended).
 - [ ] Optional code-signing certificate, to reduce SmartScreen warnings.
 

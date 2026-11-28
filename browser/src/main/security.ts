@@ -147,24 +147,29 @@ export async function createSessions(ctx: SecurityContext): Promise<Sessions> {
 }
 
 /**
- * Supplies the proxy secret ONLY to our own proxy, and ONLY for the router session.
- * Any other session (e.g. updater) short-circuits with `callback()` immediately.
+ * Supplies the proxy secret ONLY to our own loopback proxy. Server 401s from non-router WebContents
+ * are cancelled; router 401s are answered by the tab's saved sign-in or, in test mode, the test credentials.
  * A router's 401 is answered by the tab's saved sign-in (one answer per open), or by
  * the test credentials in test mode; anything else is cancelled.
  */
 function installLoginHandler(router: Session, ctx: SecurityContext): void {
   app.on('login', (event, wc, request, authInfo, callback) => {
     event.preventDefault();
-    if (!wc || wc.session !== router) {
-      callback();
-      return;
-    }
     if (authInfo.isProxy) {
+      // Unchanged since before WS13: only our own loopback proxy ever gets the secret, whatever asks
+      // (router-session requests may have no WebContents). The updater uses the system proxy, never this one.
       if (authInfo.host === '127.0.0.1' && authInfo.port === ctx.state.port) {
         callback(PROXY_USERNAME, ctx.state.secret);
       } else {
         callback(); // some other proxy asking: never hand it our secret
       }
+      return;
+    }
+    // A server 401 from a non-router WebContents is cancelled. With no WebContents (e.g. the updater's
+    // net.request) the pre-WS13 path below still applies: production cancels it (answerRouterAuth needs a
+    // router tab; testAuth exists only in test mode and only for private hosts, never github.com).
+    if (wc && wc.session !== router) {
+      callback();
       return;
     }
     // Router HTTP 401 (Basic/Digest). There is no interactive prompt yet.

@@ -17,6 +17,10 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - **WS10:** portable zip plus an NSIS `-setup.exe` per channel. Modern and Legacy install side by side, `installKind` shows in About and in the report, and the installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
   - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
+- **Overnight 2026-11-28 (Linux box, owner asleep, asked to finish everything possible):**
+  - The new desktop debate thread on Linux is `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`. It's debating the auto-update design; reuse it for future desktop debates.
+  - **WS12** (Arabic UI + RTL + language setting) is running with Neon in a worktree: `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Adbc0b1f9-4633-48b4-b1df-03697084a831`.
+  - Plan: once the debate says AGREED, WS13 (auto-update) is implemented by Neon. After that, review + merge + typecheck/unit + push. The Windows gate stays pending.
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
   - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).

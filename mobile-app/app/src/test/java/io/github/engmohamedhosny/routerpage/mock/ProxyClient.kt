@@ -23,6 +23,36 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 class Reply(val head: HttpHead, val body: String) {
     val status: String get() = head.startLine
+
+    /** The HTTP entity body: decodes `Transfer-Encoding: chunked` strictly, or returns [body] as-is. */
+    val decodedBody: String
+        get() {
+            val te = head.first("Transfer-Encoding")?.trim()
+            if (te == null || !te.equals("chunked", ignoreCase = true)) return body
+            return decodeChunked(body)
+        }
+}
+
+/** Decodes an HTTP/1.1 chunked body strictly; throws if the final `0\r\n\r\n` terminator is missing. */
+fun decodeChunked(raw: String): String {
+    val out = StringBuilder()
+    var i = 0
+    while (true) {
+        val lineEnd = raw.indexOf("\r\n", i)
+        check(lineEnd >= 0) { "truncated chunk size line in: ${raw.take(80)}" }
+        val sizeText = raw.substring(i, lineEnd).substringBefore(';').trim()
+        val size = sizeText.toInt(16)
+        i = lineEnd + 2
+        if (size == 0) {
+            check(raw.startsWith("\r\n", i)) { "missing final CRLF after 0 chunk" }
+            return out.toString()
+        }
+        check(i + size + 2 <= raw.length) { "truncated chunk payload (wanted $size bytes)" }
+        out.append(raw, i, i + size)
+        i += size
+        check(raw[i] == '\r' && raw[i + 1] == '\n') { "missing CRLF after chunk payload" }
+        i += 2
+    }
 }
 
 /** A running proxy plus the client side the WebView would play, with JSSE as its TLS. */

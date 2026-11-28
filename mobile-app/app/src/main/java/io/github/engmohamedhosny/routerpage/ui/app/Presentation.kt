@@ -5,6 +5,7 @@ import io.github.engmohamedhosny.routerpage.discovery.DiscoveryResult
 import io.github.engmohamedhosny.routerpage.discovery.RouterScheme
 import io.github.engmohamedhosny.routerpage.discovery.TlsSummary
 import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
+import io.github.engmohamedhosny.routerpage.session.ShortBodyInfo
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
@@ -15,6 +16,7 @@ import io.github.engmohamedhosny.routerpage.ui.screens.settings.SavedSignInItem
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsRow
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.DiagnosticsValueTone
 import io.github.engmohamedhosny.routerpage.ui.screens.start.StartRouter
+import io.github.engmohamedhosny.routerpage.web.RouterError
 import java.net.Inet4Address
 
 /* Saved routers, discovery and diagnostics as the screens' state classes. Pure. */
@@ -116,6 +118,8 @@ fun tlsSummary(info: UpstreamTlsInfo, nowMillis: Long = System.currentTimeMillis
     cert = info.certificateDer?.let { CertParser.parse(it, nowMillis) },
 )
 
+private val SAFE_DIAGNOSTIC_ERROR_CODE = Regex("""^[a-z][a-z0-9._-]{0,47}$""")
+
 /** What the diagnostics sheet and its copy button know. */
 data class DiagnosticsInfo(
     val https: Boolean,
@@ -125,6 +129,8 @@ data class DiagnosticsInfo(
     val gateway: String?,
     val vpn: Boolean,
     val webViewVersion: String?,
+    val shortBody: ShortBodyInfo? = null,
+    val error: RouterError? = null,
 )
 
 fun diagnosticsRows(info: DiagnosticsInfo): List<DiagnosticsRow> = buildList {
@@ -168,6 +174,15 @@ fun diagnosticsRows(info: DiagnosticsInfo): List<DiagnosticsRow> = buildList {
         }
     }
     info.signInOutcome?.let { add(DiagnosticsRow("Sign-in", it)) }
+    info.shortBody?.let {
+        add(DiagnosticsRow("Short body", "expected ${it.expected}, got ${it.got}", DiagnosticsValueTone.Warn))
+    }
+    info.error?.let { err ->
+        val safeCode = err.code.trim().lowercase().takeIf { SAFE_DIAGNOSTIC_ERROR_CODE.matches(it) } ?: "unknown"
+        val safeNetError = RouterError.normalizeNetError(err.netError)
+        val value = if (safeNetError != null) "$safeCode ($safeNetError)" else safeCode
+        add(DiagnosticsRow("Error", value, DiagnosticsValueTone.Bad))
+    }
     add(DiagnosticsRow("Network", (info.networkName ?: "No Wi-Fi or Ethernet") + if (info.vpn) " · VPN on" else ""))
     info.gateway?.let { add(DiagnosticsRow("Gateway", it)) }
 }

@@ -19,17 +19,25 @@ internal class ForwardHandler(private val context: ProxyContext) {
     /** The router stopped reading the request body; its answer may already be waiting. */
     private class UpstreamWriteException(cause: IOException) : IOException(cause)
 
-    fun handle(request: HttpHead, method: String, target: String, client: Socket, clientInput: InputStream) {
+    /**
+     * Returns true when the client socket was aborted with RST and must not be drained/closed
+     * gracefully by [ProxyServer].
+     */
+    fun handle(request: HttpHead, method: String, target: String, client: Socket, clientInput: InputStream): Boolean {
         val clientOutput = client.getOutputStream()
         val headOnly = method.equals("HEAD", ignoreCase = true)
-        fun badRequest(text: String) = Responses.error(clientOutput, 400, "Bad Request", text, headOnly = headOnly)
+        fun badRequest(text: String): Boolean {
+            Responses.error(clientOutput, 400, "Bad Request", text, headOnly = headOnly)
+            return false
+        }
 
         val parsed = HttpFraming.parseTarget(target) ?: return badRequest("Only absolute http:// requests are forwarded.")
         val authority = Authority(parsed.host, parsed.port)
 
-        fun fail(error: ProxyError, detail: String) {
+        fun fail(error: ProxyError, detail: String): Boolean {
             context.failures.failed(authority, error, detail)
             Responses.failure(clientOutput, error, headOnly = headOnly)
+            return false
         }
 
         val address = when (val decision = context.scope.check(parsed.host)) {
@@ -90,7 +98,7 @@ internal class ForwardHandler(private val context: ProxyContext) {
 
             progress()
             val upstreamInput = BufferedInputStream(upstream.getInputStream(), BUFFER_BYTES)
-            relayResponse(method, label, authority, upstreamInput, clientOutput, progress)
+            return relayResponse(method, label, authority, upstreamInput, client, clientOutput, progress)
         } finally {
             watchdog.cancel(false)
             tunnelLease.close()
@@ -159,14 +167,16 @@ internal class ForwardHandler(private val context: ProxyContext) {
         label: String,
         authority: Authority,
         input: InputStream,
+        client: Socket,
         output: OutputStream,
         progress: () -> Unit,
-    ) {
+    ): Boolean {
         val headOnly = method.equals("HEAD", ignoreCase = true)
 
-        fun fail(error: ProxyError, detail: String) {
+        fun fail(error: ProxyError, detail: String): Boolean {
             context.failures.failed(authority, error, detail)
             Responses.failure(output, error, headOnly = headOnly)
+            return false
         }
 
         val response: HttpHead
@@ -202,6 +212,33 @@ internal class ForwardHandler(private val context: ProxyContext) {
             return fail(ProxyError.BAD_RESPONSE, e.message ?: "bad response")
         }
 
+        // Fixed-length non-attachment bodies are re-framed as chunked so embedded routers that
+        // over-declare Content-Length and close early still load instead of triggering
+        // ERR_CONTENT_LENGTH_MISMATCH.
+        val reframeChunked = framing is BodyFraming.Length && framing.bytes > 0L && !isAttachment(response)
+
+        // Decide an empty 200 (declared CL > 0, 0 bytes sent) before committing response headers.
+        var firstChunk: ByteArray? = null
+        var firstRead = 0
+        if (reframeChunked && status.code == 200) {
+            val expected = (framing as BodyFraming.Length).bytes
+            val buf = ByteArray(minOf(expected, BUFFER_BYTES.toLong()).toInt())
+            val n = try {
+                readFirstChunk(input, buf)
+            } catch (_: SocketTimeoutException) {
+                return fail(ProxyError.TIMEOUT, "timeout reading response body")
+            } catch (e: IOException) {
+                return fail(ProxyError.BAD_RESPONSE, e.message ?: "connection lost before response body")
+            }
+            if (n < 0) {
+                reportShortBody(authority, label, expected, 0L)
+                return fail(ProxyError.BAD_RESPONSE, "empty 200 response (declared $expected bytes)")
+            }
+            firstChunk = buf
+            firstRead = n
+            progress()
+        }
+
         context.failures.succeeded(authority)
         context.log("forward $label -> ${status.code}")
         // Self-register on plain-http 401 with Basic/Digest (plan §18).
@@ -209,17 +246,101 @@ internal class ForwardHandler(private val context: ProxyContext) {
             context.authGate.noteAuthChallenge(authority.host)
         }
         val headers = responseHeaders(response).filterNot { it.name.equals("Content-Length", ignoreCase = true) }
-        val framingHeaders = when (framing) {
-            is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))
-            BodyFraming.Chunked -> chunkedHeaders(response)
+        val framingHeaders = when {
+            reframeChunked -> listOf(Header("Transfer-Encoding", "chunked"))
+            framing is BodyFraming.Length -> listOf(Header("Content-Length", framing.bytes.toString()))
+            framing is BodyFraming.Chunked -> chunkedHeaders(response)
             // A coding without a final "chunked": the reader still needs to know about it.
-            BodyFraming.UntilClose ->
+            framing is BodyFraming.UntilClose ->
                 if (HttpFraming.transferCodings(response).isEmpty()) emptyList() else chunkedHeaders(response)
-            BodyFraming.None -> describedLength(headOnly, status.code, response)
+            else -> describedLength(headOnly, status.code, response)
         }
         HttpHead.write(output, statusText(status), headers + framingHeaders + Header("Connection", "close"))
         output.flush()
-        HttpFraming.relayBody(framing, input, output, progress)
+
+        if (reframeChunked) {
+            val expected = (framing as BodyFraming.Length).bytes
+            val chunked = ChunkedBodyWriter(output)
+            return try {
+                var got = 0L
+                if (firstChunk != null && firstRead > 0) {
+                    chunked.write(firstChunk, 0, firstRead)
+                    chunked.flush()
+                    got += firstRead
+                }
+                got += HttpFraming.copyUpTo(input, chunked, expected - got, progress)
+                chunked.finish()
+                if (got < expected) reportShortBody(authority, label, expected, got)
+                false
+            } catch (e: IOException) {
+                context.log("forward $label: body aborted (${e.javaClass.simpleName})")
+                resetClient(client)
+                true
+            }
+        }
+
+        return try {
+            HttpFraming.relayBody(framing, input, output, progress)
+            false
+        } catch (e: FramingException) {
+            if (framing is BodyFraming.Length) {
+                context.log("forward $label: body aborted (${e.javaClass.simpleName})")
+                resetClient(client)
+                true
+            } else {
+                // Chunked bodies from the router stay strict as before (closed without terminator).
+                throw e
+            }
+        } catch (e: IOException) {
+            context.log("forward $label: body aborted (${e.javaClass.simpleName})")
+            resetClient(client)
+            true
+        }
+    }
+
+    private fun readFirstChunk(input: InputStream, buffer: ByteArray): Int {
+        while (true) {
+            val n = input.read(buffer, 0, buffer.size)
+            if (n != 0) return n
+        }
+    }
+
+    private fun reportShortBody(authority: Authority, label: String, expected: Long, got: Long) {
+        context.log("forward $label: short body expected=$expected got=$got")
+        context.listener.onShortBody(authority.host, authority.port, expected, got)
+    }
+
+    /** Aborts the client socket with TCP RST so the WebView never mistakes a cut-off body for 200. */
+    private fun resetClient(client: Socket) {
+        try {
+            client.setSoLinger(true, 0)
+        } catch (_: IOException) {
+            // best effort
+        }
+        client.closeQuietly()
+    }
+
+    private class ChunkedBodyWriter(private val target: OutputStream) : OutputStream() {
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (len <= 0) return
+            target.write("${len.toString(16)}\r\n".toByteArray(Charsets.ISO_8859_1))
+            target.write(b, off, len)
+            target.write(CRLF)
+        }
+
+        override fun flush() = target.flush()
+
+        fun finish() {
+            target.write(FINAL_CHUNK)
+            target.flush()
+        }
+
+        private companion object {
+            val CRLF = "\r\n".toByteArray(Charsets.ISO_8859_1)
+            val FINAL_CHUNK = "0\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
+        }
     }
 
     /** HEAD and 304 describe the entity they did not send. */
@@ -239,9 +360,15 @@ internal class ForwardHandler(private val context: ProxyContext) {
     private fun responseHeaders(response: HttpHead): List<Header> =
         response.endToEndHeaders().filterNot { it.name.equals(ProxyError.HEADER, ignoreCase = true) }
 
-    private companion object {
+    internal companion object {
         const val BUFFER_BYTES = 64 * 1024
         const val MAX_INTERIM = 8
         val CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
+
+        /** True when any `Content-Disposition` header has the `attachment` disposition-type token. */
+        fun isAttachment(response: HttpHead): Boolean =
+            response.all("Content-Disposition").any { value ->
+                value.substringBefore(';').trim().equals("attachment", ignoreCase = true)
+            }
     }
 }

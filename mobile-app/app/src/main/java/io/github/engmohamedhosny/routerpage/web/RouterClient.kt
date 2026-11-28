@@ -161,7 +161,9 @@ class RouterClient(
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (request.isForMainFrame) {
-            val mapped = RouterError.resolveMainFrameLoadError(error.errorCode) { lookupProxyErrorCode(request.url) }
+            val mapped = RouterError.resolveMainFrameLoadError(error.errorCode, error.description) {
+                lookupProxyErrorCode(request.url)
+            }
             RpLog.event("load.error.${mapped.code}") {
                 "load error ${redacted(request.url.toString())} main=true code=${mapped.code}: " +
                     "${error.errorCode} ${error.description}"

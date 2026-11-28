@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 55.2dp router icon centered inside the 66dp adaptive safe zone (scale 2.3x from 24x24) -->
+    <group
+        android:scaleX="2.3"
+        android:scaleY="2.3"
+        android:translateX="26.4"
+        android:translateY="26.4">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M5,9a10,10 0 0,1 14,0"
+            android:strokeColor="#FF0A7CC2"
+            android:strokeLineCap="round"
+            android:strokeWidth="2" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M8,12a6,6 0 0,1 8,0"
+            android:strokeColor="#FF0A7CC2"
+            android:strokeLineCap="round"
+            android:strokeWidth="2" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M6,15H18A2,2 0 0,1 20,17V19A2,2 0 0,1 18,21H6A2,2 0 0,1 4,19V17A2,2 0 0,1 6,15Z"
+            android:strokeColor="#FF0A7CC2"
+            android:strokeLineCap="round"
+            android:strokeWidth="2" />
+        <path
+            android:fillColor="#FF0A7CC2"
+            android:pathData="M6.3,18a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0" />
+        <path
+            android:fillColor="#FF0A7CC2"
+            android:pathData="M9.3,18a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0" />
+    </group>
+</vector>

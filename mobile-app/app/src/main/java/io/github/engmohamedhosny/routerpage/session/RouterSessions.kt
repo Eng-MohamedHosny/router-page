@@ -3,6 +3,7 @@ package io.github.engmohamedhosny.routerpage.session
 import android.app.Activity
 import io.github.engmohamedhosny.routerpage.App
 import io.github.engmohamedhosny.routerpage.signin.PinControl
+import java.util.IdentityHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -25,6 +26,9 @@ class RouterSessions(
     val pin: PinControl = SharedPin(app.transport.signInPin)
 
     private val sessions = ArrayList<RouterSession>()
+
+    /** The last target each session actually opened, so a router switch in the same tab wipes it. */
+    private val lastOpened = IdentityHashMap<RouterSession, RouterTarget>()
     private val wipeLock = Mutex()
     private var startup: Deferred<Boolean>? = null
 
@@ -49,11 +53,13 @@ class RouterSessions(
     /** [session] is gone for good (its tab was closed). It must already be closed. */
     fun forget(session: RouterSession) {
         sessions.remove(session)
+        lastOpened.remove(session)
     }
 
     /** Closes every session, without wiping: the next start wipes. No HTTP auth stays armed. */
     fun closeAll() {
         sessions.forEach { it.close() }
+        lastOpened.clear()
         httpAuth.disarmAll()
     }
 
@@ -65,24 +71,32 @@ class RouterSessions(
     private fun targetsBut(session: RouterSession): List<RouterTarget> =
         sessions.filter { it !== session }.mapNotNull { it.target }
 
-    /** Wipes what must not reach [next], without logging the other sessions out. */
+    /**
+     * Wipes what must not reach [next], and what the router previously open in [session] left
+     * behind when switching inside a tab, without logging the other sessions out (plan §5, §18).
+     */
     internal suspend fun wipeBeforeOpen(session: RouterSession, view: android.webkit.WebView, next: RouterTarget) {
         wipeLock.withLock {
-            when (wipeBeforeOpening(next, targetsBut(session))) {
-                WipeScope.Everything -> Wipes.everything(activity, view, httpAuth)
-                WipeScope.Host -> Wipes.host(hostOf(next.url), httpAuth)
-                WipeScope.Nothing -> {}
+            val previous = lastOpened.put(session, next)
+            when (val plan = wipeForOpen(next, previous, targetsBut(session))) {
+                OpenWipePlan.Everything -> Wipes.everything(activity, view, httpAuth)
+                is OpenWipePlan.Hosts -> plan.targets.forEach { Wipes.host(it.host, httpAuth, it.ports) }
             }
         }
     }
 
     internal fun wipeAfterLeave(session: RouterSession, left: RouterTarget, done: () -> Unit) {
+        lastOpened.remove(session)
         scope.launch {
             wipeLock.withLock {
                 // decided under the lock: another router may have been opened meanwhile
                 when (wipeAfterLeaving(left, targetsBut(session))) {
                     WipeScope.Everything -> Wipes.everything(activity, null, httpAuth)
-                    WipeScope.Host -> Wipes.host(hostOf(left.url), httpAuth)
+                    WipeScope.Host -> Wipes.host(
+                        hostOf(left.url),
+                        httpAuth,
+                        listOfNotNull(nonDefaultPortOf(left.url)),
+                    )
                     WipeScope.Nothing -> {}
                 }
             }

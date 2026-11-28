@@ -4,7 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -150,6 +153,24 @@ class RouterHarness {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
             .use { it.readBytes().toString(Charsets.UTF_8) }
 
+    /** Finds the live router WebView inside [activity] without touching activity internals. */
+    fun findWebView(activity: MainActivity): WebView? {
+        fun search(view: View): WebView? {
+            if (view is WebView) return view
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    search(view.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+        return search(activity.window.decorView)
+    }
+
+    fun webViewTitle(): String? = read { findWebView(it)?.title }
+
+    fun webViewUrl(): String? = read { findWebView(it)?.url }
+
     companion object {
         const val MOCK_HOST = "10.0.2.2"
         const val HG531 = "$MOCK_HOST:18600"
@@ -160,6 +181,8 @@ class RouterHarness {
         const val BASIC_PLAIN = "$MOCK_HOST:18605"
         const val DIGEST = "$MOCK_HOST:18606"
         const val DIGEST_PLAIN = "$MOCK_HOST:18607"
+        const val BASIC_KEEP_ALIVE = "$MOCK_HOST:18608"
+        const val BASIC_ALT_PORT = "$MOCK_HOST:18610"
         private const val CONTROL = "http://$MOCK_HOST:18609"
 
         /** The mock's control port, reached directly: not through the app's proxy. */

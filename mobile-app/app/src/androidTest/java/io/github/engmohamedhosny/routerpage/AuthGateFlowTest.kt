@@ -2,6 +2,8 @@ package io.github.engmohamedhosny.routerpage
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.BASIC
+import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.BASIC_ALT_PORT
+import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.BASIC_KEEP_ALIVE
 import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.BASIC_PLAIN
 import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.DIGEST
 import io.github.engmohamedhosny.routerpage.RouterHarness.Companion.DIGEST_PLAIN
@@ -148,6 +150,116 @@ class AuthGateFlowTest {
         assertEquals(1 to 0, attemptsDuring("digest") { manualSignIn() })
         assertFalse(harness.shows("rp-auth-ok"))
         assertEquals(1, harness.trace().count { it == "signing-in" })
+    }
+
+    private fun awaitWebViewTitle(expected: String) {
+        harness.await("WebView title '$expected'") { harness.webViewTitle() == expected }
+    }
+
+    private fun clickKeepAliveAdminLink() {
+        awaitWebViewTitle("Keep-Alive router")
+        harness.onActivity { activity ->
+            val view = checkNotNull(harness.findWebView(activity)) { "router WebView missing" }
+            view.evaluateJavascript("document.querySelector('a').click();", null)
+        }
+    }
+
+    /**
+     * Plan §18: keep-alive `GET /` (200 OK, router ignores `Connection: close`) then navigating to
+     * `/admin` on the same connection. After close and after Forget, request #2 carrying Chromium's
+     * cached Basic header must still be stripped and challenged again.
+     */
+    @Test
+    fun f_keepAliveGetRootThenAdminIsChallengedAgainAfterCloseAndForget() {
+        val id = save("keepalive", BASIC_KEEP_ALIVE)
+
+        // First open: GET / (public) -> click /admin -> 401 -> automatic sign-in succeeds.
+        assertEquals(
+            1 to 0,
+            attemptsDuring("basickeepalive") {
+                open(id)
+                clickKeepAliveAdminLink()
+                assertEquals("success", outcome())
+            },
+        )
+        close()
+
+        // Reopen after close: GET / goes through the gated MITM relay; navigating to /admin on the
+        // keep-alive connection must still strip any cached Basic header and trigger a new challenge.
+        assertEquals(
+            1 to 0,
+            attemptsDuring("basickeepalive") {
+                open(id)
+                clickKeepAliveAdminLink()
+                assertEquals("success", outcome())
+            },
+        )
+        close()
+
+        // After Forget: GET / -> /admin must deliver zero credentials to the router and prompt the user.
+        harness.onActivity { it.forgetSignIn(id) }
+        val silent = attemptsDuring("basickeepalive") {
+            open(id)
+            clickKeepAliveAdminLink()
+            harness.view("rp-auth-ok")
+        }
+        assertEquals("cached Basic on /admin must be stripped after Forget", 0 to 0, silent)
+        assertTrue(harness.trace().toString(), harness.trace().none { it == "signing-in" })
+
+        // Typed password still passes the gate and loads /admin.
+        assertEquals(1 to 0, attemptsDuring("basickeepalive") { manualSignIn() })
+        assertFalse(harness.shows("rp-auth-ok"))
+        awaitWebViewTitle("Basic home")
+        close()
+    }
+
+    /**
+     * Plan §18: non-standard / alternate port (`18610`, distinct from `18603`). Canonical bare-host
+     * gating applies across every port on the same host.
+     */
+    @Test
+    fun g_alternatePortIsGatedAcrossCloseAndForget() =
+        closeAndForget("basicaltport", BASIC_ALT_PORT, plain = false)
+
+    /**
+     * Plan §18: explicit `http://` -> 307 -> `https://` redirect landing on a 401. Saving with an
+     * explicit `http://` scheme forces every open to traverse the plain-HTTP redirect before
+     * hitting the HTTPS 401; cached credentials must never leak over HTTP or HTTPS after close/Forget.
+     */
+    @Test
+    fun h_httpToHttpsRedirectLandingOn401IsGated() {
+        val httpAddress = "http://$BASIC"
+        val id = save("basic-redir", httpAddress)
+
+        // First open traverses http:// -> 307 -> https:// -> 401; credential sent only over HTTPS.
+        assertEquals(
+            1 to 0,
+            attemptsDuring("basic") {
+                signIn(id, plain = false)
+            },
+        )
+        val committedUrl = harness.webViewUrl()
+        assertTrue("expected redirect to https, got $committedUrl", committedUrl?.startsWith("https://") == true)
+        close()
+
+        // Reopen starts over http:// again, follows 307 to https://, and is challenged again.
+        assertEquals(
+            1 to 0,
+            attemptsDuring("basic") {
+                signIn(id, plain = false)
+            },
+        )
+        close()
+
+        // After Forget, opening http:// -> 307 -> https:// sends 0 credentials (neither HTTP nor HTTPS).
+        harness.onActivity { it.forgetSignIn(id) }
+        val silent = attemptsDuring("basic") {
+            open(id)
+            harness.view("rp-auth-ok")
+        }
+        assertEquals("nothing may leak across http->https redirect after Forget", 0 to 0, silent)
+        harness.click("rp-auth-cancel")
+        close()
     }
 
     private companion object {

@@ -23,7 +23,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
     - Neon hit its quota mid-task; Opus finished the CSS, tests and review.
     - On Linux: typecheck OK, unit 454/457 (only `ci-guard` fails, as expected), and esbuild builds both channels.
     - Still needs a Windows visual check of RTL (chrome tab strip, popovers, tear-off, print preview, the Arabic font on Win7) and the e2e gate (e2e selectors may depend on English text).
-  - **Next: WS13 auto-update**, implemented by Neon per `docs/auto-update-design.md` (once Neon's quota resets).
+  - **WS13 (auto-update) is RUNNING** with Neon in a worktree, per `docs/auto-update-design.md`: `thread:delegated-task:command%3Amcp%3A69c6b5d2-390a-41e1-86f6-f3e9b9a15aef%3Adelegate-task%3A87f0fc48-93c6-44ca-b89a-f464aa11c71e`. If Neon's quota cuts it off, finish from the worktree (it was told to commit often).
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
   - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).

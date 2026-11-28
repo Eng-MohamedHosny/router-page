@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -72,6 +74,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.HeroRouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.Medium
+import io.github.engmohamedhosny.routerpage.ui.components.Router3DHero
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
@@ -178,7 +181,7 @@ fun startHeroSpec(width: Dp, height: Dp): StartHeroSpec {
     )
 }
 
-/** Test tag of the hero picture. */
+/** Test tag of the hero slot. */
 const val START_HERO_TAG = "start-hero"
 
 private val TopBarHeight = 57.dp
@@ -190,12 +193,18 @@ private val GlowHeight = 220.dp
 private val Regular360 = StartSizes(96.dp, 16.dp, 112.dp, 18.dp, (-86).dp, 300.dp, 190.dp, 28f, 14f, 56.dp, 44.dp)
 private val Small320 = StartSizes(70.dp, 12.dp, 84.dp, 14.dp, (-66).dp, 230.dp, 146.dp, 23f, 13f, 52.dp, 42.dp)
 
-/** Board M3: the start page, which is also every new tab. */
+/**
+ * Board M3: the start page, which is also every new tab.
+ *
+ * @param handOff only for the splash, which draws this page as its last layer: the page leaves the
+ * hero slot empty (the splash is flying the router into it) and reports where its card is.
+ */
 @Composable
 fun StartScreen(
     state: StartUiState,
     callbacks: StartCallbacks,
     modifier: Modifier = Modifier,
+    handOff: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     BoardBackground(modifier = modifier.fillMaxSize(), blobs = screenBlobs(380.dp)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -221,7 +230,7 @@ fun StartScreen(
                         .widthIn(max = CardMaxWidth)
                         .fillMaxWidth()
                         .padding(horizontal = sizes.cardSide)
-                    OpenCard(state, callbacks, sizes, column)
+                    OpenCard(state, callbacks, sizes, column, handOff)
                     if (state.routers.isNotEmpty()) {
                         YourRouters(state.routers, callbacks, column)
                     }
@@ -238,6 +247,7 @@ private fun OpenCard(
     callbacks: StartCallbacks,
     sizes: StartSizes,
     modifier: Modifier,
+    handOff: ((LayoutCoordinates) -> Unit)?,
 ) {
     val p = RouterPageTheme.palette
     val shape = RoundedCornerShape(28.dp)
@@ -246,6 +256,7 @@ private fun OpenCard(
         Box(
             Modifier
                 .matchParentSize()
+                .then(if (handOff == null) Modifier else Modifier.onGloballyPositioned(handOff))
                 .cssShadow(cardShadowColor(), blur = 60.dp, offsetY = 30.dp, shape = shape)
                 .clip(shape)
                 .background(glassFill())
@@ -271,15 +282,17 @@ private fun OpenCard(
                     }
                 },
         )
-        RouterPicture(
-            state.hero,
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = sizes.heroTop + 1.dp)
-                .requiredSize(sizes.heroWidth, sizes.heroHeight)
-                .testTag(START_HERO_TAG)
-                .semantics { contentDescription = heroLabel },
-        )
+        if (handOff == null) {
+            Router3DHero(
+                state.hero,
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = sizes.heroTop + 1.dp)
+                    .requiredSize(sizes.heroWidth, sizes.heroHeight)
+                    .testTag(START_HERO_TAG),
+                contentDescription = heroLabel,
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

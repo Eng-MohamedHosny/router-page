@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import io.github.engmohamedhosny.routerpage.ui.components.RpIcons
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -183,7 +185,7 @@ fun SettingsScreen(
         ),
         Triple(
             SettingsSection.MyRouters,
-            BoardIcons.RouterBox,
+            ImageVector.vectorResource(RpIcons.Router),
             stringResource(R.string.rp_b_settings_my_routers) to stringResource(
                 R.string.rp_b_settings_my_routers_sub,
                 state.savedRoutersCount,

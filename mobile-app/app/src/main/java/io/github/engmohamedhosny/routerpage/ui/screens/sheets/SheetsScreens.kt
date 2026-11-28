@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import io.github.engmohamedhosny.routerpage.ui.components.RpIcons
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -143,13 +145,13 @@ fun BrowserMenuSheet(
                 modifier = Modifier.weight(1f),
             )
             QuickActionTile(
-                icon = BoardIcons.RouterBox,
+                icon = ImageVector.vectorResource(RpIcons.Router),
                 label = stringResource(R.string.rp_b_sheets_my_routers),
                 onClick = { onAction(BrowserMenuAction.MyRouters) },
                 modifier = Modifier.weight(1f),
             )
             QuickActionTile(
-                icon = BoardIcons.Star,
+                icon = ImageVector.vectorResource(RpIcons.RouterAdd),
                 label = stringResource(R.string.rp_b_sheets_add_router),
                 onClick = { onAction(BrowserMenuAction.AddRouter) },
                 modifier = Modifier.weight(1f),
@@ -651,10 +653,11 @@ fun DiagnosticsSheet(
                             fontSize = 13.sp,
                             color = palette.muted,
                         ),
-                        modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = row.value,
+                        // all the room the label leaves, so a long value wraps instead of squeezing it
+                        modifier = Modifier.weight(1f),
                         style = TextStyle(
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,

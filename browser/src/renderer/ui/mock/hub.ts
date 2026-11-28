@@ -220,7 +220,7 @@ export class Hub {
     Object.assign(t, {
       view: 'error',
       error: { tabId: t.id, router: { id: target.id, name: target.name, ip: target.ip, icon: target.icon }, code, waitedSeconds: 5, network: NETWORK,
-        technical: { error: code === 'timeout' ? 'ERR_CONNECTION_TIMED_OUT' : code === 'blocked-public' ? 'ERR_BLOCKED_PUBLIC_ADDRESS' : 'ERR_INVALID_ADDRESS', portsTried: [80, 443], tlsAttempts: ['TLS 1.3', 'TLS 1.2', 'TLS 1.1', 'TLS 1.0'] } },
+        technical: { error: code === 'timeout' ? 'ERR_CONNECTION_TIMED_OUT' : code === 'bad-response' ? 'ERR_CONTENT_LENGTH_MISMATCH (-354)' : code === 'blocked-public' ? 'ERR_BLOCKED_PUBLIC_ADDRESS' : 'ERR_INVALID_ADDRESS', portsTried: [80, 443], tlsAttempts: ['TLS 1.3', 'TLS 1.2', 'TLS 1.1', 'TLS 1.0'] } },
     });
     this.pushTab(t);
   }
@@ -461,7 +461,7 @@ export class Hub {
         ] };
         break;
       }
-      case 'error': t.view = 'error'; t.router = ext; this.fail(t, ext, 'timeout'); break;
+      case 'error': t.view = 'error'; t.router = ext; this.fail(t, ext, rest[0] === 'bad-response' ? 'bad-response' : 'timeout'); break;
       case 'router': t.view = 'router'; t.router = home; t.banner = { tabId: t.id, tls: 'TLS 1.0', signedInAutomatically: true, user: 'admin' }; this.tabs.push(t2); t2.page = 'routers'; break;
       default: break;
     }

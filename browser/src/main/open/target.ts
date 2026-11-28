@@ -59,7 +59,7 @@ export function candidatePorts(t: Target, ports: Ports, binding?: Binding): { po
   return both;
 }
 
-function urlFor(t: Target, scheme: Scheme, port: number): string {
+export function urlFor(t: Target, scheme: Scheme, port: number): string {
   const host = t.url.hostname; // keeps IPv6 brackets
   const authority = port === defaultPort(scheme) ? host : `${host}:${port}`;
   return `${scheme}://${authority}${t.url.pathname}${t.url.search}`;

@@ -27,6 +27,7 @@ const SHOTS = [
   ['dialog-edit', 'routers:dialogEdit'],
   ['loading', 'loading:2'],
   ['error', 'error'],
+  ['error-broken', 'error:bad-response'],
   ['error-details', 'error', '', [click('.details-btn')]],
   ['error-found', 'error', '', [click('.tip-btn')]],
   ['router-page', 'router'],

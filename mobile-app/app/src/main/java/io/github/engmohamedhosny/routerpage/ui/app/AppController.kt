@@ -814,6 +814,7 @@ class AppController(
     fun diagnostics(): DiagnosticsInfo {
         val state = networkState ?: Gateways(transport.networks).inspect()
         val ready = state as? NetworkState.Ready
+        val origin = Origin.of(tab.url.ifEmpty { tab.target?.url.orEmpty() })
         return DiagnosticsInfo(
             https = tab.url.startsWith("https://", true),
             tls = tab.tls,
@@ -822,6 +823,8 @@ class AppController(
             gateway = ready?.networks?.firstOrNull()?.gateways?.firstOrNull()?.hostAddress,
             vpn = state.vpnPresent,
             webViewVersion = webViewVersion,
+            shortBody = origin?.let { transport.shortBody(it.host, it.port) },
+            error = tab.pageError,
         )
     }
 

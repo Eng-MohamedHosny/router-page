@@ -22,6 +22,7 @@ import io.github.engmohamedhosny.routerpage.proxy.TlsLadder
 import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
 import io.github.engmohamedhosny.routerpage.session.AuthGatePort
 import io.github.engmohamedhosny.routerpage.session.HttpAuthGate
+import io.github.engmohamedhosny.routerpage.session.ShortBodyInfo
 import io.github.engmohamedhosny.routerpage.session.UpstreamTlsRecords
 import io.github.engmohamedhosny.routerpage.signin.ModelRegistry
 import io.github.engmohamedhosny.routerpage.signin.PinControl
@@ -87,6 +88,9 @@ class RouterTransport(context: Context) {
 
     /** What the proxy last negotiated with `host:port`: version, cipher, certificate, ladder rung. */
     fun upstreamTls(host: String, port: Int): UpstreamTlsInfo? = upstream.lookup(host, port)
+
+    /** The last plain-http body from `host:port` that was shorter than it declared, for Diagnostics. */
+    fun shortBody(host: String, port: Int): ShortBodyInfo? = upstream.lookupShortBody(host, port)
 
     private val proxy: ProxyServer = ProxyServer(
         credentials, scope, ca, RpLog::i,

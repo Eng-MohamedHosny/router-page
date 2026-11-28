@@ -126,8 +126,8 @@
     <string name="rp_b_error_pin_tip2_t">Check which Wi-Fi you\'re on</string>
     <string name="rp_b_error_pin_tip2_x">Another network can use the same 192.168.x.x address for a different router.</string>
 
-    <string name="rp_b_error_bad_resp_title">%1$s sent an unreadable response</string>
-    <string name="rp_b_error_bad_resp_text">%1$s returned a malformed response that Router Page couldn\'t safely read.</string>
+    <string name="rp_b_error_bad_resp_title">%1$s answered, but its page arrived broken</string>
+    <string name="rp_b_error_bad_resp_text">%1$s answered, but the page it sent was cut off or malformed. Try again, or open it over https.</string>
     <string name="rp_b_error_bad_resp_tip1_t">Try again in a moment</string>
     <string name="rp_b_error_bad_resp_tip1_x">Some older routers drop a connection right after rebooting or signing out.</string>
     <string name="rp_b_error_bad_resp_tip2_t">Restart the router</string>

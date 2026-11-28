@@ -49,6 +49,17 @@ export function applyAttrs(el: HTMLElement | SVGElement, attrs: Attrs): void {
   }
 }
 
+/** Icons that imply horizontal direction and flip horizontally in RTL (`html[dir="rtl"] svg.rtl-flip`). */
+export const DIRECTIONAL_ICONS: ReadonlySet<string> = new Set([
+  'back',
+  'forward',
+  'arrow',
+  'chevron',
+  'exit',
+  'windowOut',
+  'windowIn',
+]);
+
 /** An icon from the set. `label` makes it role=img with an aria-label; otherwise aria-hidden. */
 export function icon(name: string, size = 16, strokeWidth = 2, extra?: { class?: string; label?: string; color?: string }): SVGSVGElement {
   const def = ICONS[name];
@@ -66,7 +77,8 @@ export function icon(name: string, size = 16, strokeWidth = 2, extra?: { class?:
   }
   if (extra?.label) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', extra.label); }
   else svg.setAttribute('aria-hidden', 'true');
-  if (extra?.class) svg.setAttribute('class', extra.class);
+  const cls = [extra?.class, DIRECTIONAL_ICONS.has(name) && 'rtl-flip'].filter(Boolean).join(' ');
+  if (cls) svg.setAttribute('class', cls);
   if (extra?.color) svg.style.setProperty('color', extra.color);
   svg.innerHTML = def ? def.d : '';
   return svg;

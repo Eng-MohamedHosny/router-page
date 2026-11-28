@@ -18,6 +18,10 @@ body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--rp-
 button { font: inherit; cursor: pointer; color: inherit; }
 input { font: inherit; color: inherit; user-select: text; }
 input::placeholder { color: inherit; opacity: .6; }
+/* Arabic (WS12): Plus Jakarta Sans has no Arabic glyphs; Segoe UI lacks them on Windows 7, Tahoma has them everywhere. */
+html[lang="ar"] body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Tahoma, system-ui, sans-serif; }
+/* Direction-implying icons (dom.ts DIRECTIONAL_ICONS) mirror in RTL. */
+html[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
 input:focus { outline: none; }
 h1, h2, p { margin: 0; }
 img { -webkit-user-drag: none; }
@@ -463,7 +467,7 @@ input:focus-visible { outline: none; }
 .rs-fit { position: relative; transition: transform .8s cubic-bezier(.2,.8,.2,1); }
 .rs-wrap:hover .rs-fit { transform: perspective(900px) rotateX(7deg) rotateY(-9deg) translateY(-6px) scale(1.03); }
 .rs-fit img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
-.rs-shadow { position: absolute; left: 12%; right: 12%; bottom: -4%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(10,14,30,.28), rgba(10,14,30,0)); animation: rsshadow 6s ease-in-out infinite; }
+.rs-shadow { position: absolute; inset-inline: 12%; bottom: -4%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(10,14,30,.28), rgba(10,14,30,0)); animation: rsshadow 6s ease-in-out infinite; }
 .rs-dark .rs-shadow { background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,0)); }
 @keyframes rsshadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.9); opacity: .7; } }
 .rs-sheen { position: absolute; inset: 0; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 60%); background-size: 300% 100%; background-position: 120% 0; opacity: 0; pointer-events: none; mix-blend-mode: soft-light; }

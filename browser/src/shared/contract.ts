@@ -49,6 +49,9 @@
 
 // ------------------------------------------------------------------ app & settings
 
+import type { LanguageSetting, ResolvedLanguage } from './locale';
+export type { LanguageSetting, ResolvedLanguage };
+
 export type ChannelId = 'modern' | 'legacy';
 export type InstallKind = 'portable' | 'installed';
 export type ThemeId = 'sky' | 'midnight' | 'violet';
@@ -86,6 +89,9 @@ export interface Settings {
   mode: ColorMode;
   /** what `mode: 'system'` currently resolves to; read-only, from nativeTheme */
   readonly systemDark: boolean;
+  language: LanguageSetting;
+  /** what `language: 'system'` currently resolves to; read-only, from app.getLocale / preferred system languages */
+  readonly systemLanguage: ResolvedLanguage;
   zoomPercent: number;
   security: SecuritySettings;
   /** last opened IPs, newest first, max 3 (the start page shows the first 2) */
@@ -99,8 +105,8 @@ export interface Settings {
   hero: string;
 }
 
-/** Fields the UI may change. `strictPublic`, `systemDark` and `recentIps` are main-owned. */
-export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'zoomPercent' | 'onboardingDone' | 'hero'>> & {
+/** Fields the UI may change. `strictPublic`, `systemDark`, `systemLanguage` and `recentIps` are main-owned. */
+export type SettingsPatch = Partial<Pick<Settings, 'theme' | 'mode' | 'language' | 'zoomPercent' | 'onboardingDone' | 'hero'>> & {
   security?: Partial<Omit<SecuritySettings, 'strictPublic'>>;
 };
 

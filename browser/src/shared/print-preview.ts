@@ -2,7 +2,7 @@
  * Print preview options and pure option-mapping logic, shared between main, preload, preview UI,
  * and unit tests. No Electron or Node imports.
  */
-import type { ColorMode, ThemeId } from './contract';
+import type { ColorMode, ResolvedLanguage, ThemeId } from './contract';
 
 export type Paper = 'A4' | 'Letter';
 export type Orientation = 'portrait' | 'landscape';
@@ -24,6 +24,7 @@ export interface PreviewTheme {
   theme: ThemeId;
   mode: Exclude<ColorMode, 'system'>;
   lowResource: boolean;
+  language: ResolvedLanguage;
 }
 
 export interface PreviewPayload {
@@ -37,7 +38,7 @@ export interface PreviewPayload {
 
 export type PreviewUpdateResult =
   | { ok: true; pdfBytes: Uint8Array; options: PrintOptions }
-  | { ok: false; error: string };
+  | { ok: false; error: string; sourceClosed?: boolean };
 
 export interface PreviewSaveResult {
   saved: boolean;
@@ -97,16 +98,34 @@ export type PageRangeParseResult =
   | { ok: true; normalized: string; ranges: Array<{ from: number; to: number }> }
   | { ok: false; error: string };
 
+const RANGE_ERR = {
+  en: {
+    tooLong: 'Page range is too long',
+    format: 'Use numbers or ranges like 1-3, 5',
+    startsAt1: 'Page numbers start at 1',
+    inverted: (start: number, end: number) => `Invalid range ${start}-${end}`,
+    outOfRange: (end: number, maxPages: number) => `Page ${end} is out of range (1–${maxPages})`,
+  },
+  ar: {
+    tooLong: 'نطاق الصفحات طويل جداً',
+    format: 'استخدم أرقاماً أو نطاقات مثل 1-3, 5',
+    startsAt1: 'أرقام الصفحات تبدأ من 1',
+    inverted: (start: number, end: number) => `نطاق غير صالح ${start}-${end}`,
+    outOfRange: (end: number, maxPages: number) => `الصفحة ${end} خارج النطاق (1–${maxPages})`,
+  },
+} as const;
+
 /**
  * Parses a 1-based page range string such as "1-3, 5" into:
  * - `normalized`: canonical 1-based string for `webContents.printToPDF`
  * - `ranges`: 0-based `{ from, to }` array for `webContents.print`
  * Empty input means all pages.
  */
-export function parsePageRanges(input: string, maxPages?: number): PageRangeParseResult {
+export function parsePageRanges(input: string, maxPages?: number, lang: ResolvedLanguage = 'en'): PageRangeParseResult {
+  const e = RANGE_ERR[lang];
   const trimmed = input.trim();
   if (!trimmed) return { ok: true, normalized: '', ranges: [] };
-  if (trimmed.length > MAX_PAGE_RANGES_LEN) return { ok: false, error: 'Page range is too long' };
+  if (trimmed.length > MAX_PAGE_RANGES_LEN) return { ok: false, error: e.tooLong };
 
   const parts = trimmed.split(',');
   const normalized: string[] = [];
@@ -114,17 +133,17 @@ export function parsePageRanges(input: string, maxPages?: number): PageRangePars
 
   for (const rawPart of parts) {
     const part = rawPart.trim();
-    if (!part) return { ok: false, error: 'Use numbers or ranges like 1-3, 5' };
+    if (!part) return { ok: false, error: e.format };
     const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
-    if (!m) return { ok: false, error: 'Use numbers or ranges like 1-3, 5' };
+    if (!m) return { ok: false, error: e.format };
     const start = Number(m[1]);
     const end = m[2] !== undefined ? Number(m[2]) : start;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < 1) {
-      return { ok: false, error: 'Page numbers start at 1' };
+      return { ok: false, error: e.startsAt1 };
     }
-    if (start > end) return { ok: false, error: `Invalid range ${start}-${end}` };
+    if (start > end) return { ok: false, error: e.inverted(start, end) };
     if (maxPages !== undefined && end > maxPages) {
-      return { ok: false, error: `Page ${end} is out of range (1–${maxPages})` };
+      return { ok: false, error: e.outOfRange(end, maxPages) };
     }
     normalized.push(start === end ? String(start) : `${start}-${end}`);
     ranges.push({ from: start - 1, to: end - 1 });

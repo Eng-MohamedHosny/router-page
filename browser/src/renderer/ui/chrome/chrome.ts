@@ -4,7 +4,7 @@ import type { OverlayRequest, PageBanner, SavedRouter, Settings, TabInfo } from 
 import { STRIP, tabWidth } from '../../../main/ui/tab-drag';
 import { boot, resolvedMode, rp } from '../lib/app';
 import { h, icon, morph } from '../lib/dom';
-import { S, SC } from '../lib/strings';
+import { t as tr, tc } from '../lib/strings';
 import { captionGlyph, logoGlyph } from './glyphs';
 import { createTabDrag } from './tab-strip';
 
@@ -70,9 +70,11 @@ export async function startChrome(): Promise<void> {
     const dark = resolvedMode(st.settings) === 'dark';
     const page = active?.view === 'internal' ? active.page : null;
 
+    const S = tr();
+    const SC = tc();
     const width = tabWidth(window.innerWidth, st.tabs.length);
     const size = width < STRIP.tabWidth / 3 ? 'tiny' : width < STRIP.tabWidth * 0.6 ? 'narrow' : null;
-    const tabs = h('div', { class: ['tabs', size], role: 'tablist', 'aria-label': 'Tabs' },
+    const tabs = h('div', { class: ['tabs', size], role: 'tablist', 'aria-label': S.tabsLabel },
       h('div', { class: 'app-icon-wrap' },
         h('button', { class: 'app-btn', 'aria-label': SC.home, title: SC.home, 'data-k': 'home', onClick: () => bridge.nav.home() }, logoGlyph())),
       st.tabs.map((t) => {
@@ -86,7 +88,7 @@ export async function startChrome(): Promise<void> {
       }),
       h('button', { class: 'tab-new', 'aria-label': S.newTab, title: `${S.newTab} (Ctrl+T)`, onClick: () => bridge.tabs.newTab() }, icon('plus', 15, 2)),
       h('div', { class: 'tabs-spacer' }),
-      h('div', { class: 'winbtns' },
+      h('div', { class: 'winbtns', dir: 'ltr' },
         h('button', { class: 'winbtn', 'aria-label': S.minimize, onClick: () => bridge.window.minimize() }, captionGlyph('minimize')),
         h('button', { class: 'winbtn', 'aria-label': st.maximized ? S.restore : S.maximize, onClick: () => bridge.window.toggleMaximize() }, captionGlyph(st.maximized ? 'restore' : 'maximize')),
         h('button', { class: 'winbtn close', 'aria-label': S.closeWindow, onClick: () => bridge.window.close() }, captionGlyph('close'))));
@@ -100,7 +102,7 @@ export async function startChrome(): Promise<void> {
       : active.page === 'settings' ? `routerpage://settings/${active.section ?? 'general'}` : '';
     const addrValue = st.typing ?? (active?.address || internalAddr);
     const input = h('input', {
-      type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': S.addressLabel, placeholder: S.addressPlaceholder, value: addrValue, 'data-k': 'addr',
+      type: 'text', dir: 'ltr', spellcheck: 'false', autocomplete: 'off', 'aria-label': S.addressLabel, placeholder: S.addressPlaceholder, value: addrValue, 'data-k': 'addr',
       onInput: (e: Event) => { st.typing = (e.target as HTMLInputElement).value; },
       onFocus: (e: Event) => (e.target as HTMLInputElement).select(),
       onBlur: () => { if (!rendering) st.typing = null; },
@@ -120,7 +122,7 @@ export async function startChrome(): Promise<void> {
       h('button', { class: ['routers-btn', page === 'routers' && 'on'], 'aria-label': S.myRouters, title: S.myRoutersTitle, 'aria-current': page === 'routers' ? 'page' : null, onClick: () => bridge.nav.showPage('routers') },
         icon('router', 17, 2), S.myRouters),
       h('div', { class: 'addr' },
-        badge ? h('span', { class: ['badge', badge.kind === 'tls' && 'tls'] }, icon('shield', 11, 2.4), badge.kind === 'tls' ? badge.label : S.badgeLocal) : null,
+        badge ? h('span', { class: ['badge', badge.kind === 'tls' && 'tls'], dir: badge.kind === 'tls' ? 'ltr' : null }, icon('shield', 11, 2.4), badge.kind === 'tls' ? badge.label : S.badgeLocal) : null,
         input),
       h('button', { class: 'tb-btn', 'aria-label': dark ? S.toLight : S.toDark, title: dark ? S.toLight : S.toDark,
         onClick: () => bridge.settings.set({ mode: dark ? 'light' : 'dark' }) }, dark ? icon('sun', 18, 2) : icon('moon', 17, 2)),

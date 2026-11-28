@@ -1,7 +1,28 @@
-// Every user-facing string (en). Arabic can be added later as a second table with the same keys.
-export const S = {
+// Every renderer user-facing string (EN + AR). Plain objects, zero i18n library overhead.
+// `AR` and `SC_AR` are typed against `Strings` / `ChromeStrings` derived from the English tables,
+// so a missing key or mismatched function signature is a compile error.
+import type { InstallKind, LanguageSetting, ResolvedLanguage } from '../../../shared/contract';
+
+type Widen<T> =
+  T extends (...args: infer A) => string ? (...args: A) => string :
+  T extends string ? string :
+  T extends readonly [string, string] ? readonly [string, string] :
+  T extends readonly (readonly [string, string])[] ? readonly (readonly [string, string])[] :
+  T extends readonly string[] ? readonly string[] :
+  T extends Record<string, unknown> ? { readonly [K in keyof T]: Widen<T[K]> } :
+  T;
+
+function arSeconds(s: number): string {
+  if (s === 1) return 'ثانية واحدة';
+  if (s === 2) return 'ثانيتين';
+  if (s >= 3 && s <= 10) return `${s} ثوانٍ`;
+  return `${s} ثانية`;
+}
+
+export const EN = {
   appName: 'Router Page',
   // chrome
+  tabsLabel: 'Tabs',
   newRouterTab: 'New router tab',
   myRouters: 'My routers',
   settings: 'Settings',
@@ -36,6 +57,7 @@ export const S = {
   startLead: "Opens your router's settings page, even old ones newer browsers block.",
   routerAddress: 'Router address',
   ipPlaceholder: 'Enter the IP of your router — e.g. 192.168.1.1',
+  ipExamplePh: 'e.g. 192.168.1.1',
   open: 'Open',
   openedBefore: 'Opened before',
   commonAddress: 'Common router address',
@@ -62,6 +84,7 @@ export const S = {
   openAt: (name: string, ip: string) => `Open ${name} at ${ip}`,
   moreFor: (name: string) => `More for ${name}`,
   noMatches: 'No routers match your search.',
+  defaultRouterName: 'Home router',
   // loading
   openingRouter: (name: string) => `Opening ${name}`,
   routerLightsAlt: (name: string) => `${name}: its lights come on as Router Page connects`,
@@ -106,9 +129,13 @@ export const S = {
   techLine1: (err: string, ip: string, ports: number[], s: number) => `${err} · no reply from ${ip} on ports ${ports.join(' and ')} after ${s} s`,
   techLineBad: (err: string, ip: string, s: number) => `${err} · ${ip} answered, but the response was broken (after ${s} s)`,
   techLine2: (pc: string | null, wifi: string | null, gw: string | null) => `This PC: ${pc ?? 'unknown'} · ${wifi ? `Wi-Fi “${wifi}”` : 'wired'} · gateway ${gw ?? 'unknown'} answers`,
+  techTried: (attempts: readonly string[]) => `Tried: ${attempts.join(', ')}`,
   // settings
   settingsTitle: 'Settings',
   sec: { general: 'General', appearance: 'Appearance', security: 'Security & TLS', signins: 'Saved sign-ins', routers: 'My routers', about: 'About' },
+  languageTitle: 'Language',
+  languageSub: 'Language for Router Page screens, menus, and dialogs.',
+  languageNames: { system: 'System default', en: 'English', ar: 'العربية' } satisfies Record<LanguageSetting, string>,
   secOldTitle: 'Security for old routers',
   secOldSub: 'These only apply to private addresses like 192.168.x.x and 10.x.x.x.',
   secRows: {
@@ -130,6 +157,36 @@ export const S = {
   heroTitle: 'Start page router',
   heroSub: 'The router shown on the start page and the welcome tour.',
   hero3dOnlyModern: '3D models need the Modern version. The picture is shown instead.',
+  heroGroups: { '3D': '3D', Photo: 'Photo', Isometric: 'Isometric', Drawn: 'Drawn' },
+  catalogTitles: {
+    'glb:we': 'Upright · WE style',
+    'glb:antennas': 'Black · two antennas',
+    'glb:rezus': 'Gaming · four antennas',
+    white2c: 'White · two antennas',
+    white2a: 'White · angled',
+    black3e: 'Black · Wi-Fi logo',
+    black3a: 'Black · angled',
+    black3b: 'Black · wide',
+    black3d: 'Black · seven lights',
+    graphite3: 'Graphite · paddles',
+    gaming4: 'Gaming · light bar',
+    slate2: 'Slate · yellow lights',
+    front2: 'Front panel · blue icons',
+    icon1: 'White · Wi-Fi sign',
+    setA1: 'White · four antennas',
+    setA2: 'Dark · paddles',
+    setA3: 'White · dome',
+    setA4: 'Grey · back ports',
+    setA5: 'Dark · two antennas',
+    setA6: 'White · two antennas',
+    setB1: 'Dark · four antennas',
+    setB2: 'Dark · light strip',
+    setB3: 'Black · two antennas',
+    setB4: 'Black · curved top',
+    setB6: 'Grey · four antennas',
+    'svg:front': 'Front panel (drawn)',
+    'svg:app': 'App icon (drawn)',
+  },
   generalTitle: 'Getting started',
   generalSub: 'Replay the short tour that explains what Router Page does.',
   showTour: 'Show the welcome tour',
@@ -138,6 +195,7 @@ export const S = {
   routersCardTitle: 'Your saved routers',
   routersCardSub: (n: number) => `${n} saved. Open, edit, or remove them in My routers.`,
   openMyRouters: 'Open My routers',
+  installKinds: { portable: 'portable', installed: 'installed' } satisfies Record<InstallKind, string>,
   aboutTitle: 'Router Page',
   aboutVersion: (v: string, ch: string, kind: string) => `${v} · ${ch} · ${kind}`,
   aboutLead: "A browser for your router's settings page, old or new.",
@@ -229,6 +287,17 @@ export const S = {
   diagInternal: 'This is a Router Page screen. Open a router to see its connection.',
   diagRows: { address: 'Address', mode: 'Connection', tls: 'Security', cipher: 'Cipher', cert: 'Certificate', valid: 'Valid until', handshake: 'Handshake', problems: 'Certificate notes' },
   diagModes: { 'tls-mitm': 'Legacy TLS bridge', 'http-forward': 'Plain HTTP', 'raw-tunnel': 'Direct tunnel', blocked: 'Blocked' },
+  certProblems: {
+    expired: 'expired',
+    'not-yet-valid': 'not yet valid',
+    'self-signed': 'self-signed',
+    'untrusted-issuer': 'untrusted issuer',
+    'hostname-mismatch': 'hostname mismatch',
+    'weak-key': 'weak key',
+    'sha1-signature': 'SHA-1 signature',
+    'md5-signature': 'MD5 signature',
+  },
+  ethernet: 'Ethernet',
   diagNetwork: 'This PC',
   diagWifi: 'Network', diagPc: 'PC address', diagGateway: 'Gateway',
   diagApp: 'App', diagAppLine: (v: string, ch: string, kind: string, low: boolean, hw: boolean) => `${v} · ${ch} · ${kind}${low ? ' · low-resource' : ''}${hw ? '' : ' · no GPU'}`,
@@ -252,10 +321,455 @@ export const S = {
   findPrev: 'Previous match',
   findNext: 'Next match',
   findClose: 'Close find bar',
+  // print preview
+  print: {
+    title: 'Print preview',
+    prevPage: 'Previous page',
+    nextPage: 'Next page',
+    pageNav: 'Page navigation',
+    zoomOut: 'Zoom out',
+    zoomOutTitle: 'Zoom out (Ctrl+-)',
+    zoomFitToggle: 'Toggle fit to width',
+    zoomFitTitle: 'Toggle fit to width (Ctrl+0)',
+    fit: 'Fit',
+    zoomIn: 'Zoom in',
+    zoomInTitle: 'Zoom in (Ctrl+=)',
+    previewZoom: 'Preview zoom',
+    savePdf: 'Save PDF',
+    print: 'Print',
+    settings: 'Print settings',
+    paperSize: 'Paper size',
+    paperLabel: 'Paper',
+    orientation: 'Orientation',
+    portrait: 'Portrait',
+    landscape: 'Landscape',
+    margins: 'Margins',
+    marginDefault: 'Default',
+    marginMinimal: 'Minimal',
+    marginNone: 'None',
+    scale: 'Scale',
+    scaleDown: 'Decrease print scale',
+    scaleUp: 'Increase print scale',
+    pages: 'Pages',
+    pagesAll: 'All',
+    pagesCustom: 'Custom',
+    rangePh: 'e.g. 1-3, 5',
+    rangeLabel: 'Custom page range',
+    apply: 'Apply',
+    bgTitle: 'Background graphics',
+    bgSub: 'Colours, headers and status bars',
+    sourceClosedNote: 'The router tab was closed. You can still zoom, save, or print this preview.',
+    updating: 'Updating preview…',
+    previewPages: 'Preview pages',
+    renderError: 'Could not render the preview',
+    cannotShow: 'Preview could not be shown',
+    loadFailed: 'Preview failed to load',
+  },
 } as const;
 
+export type Strings = Widen<typeof EN>;
+
+export const AR: Strings = {
+  appName: 'Router Page',
+  // chrome
+  tabsLabel: 'التبويبات',
+  newRouterTab: 'تبويب راوتر جديد',
+  myRouters: 'راوتراتي',
+  settings: 'الإعدادات',
+  routerTabFallback: 'راوتر',
+  closeTab: 'إغلاق التبويب',
+  newTab: 'تبويب جديد',
+  minimize: 'تصغير',
+  maximize: 'تكبير',
+  restore: 'استعادة',
+  closeWindow: 'إغلاق النافذة',
+  back: 'رجوع',
+  forward: 'تقدّم',
+  reload: 'إعادة تحميل',
+  startPage: 'الصفحة الرئيسية',
+  myRoutersTitle: 'راوتراتي (Ctrl+Shift+O)',
+  addressPlaceholder: 'عنوان IP أو رابط الراوتر',
+  addressLabel: 'عنوان IP أو رابط الراوتر',
+  badgeLocal: 'محلي',
+  toLight: 'التبديل إلى الوضع الفاتح',
+  toDark: 'التبديل إلى الوضع الداكن',
+  diagnostics: 'تشخيص الاتصال',
+  menu: 'القائمة',
+  bannerOpened: (tls: string) => `تم الفتح باستخدام ${tls} القديم على شبكتك المحلية`,
+  bannerSignedIn: (user: string) => ` · تم تسجيل الدخول تلقائياً باسم ${user}`,
+  bannerRight: 'هذه هي صفحة الراوتر نفسه',
+  // footer
+  footerTls: 'بروتوكول TLS 1.0 – 1.2 القديم',
+  footerCerts: 'الشهادات القديمة والموقّعة ذاتياً',
+  footerLocal: 'العناوين المحلية فقط',
+  // start
+  startTitle: 'افتح صفحة الراوتر',
+  startLead: 'يفتح صفحة إعدادات الراوتر، حتى الأجهزة القديمة التي تمنعها المتصفحات الحديثة.',
+  routerAddress: 'عنوان الراوتر',
+  ipPlaceholder: 'أدخل عنوان IP الخاص بالراوتر — مثلاً 192.168.1.1',
+  ipExamplePh: 'مثلاً 192.168.1.1',
+  open: 'فتح',
+  openedBefore: 'فُتح من قبل',
+  commonAddress: 'عنوان راوتر شائع',
+  findRouter: 'البحث عن الراوتر',
+  scanAgain: 'فحص مرة أخرى',
+  foundOnNetwork: 'أجهزة وُجدت على شبكتك',
+  scanEmpty: 'لم يستجب أي جهاز. تأكد أن هذا الكمبيوتر متصل بنفس شبكة Wi-Fi أو الكابل مع الراوتر.',
+  yourRouters: 'راوتراتك',
+  seeAll: (n: number) => `عرض الكل (${n})`,
+  rightClickMore: 'انقر بزر الماوس الأيمن للمزيد',
+  heroAlt: 'راوتر',
+  // routers
+  routersLead: (n: number) => `${n} محفوظ · انقر للفتح · انقر بزر الماوس الأيمن أو ⋯ للمزيد`,
+  searchRouters: 'البحث في الراوترات',
+  searchPlaceholder: 'ابحث بالاسم أو عنوان IP',
+  addRouter: 'إضافة راوتر',
+  addARouter: 'إضافة راوتر',
+  addARouterSub: 'الاسم وعنوان IP والأيقونة وبيانات الدخول',
+  online: 'متصل',
+  offline: 'غير متصل',
+  checking: 'جارٍ الفحص…',
+  signsInAs: (u: string) => `يدخل تلقائياً باسم ${u}`,
+  asksForSignIn: 'يطلب تسجيل الدخول',
+  openAt: (name: string, ip: string) => `فتح ${name} على ${ip}`,
+  moreFor: (name: string) => `المزيد لـ ${name}`,
+  noMatches: 'لا توجد راوترات تطابق بحثك.',
+  defaultRouterName: 'راوتر البيت',
+  // loading
+  openingRouter: (name: string) => `جارٍ فتح ${name}`,
+  routerLightsAlt: (name: string) => `${name}: تضيء لمباته أثناء اتصال Router Page`,
+  // error
+  cantReach: (name: string) => `تعذّر الوصول إلى ${name}`,
+  didntAnswer: (ip: string, s: number) => `لم يستجب ${ip}. انتظر Router Page لمدة ${arSeconds(s)}.`,
+  badTitle: (name: string) => `استجاب ${name}، لكن صفحته وصلت غير مكتملة`,
+  errLead: {
+    timeout: (ip: string, s: number) => `لم يستجب ${ip}. انتظر Router Page لمدة ${arSeconds(s)}.`,
+    refused: (ip: string) => `رفض ${ip} الاتصال.`,
+    'tls-failed': (ip: string) => `استجاب ${ip}، لكن لم ينجح أي إصدار أمان حتى القديمة منها.`,
+    unreachable: (ip: string) => `لا يمكن الوصول إلى ${ip} من شبكة هذا الكمبيوتر.`,
+    'blocked-public': (ip: string) => `${ip} عنوان عام. يفتح Router Page الراوترات المحلية فقط.`,
+    'invalid-address': (ip: string) => `«${ip}» لا يبدو كعنوان راوتر صحيح.`,
+    'bad-response': (ip: string) => `${ip} موجود على شبكتك واستجاب، لكن الرد الذي أرسله جاء مقطوعاً أو تالفاً.`,
+  },
+  badTip1Title: 'جرّب مرة أخرى',
+  badTip1Text: 'المحاولة الثانية غالباً تُحمّل الصفحة كاملة.',
+  badTip2Title: 'افتح رابط HTTPS',
+  badTip2Text: (ip: string) => `بعض الراوترات لا تُرسل الصفحة كاملة إلا عبر https://${ip}.`,
+  badTip2Btn: 'فتح HTTPS',
+  badTip3Title: 'أبلغ عن المشكلة',
+  badTip3Text: 'التقرير لا يحتوي على أي كلمات مرور. أرسله مع اسم موديل الراوتر.',
+  tip1Title: 'هل الراوتر يعمل؟',
+  tip1Text: 'تأكد أن لمبة الكهرباء مضيئة وليست تومض باللون الأحمر.',
+  tip2Title: 'هل أنت على نفس الشبكة؟',
+  tip2Text: (wifi: string | null, subnet: string | null, ip: string) =>
+    `هذا الكمبيوتر متصل بـ ${wifi ? `شبكة Wi-Fi «${wifi}»` : 'شبكة سلكية'}${subnet ? ` (${subnet.replace(/\.0\/24$/, '.x')})` : ''}، وهو نفس نطاق ${ip}.`,
+  tip3Title: 'هل تغيّر عنوانه؟',
+  tip3Text: 'أحياناً يحصل الراوتر على عنوان IP جديد بعد إعادة التشغيل. افحص الشبكة للعثور عليه.',
+  tip3FoundTitle: (ip: string) => `وُجد راوتر على العنوان ${ip}`,
+  tip3FoundText: (name: string) => `نفس موديل ${name}. ربما تغيّر عنوانه بعد إعادة التشغيل.`,
+  tip3NoneTitle: 'لم يُعثر على راوتر آخر',
+  tip3NoneText: 'لم يستجب أي جهاز جديد على شبكتك. تأكد من الكهرباء والكابلات.',
+  scanNetwork: 'فحص الشبكة',
+  scanning: 'جارٍ الفحص…',
+  useIp: (ip: string) => `استخدام ${ip}`,
+  tryAgain: 'إعادة المحاولة',
+  editRouter: 'تعديل الراوتر',
+  details: 'التفاصيل',
+  hideDetails: 'إخفاء التفاصيل',
+  techLine1: (err: string, ip: string, ports: number[], s: number) => `${err} · لا يوجد رد من ${ip} على المنافذ ${ports.join(' و ')} بعد ${s} ث`,
+  techLineBad: (err: string, ip: string, s: number) => `${err} · استجاب ${ip} لكن الرد كان غير مكتمل (بعد ${s} ث)`,
+  techLine2: (pc: string | null, wifi: string | null, gw: string | null) => `هذا الكمبيوتر: ${pc ?? 'غير معروف'} · ${wifi ? `Wi-Fi «${wifi}»` : 'سلكي'} · البوابة ${gw ?? 'غير معروفة'} تستجيب`,
+  techTried: (attempts: readonly string[]) => `تمت تجربة: ${attempts.join(', ')}`,
+  // settings
+  settingsTitle: 'الإعدادات',
+  sec: { general: 'عام', appearance: 'المظهر', security: 'الأمان و TLS', signins: 'بيانات الدخول المحفوظة', routers: 'راوتراتي', about: 'حول التطبيق' },
+  languageTitle: 'اللغة',
+  languageSub: 'لغة شاشات Router Page والقوائم ومربّعات الحوار.',
+  languageNames: { system: 'لغة النظام', en: 'English', ar: 'العربية' },
+  secOldTitle: 'أمان الراوترات القديمة',
+  secOldSub: 'تُطبّق هذه الإعدادات فقط على العناوين المحلية مثل 192.168.x.x و 10.x.x.x.',
+  secRows: {
+    allowLegacyTls: ['السماح ببروتوكول TLS 1.0 و 1.1', 'تحتاجه معظم الراوترات المصنوعة قبل عام 2018.'],
+    acceptOldCerts: ['قبول الشهادات القديمة والموقّعة ذاتياً', 'توقّع الراوترات شهاداتها بنفسها، لذلك ترفضها المتصفحات الحديثة.'],
+    strictPublic: ['إبقاء المواقع العامة مؤمّنة بالكامل', 'الأمان القديم لا يُطبّق أبداً خارج شبكتك المحلية. مُفعّل دائماً.'],
+    askBeforeSavedSignIn: ['السؤال قبل استخدام بيانات الدخول المحفوظة', 'عرض رسالة تأكيد سريعة قبل أن يسجّل Router Page دخولك تلقائياً.'],
+  },
+  signinsTitle: 'بيانات الدخول المحفوظة',
+  signinsNote: 'مشفّرة عبر Windows على هذا الكمبيوتر',
+  signinsEmpty: 'لا توجد بيانات دخول محفوظة بعد. فعّل «تذكّر بيانات الدخول» عند إضافة راوتر.',
+  forget: 'نسيان',
+  appearanceTitle: 'المظهر',
+  appearanceSub: 'ألوان جميع النوافذ. الوضع الفاتح والداكن يتبعان زر الشمس/القمر في شريط الأدوات.',
+  modeTitle: 'فاتح أم داكن',
+  modeNames: { light: 'فاتح', dark: 'داكن', system: 'مطابقة Windows' },
+  themeNames: { sky: 'سماوي · جرافيت داكن', midnight: 'سماوي · منتصف الليل', violet: 'بنفسجي' },
+  themeShort: { sky: 'جرافيت', midnight: 'منتصف الليل', violet: 'بنفسجي' },
+  heroTitle: 'راوتر الصفحة الرئيسية',
+  heroSub: 'الراوتر الظاهر في الصفحة الرئيسية وجولة الترحيب.',
+  hero3dOnlyModern: 'النماذج ثلاثية الأبعاد (3D) تحتاج نسخة Modern. تُعرض الصورة بدلاً منها.',
+  heroGroups: { '3D': 'ثلاثي الأبعاد (3D)', Photo: 'صور', Isometric: 'مجسّم', Drawn: 'رسوم' },
+  catalogTitles: {
+    'glb:we': 'عمودي · طراز WE',
+    'glb:antennas': 'أسود · هوائيان',
+    'glb:rezus': 'ألعاب · أربعة هوائيات',
+    white2c: 'أبيض · هوائيان',
+    white2a: 'أبيض · زاوية جانبية',
+    black3e: 'أسود · شعار Wi-Fi',
+    black3a: 'أسود · زاوية جانبية',
+    black3b: 'أسود · عريض',
+    black3d: 'أسود · سبع لمبات',
+    graphite3: 'رمادي داكن · هوائيات عريضة',
+    gaming4: 'ألعاب · شريط إضاءة',
+    slate2: 'رمادي · لمبات صفراء',
+    front2: 'واجهة أمامية · أيقونات زرقاء',
+    icon1: 'أبيض · علامة Wi-Fi',
+    setA1: 'أبيض · أربعة هوائيات',
+    setA2: 'داكن · هوائيات عريضة',
+    setA3: 'أبيض · مستدير',
+    setA4: 'رمادي · منافذ خلفية',
+    setA5: 'داكن · هوائيان',
+    setA6: 'أبيض · هوائيان',
+    setB1: 'داكن · أربعة هوائيات',
+    setB2: 'داكن · شريط ضوئي',
+    setB3: 'أسود · هوائيان',
+    setB4: 'أسود · سطح منحني',
+    setB6: 'رمادي · أربعة هوائيات',
+    'svg:front': 'واجهة أمامية (مرسوم)',
+    'svg:app': 'أيقونة التطبيق (مرسوم)',
+  },
+  generalTitle: 'البداية السريعة',
+  generalSub: 'أعد تشغيل الجولة القصيرة التي تشرح كيف يعمل Router Page.',
+  showTour: 'عرض جولة الترحيب',
+  zoomTitle: 'تكبير الصفحة',
+  zoomSub: 'تستخدم صفحات الراوتر وشاشات Router Page هذا الحجم. اضغط Ctrl مع + أو − أو 0، أو Ctrl مع عجلة الماوس.',
+  routersCardTitle: 'راوتراتك المحفوظة',
+  routersCardSub: (n: number) => `${n} محفوظ. افتحها أو عدّلها أو احذفها من راوتراتي.`,
+  openMyRouters: 'فتح راوتراتي',
+  installKinds: { portable: 'محمولة', installed: 'مثبّتة' },
+  aboutTitle: 'Router Page',
+  aboutVersion: (v: string, ch: string, kind: string) => `${v} · ${ch} · ${kind}`,
+  aboutLead: 'متصفح لصفحة إعدادات الراوتر، القديم منها والحديث.',
+  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · قناة ${ch}`,
+  createdBy: 'تطوير م. محمد حسني',
+  creditsTitle: 'الشكر والحقوق',
+  // onboarding
+  stepOf: (n: number) => `الخطوة ${n} من 4`,
+  done: 'تم',
+  skip: 'تخطي',
+  obNext: ['ابدأ الآن', 'فهمت', 'استخدام هذا الراوتر', 'حفظ وفتح', 'فتح الراوتر'],
+  ob1Title: 'مرحباً بك في Router Page',
+  ob1Lead: 'متصفح لصفحة إعدادات الراوتر، القديم والحديث، حتى عندما يرفض Chrome و Edge فتحها.',
+  obFeatures: [
+    ['يفتح أي صفحة راوتر', 'حتى TLS 1.0 إلى 1.2 والشهادات القديمة أو الموقّعة ذاتياً.'],
+    ['محلي فقط', 'الأمان المخفّف يعمل على شبكتك المنزلية فقط.'],
+    ['يتذكّر راوتراتك', 'سمّها واختر أيقونة، وسجّل الدخول بضغطة واحدة.'],
+  ],
+  ob2Title: 'لماذا يرفض متصفحك الفتح؟',
+  ob2Lead: 'كثير من راوترات شركات الإنترنت ما زالت تستخدم أماناً قديماً. المتصفحات الحديثة تحجبه في كل مكان، حتى للراوتر الموجود في بيتك.',
+  ob2Browsers: 'Chrome · Edge',
+  ob2Fail: 'يتعذّر على هذا الموقع توفير اتصال آمن',
+  ob2Code: 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH',
+  ob2Ok: 'متصل بـ 192.168.1.1',
+  ob2OkSub: 'TLS 1.0 القديم · مسموح به على شبكتك المحلية فقط',
+  addFound: 'إضافة راوتر',
+  obOpenSaved: (name: string) => `فتح ${name}`,
+  editInstead: 'تعديله بدلاً من ذلك',
+  addFoundAt: (ip: string) => `إضافة الراوتر ${ip}`,
+  ob3Title: 'لنعثر على الراوتر الخاص بك',
+  ob3Lead: 'بحثنا على شبكة Wi-Fi والكابل لديك. اختر راوترك أو اكتب عنوانه.',
+  ob3Type: 'أو اكتب عنوان IP الخاص بالراوتر',
+  ob3Scanning: 'جارٍ البحث على شبكتك…',
+  ob3None: 'لم يستجب أي جهاز بعد. اكتب عنوانه بالأسفل.',
+  ob4Title: 'احفظه للمرة القادمة',
+  ob4Lead: 'أعطه اسماً وأيقونة، وفي المرة القادمة ستفتحه بضغطة واحدة من الصفحة الرئيسية.',
+  ob4NoIp: 'لا يوجد IP بعد',
+  name: 'الاسم',
+  rememberSignInFor: 'تذكّر بيانات الدخول لهذا الراوتر',
+  rememberNote: 'تُحفظ مشفّرة على هذا الكمبيوتر عبر Windows، ولا تغادر جهازك أبداً.',
+  ob5Title: 'أنت جاهز الآن',
+  ob5Lead: (name: string) => `تم حفظ ${name} في الصفحة الرئيسية تحت «راوتراتي». جارٍ فتحه الآن…`,
+  // overlay: menus
+  mm: {
+    newTab: 'تبويب راوتر جديد', myRouters: 'راوتراتي', addRouter: 'إضافة راوتر…', zoom: 'التكبير', theme: 'المظهر', zoomOut: 'تصغير', zoomIn: 'تكبير', fullscreen: 'ملء الشاشة',
+    find: 'بحث في الصفحة…', print: 'طباعة…', security: 'أمان الراوترات القديمة…', signins: 'بيانات الدخول المحفوظة', clear: 'مسح بيانات التصفح…',
+    settings: 'الإعدادات', help: 'المساعدة والجولة', about: 'حول Router Page', exit: 'خروج',
+  },
+  rm: {
+    open: 'فتح', newTab: 'فتح في تبويب جديد', newWindow: 'فتح في نافذة جديدة', copy: 'نسخ عنوان IP', check: 'فحص الاتصال',
+    saveSignIn: 'حفظ بيانات الدخول…', forgetSignIn: 'نسيان بيانات الدخول المحفوظة', edit: 'تعديل…', remove: 'حذف',
+  },
+  // overlay: dialog
+  dlgAdd: 'إضافة راوتر',
+  dlgEdit: 'تعديل الراوتر',
+  ipAddress: 'عنوان IP',
+  namePh: 'مثلاً راوتر الدور العلوي',
+  ipPh: '192.168.1.1',
+  icon: 'الأيقونة',
+  iconLabel: (id: string) => `أيقونة ${id}`,
+  moreIcons: 'أيقونات أكثر',
+  fewerIcons: 'أيقونات أقل',
+  more: 'المزيد',
+  less: 'أقل',
+  rememberSignIn: 'تذكّر بيانات الدخول',
+  httpNote: 'يستخدم هذا الراوتر اتصالاً غير مشفّر (HTTP).',
+  rememberSignInNote: 'تُشفّر على هذا الكمبيوتر عبر Windows، ويسجّل Router Page دخولك تلقائياً عند فتحه.',
+  username: 'اسم المستخدم',
+  usernamePh: 'اسم المستخدم (اختياري)',
+  password: 'كلمة المرور',
+  passwordSavedPh: '••••••••',
+  remove: 'حذف',
+  cancel: 'إلغاء',
+  saveChanges: 'حفظ التغييرات',
+  close: 'إغلاق',
+  errNameIp: 'أضف اسماً وعنوان IP.',
+  errIp: 'عنوان IP هذا غير صحيح.',
+  // toasts
+  tCopied: (ip: string) => `تم نسخ ${ip}`,
+  tAnswered: (name: string, ms: number) => `استجاب ${name} خلال ${ms} ms`,
+  tNotAnswering: (name: string) => `${name} لا يستجيب`,
+  tForgot: (name: string) => `تم نسيان بيانات الدخول لـ ${name}`,
+  tRemoved: (name: string) => `تم حذف ${name}`,
+  tSaved: (name: string) => `تم حفظ ${name}`,
+  tAdded: (name: string) => `تمت إضافة ${name} إلى راوتراتي`,
+  tReportCopied: 'تم نسخ التقرير',
+  // diagnostics
+  diagTitle: 'الاتصال',
+  diagInternal: 'هذه شاشة داخلية في Router Page. افتح راوتراً لعرض تفاصيل اتصاله.',
+  diagRows: { address: 'العنوان', mode: 'نوع الاتصال', tls: 'الأمان', cipher: 'التشفير', cert: 'الشهادة', valid: 'صالحة حتى', handshake: 'زمن المصافحة', problems: 'ملاحظات الشهادة' },
+  diagModes: { 'tls-mitm': 'جسر TLS القديم', 'http-forward': 'HTTP عادي', 'raw-tunnel': 'نفق مباشر', blocked: 'محظور' },
+  certProblems: {
+    expired: 'منتهية الصلاحية',
+    'not-yet-valid': 'ليست سارية بعد',
+    'self-signed': 'موقّعة ذاتياً',
+    'untrusted-issuer': 'جهة إصدار غير موثوقة',
+    'hostname-mismatch': 'العنوان غير مطابق',
+    'weak-key': 'مفتاح ضعيف',
+    'sha1-signature': 'توقيع SHA-1',
+    'md5-signature': 'توقيع MD5',
+  },
+  ethernet: 'سلكي (Ethernet)',
+  diagNetwork: 'هذا الكمبيوتر',
+  diagWifi: 'الشبكة', diagPc: 'عنوان الكمبيوتر', diagGateway: 'البوابة',
+  diagApp: 'التطبيق', diagAppLine: (v: string, ch: string, kind: string, low: boolean, hw: boolean) => `${v} · ${ch} · ${kind}${low ? ' · موارد منخفضة' : ''}${hw ? '' : ' · بدون GPU'}`,
+  copyReport: 'نسخ التقرير',
+  // confirm sign-in
+  csAskTitle: (name: string) => `تسجيل الدخول إلى ${name}؟`,
+  csAskText: (user: string, ip: string) => `سيسجّل Router Page الدخول ${user ? `باسم ${user} ` : ''}على ${ip} باستخدام كلمة المرور المحفوظة.`,
+  csFoundText: (ip: string, path: string, user: string) =>
+    `وجد Router Page نموذج تسجيل دخول على ${ip} (${path}). هل تريد تسجيل الدخول تلقائياً ${user ? `باسم ${user}` : 'بكلمة المرور المحفوظة'} من الآن فصاعداً؟`,
+  csFormChangedTitle: (name: string) => `تغيّرت صفحة تسجيل الدخول لـ ${name}`,
+  csAskAllow: 'تسجيل الدخول',
+  csAskDeny: 'ليس الآن',
+  csCertTitle: (name: string) => `تغيّرت شهادة ${name}`,
+  csCertText: (ip: string) => `يعرض الراوتر على ${ip} شهادة مختلفة عن التي كانت موجودة عند حفظه. يحدث هذا بعد إعادة ضبط المصنع أو تحديث النظام، لكنه قد يعني أيضاً أن جهازاً آخر ينتحل صفة راوترك.`,
+  csCertAllow: 'تسجيل الدخول مرة واحدة',
+  csCertUpdate: 'الوثوق بها وتسجيل الدخول',
+  csCertDeny: 'عدم تسجيل الدخول',
+  // find
+  findPh: 'بحث في الصفحة',
+  findCount: (a: number, n: number) => (n ? `${a} من ${n}` : '0 من 0'),
+  findPrev: 'النتيجة السابقة',
+  findNext: 'النتيجة التالية',
+  findClose: 'إغلاق شريط البحث',
+  // print preview
+  print: {
+    title: 'معاينة الطباعة',
+    prevPage: 'الصفحة السابقة',
+    nextPage: 'الصفحة التالية',
+    pageNav: 'التنقل بين الصفحات',
+    zoomOut: 'تصغير',
+    zoomOutTitle: 'تصغير (Ctrl+-)',
+    zoomFitToggle: 'تبديل الملاءمة للعرض',
+    zoomFitTitle: 'تبديل الملاءمة للعرض (Ctrl+0)',
+    fit: 'ملاءمة',
+    zoomIn: 'تكبير',
+    zoomInTitle: 'تكبير (Ctrl+=)',
+    previewZoom: 'تكبير المعاينة',
+    savePdf: 'حفظ PDF',
+    print: 'طباعة',
+    settings: 'إعدادات الطباعة',
+    paperSize: 'حجم الورق',
+    paperLabel: 'الورق',
+    orientation: 'الاتجاه',
+    portrait: 'عمودي',
+    landscape: 'أفقي',
+    margins: 'الهوامش',
+    marginDefault: 'افتراضي',
+    marginMinimal: 'أدنى',
+    marginNone: 'بدون',
+    scale: 'المقياس',
+    scaleDown: 'تقليل مقياس الطباعة',
+    scaleUp: 'زيادة مقياس الطباعة',
+    pages: 'الصفحات',
+    pagesAll: 'الكل',
+    pagesCustom: 'مخصّص',
+    rangePh: 'مثلاً 1-3, 5',
+    rangeLabel: 'نطاق صفحات مخصّص',
+    apply: 'تطبيق',
+    bgTitle: 'رسوميات الخلفية',
+    bgSub: 'الألوان والعناوين وأشرطة الحالة',
+    sourceClosedNote: 'تم إغلاق تبويب الراوتر. ما زال بإمكانك التكبير أو الحفظ أو طباعة هذه المعاينة.',
+    updating: 'جارٍ تحديث المعاينة…',
+    previewPages: 'صفحات المعاينة',
+    renderError: 'تعذّر عرض المعاينة',
+    cannotShow: 'تعذّر عرض معاينة الطباعة',
+    loadFailed: 'فشل تحميل المعاينة',
+  },
+};
+
 // ---- chrome: tab strip (kept as its own block so parallel string edits do not collide)
-export const SC = {
+export const SC_EN = {
   home: 'Home (start page)',
   drag: { newWindow: 'Move to new window', thisWindow: 'Move to this window', move: 'Move window here' },
 } as const;
+
+export type ChromeStrings = Widen<typeof SC_EN>;
+
+export const SC_AR: ChromeStrings = {
+  home: 'الرئيسية (صفحة البداية)',
+  drag: { newWindow: 'نقل إلى نافذة جديدة', thisWindow: 'نقل إلى هذه النافذة', move: 'نقل النافذة هنا' },
+};
+
+// Backwards-compatible default English exports (used by existing unit tests).
+export const S = EN;
+export const SC = SC_EN;
+
+let activeLang: ResolvedLanguage = 'en';
+
+export function setLanguage(lang: ResolvedLanguage): void {
+  activeLang = lang;
+}
+
+export function getLanguage(): ResolvedLanguage {
+  return activeLang;
+}
+
+export function stringsFor(lang: ResolvedLanguage): Strings {
+  return lang === 'ar' ? AR : EN;
+}
+
+export function chromeStringsFor(lang: ResolvedLanguage): ChromeStrings {
+  return lang === 'ar' ? SC_AR : SC_EN;
+}
+
+/** Current active renderer string table (updated live when language changes). */
+export function t(): Strings {
+  return activeLang === 'ar' ? AR : EN;
+}
+
+/** Current active chrome string table. */
+export function tc(): ChromeStrings {
+  return activeLang === 'ar' ? SC_AR : SC_EN;
+}
+
+/** Localizes a catalog router title by id, falling back to the catalog's English title. */
+export function catalogTitle(id: string, fallback: string, lang: ResolvedLanguage = activeLang): string {
+  const table = stringsFor(lang).catalogTitles as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(table, id) ? table[id]! : fallback;
+}
+
+/** Localizes a certificate problem token, falling back to the raw token if unknown. */
+export function certProblemLabel(problem: string, lang: ResolvedLanguage = activeLang): string {
+  const table = stringsFor(lang).certProblems as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(table, problem) ? table[problem]! : problem;
+}

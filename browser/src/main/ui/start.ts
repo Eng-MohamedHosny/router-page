@@ -86,6 +86,7 @@ export function startUi(o: StartOptions): UiApp {
       const n = fakeNetwork ?? lastNetwork;
       return n?.gateway ? { subnet: n.subnet, gateway: n.gateway } : undefined;
     },
+    lang: () => o.settings.resolvedLanguage(),
     log: o.log,
   });
 

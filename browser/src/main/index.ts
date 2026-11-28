@@ -22,6 +22,8 @@ import { SelfTestLog, maskHost, resolveSelfTestLogPath, summarizeMetrics } from 
 import { decideUiMode, resolveUiDir } from './ui/mode';
 import { startUi, type UiApp } from './ui/start';
 import { SettingsStore } from './store/settings-store';
+import { resolveSystemLanguage } from '../shared/locale';
+import { mainStrings } from './ui/strings-main';
 
 const config = readConfig();
 const channel = currentChannel();
@@ -105,11 +107,20 @@ function writeEnvironmentInfo(): void {
 // app.enableSandbox() here: combined with the --no-sandbox switch the test harness needs in
 // restricted environments it crashes the main process.
 
+function readSystemLanguage() {
+  try {
+    const preferred = typeof app.getPreferredSystemLanguages === 'function' ? app.getPreferredSystemLanguages() : undefined;
+    return resolveSystemLanguage(app.getLocale(), preferred);
+  } catch {
+    return 'en' as const;
+  }
+}
+
 function fatal(reason: string): void {
   selftest.add('FATAL', reason);
   log(`fatal: ${reason}`);
   try {
-    dialog.showErrorBox('Router Page cannot start', reason);
+    dialog.showErrorBox(mainStrings(readSystemLanguage()).cannotStartTitle, reason);
   } catch {
     /* no UI available */
   }
@@ -135,7 +146,7 @@ async function main(): Promise<void> {
   let ui: UiApp | undefined;
   const settings =
     uiMode === 'new'
-      ? new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), () => nativeTheme.shouldUseDarkColors, log)
+      ? new SettingsStore(path.join(app.getPath('userData'), 'settings.json'), () => nativeTheme.shouldUseDarkColors, log, readSystemLanguage)
       : undefined;
 
   const ca = await CertAuthority.create(); // ephemeral, in memory only
@@ -170,7 +181,7 @@ async function main(): Promise<void> {
     injectShims: (wc) => void attachShimInjector(wc, shimSource, { log }),
     onBlockedNavigation: (url, decision, webContentsId) => {
       if (ui) return ui.manager.onBlockedNavigation(url, decision, webContentsId);
-      if (decision.action === 'external') void confirmOpenExternal(shellWindow, url);
+      if (decision.action === 'external') void confirmOpenExternal(shellWindow, url, readSystemLanguage());
     },
     ...(uiMode === 'new'
       ? {

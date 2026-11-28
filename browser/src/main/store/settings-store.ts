@@ -1,8 +1,9 @@
 /**
- * App-wide settings (userData/settings.json). `systemDark`, `strictPublic` and `recentIps` are owned
- * by the main process: they are never taken from a patch.
+ * App-wide settings (userData/settings.json). `systemDark`, `systemLanguage`, `strictPublic` and `recentIps`
+ * are owned by the main process: they are never taken from a patch.
  */
-import type { ColorMode, SecuritySettings, Settings, SettingsPatch, ThemeId } from '../../shared/contract';
+import type { ColorMode, LanguageSetting, ResolvedLanguage, SecuritySettings, Settings, SettingsPatch, ThemeId } from '../../shared/contract';
+import { resolveLanguage } from '../../shared/locale';
 import { currentArtId, DEFAULT_HERO } from '../../renderer/ui/lib/catalog';
 import { oncePerIp } from '../../renderer/ui/lib/chips';
 import { clampZoom, settingsPatch } from '../validate';
@@ -14,6 +15,7 @@ interface Document {
   version: 1;
   theme: ThemeId;
   mode: ColorMode;
+  language: LanguageSetting;
   zoomPercent: number;
   security: Omit<SecuritySettings, 'strictPublic'>;
   recentIps: string[];
@@ -26,6 +28,7 @@ export function defaultDocument(): Document {
     version: 1,
     theme: 'sky',
     mode: 'light',
+    language: 'system',
     zoomPercent: 100,
     // askBeforeSavedSignIn is off by default, as on the design canvas (boards/Flow.dc.html).
     security: { allowLegacyTls: true, acceptOldCerts: true, askBeforeSavedSignIn: false },
@@ -44,6 +47,7 @@ export class SettingsStore {
     file: string,
     private readonly systemDark: () => boolean = () => false,
     private readonly log: (m: string) => void = () => {},
+    private readonly systemLanguage: () => ResolvedLanguage = () => 'en',
   ) {
     this.file = new JsonFile<Document>(file, log);
     const read = this.file.read();
@@ -71,12 +75,18 @@ export class SettingsStore {
       theme: d.theme,
       mode: d.mode,
       systemDark: this.systemDark(),
+      language: d.language,
+      systemLanguage: this.systemLanguage(),
       zoomPercent: d.zoomPercent,
       security: { ...d.security, strictPublic: true },
       recentIps: [...d.recentIps],
       onboardingDone: d.onboardingDone,
       hero: d.hero,
     };
+  }
+
+  resolvedLanguage(): ResolvedLanguage {
+    return resolveLanguage(this.doc.language, this.systemLanguage());
   }
 
   apply(raw: unknown): Settings {

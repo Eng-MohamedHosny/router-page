@@ -28,11 +28,14 @@ export function viewBounds(size: Size, chrome: number): { chrome: Rect; content:
 /**
  * Menus, dialogs and the sign-in prompt take the whole window (an outside click closes them). A view
  * swallows every click inside its bounds, so find and toast get tight rects.
+ * In RTL, the find bar mirrors from top-right to top-left.
  */
-export function overlayBounds(kind: OverlayRequest['kind'], size: Size, chrome: number): Rect {
+export function overlayBounds(kind: OverlayRequest['kind'], size: Size, chrome: number, rtl = false): Rect {
   if (kind === 'find') {
     const width = Math.min(FIND_SIZE.width, size.width);
-    return { x: Math.max(0, size.width - width - FIND_SIZE.right), y: chrome, width, height: FIND_SIZE.height };
+    const maxX = Math.max(0, size.width - width);
+    const x = rtl ? Math.min(FIND_SIZE.right, maxX) : Math.max(0, size.width - width - FIND_SIZE.right);
+    return { x, y: chrome, width, height: FIND_SIZE.height };
   }
   if (kind === 'toast') {
     const width = Math.min(TOAST_SIZE.width, size.width);

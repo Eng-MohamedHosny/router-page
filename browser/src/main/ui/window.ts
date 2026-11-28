@@ -36,10 +36,12 @@ import { tlsLabel } from '../net/format';
 import { codeForNetError, codeForProxyReason, runOpen, type LoadResult } from '../open/pipeline';
 import { netErrorText } from '../net/net-errors';
 import { parseTarget, recentAddress, type Target } from '../open/target';
-import { BUSY_TEXT, CAPTCHA_TEXT, FAILED_TEXT, UNCERTAIN_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
+import { SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
 import { electronLoginPage } from '../signin/electron-page';
 import type { RouterRecord } from '../store/router-store';
+import { isRtl } from '../../shared/locale';
 import { OverlayController, type OverlayHost } from './overlay';
+import { mainStrings } from './strings-main';
 import { openState, type ReplayState, type Route } from './replay';
 import { chromeHeight, overlayBounds, viewBounds, type Rect, type Size } from './layout';
 import { watchSideButtons, type SideButton, type SideButtonSource } from './mouse-nav';
@@ -143,8 +145,6 @@ const NO_FIND: FindResult = { query: '', activeMatch: 0, matches: 0 };
 const SCRIM_BLUR_CSS = '#root, .bgfx { filter: blur(6px) }';
 export const MAX_TABS = 30;
 const WHEEL_REPEAT_MS = 40;
-const TOO_MANY_TABS = 'Too many tabs are open';
-const PREVIEW_TITLE = 'Print preview';
 /** pressed inside the preview, these are the viewer's own */
 const VIEWER_SHORTCUTS: readonly Shortcut[] = ['print', 'zoomIn', 'zoomOut', 'zoomReset'];
 const MAX_ENTRIES = 20;
@@ -152,12 +152,6 @@ const LOAD_TIMEOUT_MS = 30_000;
 /** a page that is still loading after this is shown anyway */
 const SETTLE_TIMEOUT_MS = 8_000;
 const STAGE_PROGRESS = { find: 0.1, tls: 0.35, signin: 0.6, page: 0.85 } as const;
-const PAGE_TITLES: Record<InternalPage, string> = {
-  start: 'New router tab',
-  routers: 'My routers',
-  settings: 'Settings',
-  onboarding: 'Welcome',
-};
 
 let nextTab = 1;
 
@@ -348,9 +342,22 @@ export class AppWindow {
     if (!this.window.isDestroyed()) this.window.setBackgroundColor(color);
   }
 
+  private lang() {
+    return this.s.settings.resolvedLanguage();
+  }
+
+  private m() {
+    return mainStrings(this.lang());
+  }
+
   private previewTheme(): PreviewTheme {
     const settings = this.s.settings.get();
-    return { theme: settings.theme, mode: isDark(settings) ? 'dark' : 'light', lowResource: this.s.tuning.lowResource };
+    return {
+      theme: settings.theme,
+      mode: isDark(settings) ? 'dark' : 'light',
+      lowResource: this.s.tuning.lowResource,
+      language: this.lang(),
+    };
   }
 
   private ownViews(): CompatView[] {
@@ -433,7 +440,7 @@ export class AppWindow {
       if (pdfShown) this.place('pdf', tab.view, bounds.content);
       else this.place('router', tab.view, routerShown ? bounds.content : viewBounds(size, chromeHeight(true)).content);
     }
-    if (this.overlayShown) this.place('overlay', this.overlayView, overlayBounds(this.overlayShown, size, bounds.chrome.height));
+    if (this.overlayShown) this.place('overlay', this.overlayView, overlayBounds(this.overlayShown, size, bounds.chrome.height, isRtl(this.lang())));
   }
 
   /** Gives the keyboard to `preferred` if it is still on screen, else to the active content view. */
@@ -541,9 +548,10 @@ export class AppWindow {
         : view === 'router'
           ? this.securityLabel(address)
           : (t.tls ?? (/^http:/i.test(address) ? null : this.securityLabel(address)));
+    const m = this.m();
     return {
       id: t.id,
-      title: entry.kind === 'internal' ? PAGE_TITLES[entry.page] : entry.kind === 'pdf' ? PREVIEW_TITLE : t.name,
+      title: entry.kind === 'internal' ? m.pageTitles[entry.page] : entry.kind === 'pdf' ? m.previewTitle : t.name,
       active: t.id === this.activeId,
       view,
       ...(entry.kind === 'internal' ? { page: entry.page } : {}),
@@ -623,7 +631,7 @@ export class AppWindow {
 
   newTab(page: InternalPage = 'start', section?: SettingsSection): Tab | undefined {
     if (this.tabs.length >= MAX_TABS) {
-      this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+      this.toast({ tone: 'bad', text: this.m().tooManyTabs });
       return undefined;
     }
     return this.addTab({ kind: 'internal', page, ...(section ? { section } : {}) });
@@ -846,7 +854,7 @@ export class AppWindow {
   }
 
   useFoundIp(routerId: string, ip: string): void {
-    if (!this.s.routers.updateIp(routerId, ip)) return this.toast({ tone: 'bad', text: 'That address cannot be saved' });
+    if (!this.s.routers.updateIp(routerId, ip)) return this.toast({ tone: 'bad', text: this.m().cannotSaveAddress });
     this.navigate({ routerId });
   }
 
@@ -858,7 +866,7 @@ export class AppWindow {
     let record: RouterRecord | undefined;
     if (request.routerId) {
       record = this.s.routers.get(request.routerId);
-      if (!record) return this.toast({ tone: 'bad', text: 'That router is no longer saved' });
+      if (!record) return this.toast({ tone: 'bad', text: this.m().routerNoLongerSaved });
     }
     const input = (record ? record.ip : (request.input ?? '')).trim();
     if (!input) return;
@@ -960,6 +968,7 @@ export class AppWindow {
             if (tab.id === win.activeId && win.kindOf(tab) === 'loading') win.emit('screen.onProgress', p);
           },
           cancelled: stale,
+          lang: this.lang(),
           stageFloorMs: s.test.stageFloorMs,
         },
       );
@@ -1213,13 +1222,13 @@ export class AppWindow {
         },
         mac: s.mac,
         onUnsupported: () => {
-          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: UNSUPPORTED_TEXT });
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: tab.owner.m().signInUnsupported });
         },
         onCaptcha: () => {
-          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: CAPTCHA_TEXT });
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: tab.owner.m().signInCaptcha });
         },
         onBusy: () => {
-          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: BUSY_TEXT });
+          if (seq === tab.seq && !tab.owner.disposed) tab.owner.toast({ tone: 'bad', text: tab.owner.m().signInBusy });
         },
         models: s.signInModels,
         confirm: (request) => tab.owner.confirmSignIn(tab, seq, request),
@@ -1260,11 +1269,11 @@ export class AppWindow {
       tab.banner = { ...tab.banner, signedInAutomatically: true, user: tab.session?.router.user ?? null };
       if (tab.id === this.activeId) this.emit('screen.onBanner', this.screenState().banner);
     } else if (outcome === 'failed') {
-      this.toast({ tone: 'bad', text: FAILED_TEXT });
+      this.toast({ tone: 'bad', text: this.m().signInFailed });
     } else if (outcome === 'uncertain') {
-      this.toast({ tone: 'bad', text: UNCERTAIN_TEXT });
+      this.toast({ tone: 'bad', text: this.m().signInUncertain });
     } else if (outcome === 'skipped' && why !== 'no saved sign-in') {
-      this.toast({ tone: 'bad', text: 'Saved sign-in not used — sign in manually' });
+      this.toast({ tone: 'bad', text: this.m().signInNotUsed });
     }
   }
 
@@ -1297,7 +1306,7 @@ export class AppWindow {
     if (tab && this.kindOf(tab) === 'loading') {
       return tab.pending?.fail(decision.action === 'external' ? 'blocked-public' : 'invalid-address', 'ERR_BLOCKED_BY_CLIENT');
     }
-    if (decision.action === 'external') void confirmOpenExternal(this.window, url);
+    if (decision.action === 'external') void confirmOpenExternal(this.window, url, this.lang());
   }
 
   // ---------------------------------------------------------------- overlay
@@ -1431,7 +1440,7 @@ export class AppWindow {
     const { zoomPercent } = this.s.settings.apply({ zoomPercent: delta === 0 ? 100 : current + delta * 10 });
     const open = this.overlay.kind;
     // never queue it behind a dialog or find; the open menu already shows the value
-    if (source === 'input' && (open === null || open === 'toast')) this.toast({ tone: 'ok', text: `Zoom ${zoomPercent}%` });
+    if (source === 'input' && (open === null || open === 'toast')) this.toast({ tone: 'ok', text: this.m().zoomToast(zoomPercent) });
   }
 
   fullscreen(): void {
@@ -1443,11 +1452,12 @@ export class AppWindow {
   print(): void {
     const tab = this.active();
     const kind = tab && this.kindOf(tab);
+    const m = this.m();
     this.overlay.dismiss(); // first: a toast waits behind an open menu
-    if (kind === 'pdf') return this.toast({ tone: 'ok', text: 'Use the print button at the top of the preview' });
+    if (kind === 'pdf') return this.toast({ tone: 'ok', text: m.printUsePreviewBtn });
     const wc = kind === 'router' ? this.routerContents(tab) : undefined;
-    if (!tab || !wc) return this.toast({ tone: 'bad', text: 'Open a router page to print it' });
-    if (this.tabs.length >= MAX_TABS) return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+    if (!tab || !wc) return this.toast({ tone: 'bad', text: m.printOpenRouterFirst });
+    if (this.tabs.length >= MAX_TABS) return this.toast({ tone: 'bad', text: m.tooManyTabs });
     if (this.rendering) return;
     void this.preview(tab, wc);
   }
@@ -1458,7 +1468,7 @@ export class AppWindow {
     const seq = tab.seq;
     const gone = () => tab.owner.disposed || seq !== tab.seq || wc.isDestroyed() || !tab.owner.tabs.includes(tab);
     try {
-      this.toast({ tone: 'ok', text: 'Preparing the print preview…' });
+      this.toast({ tone: 'ok', text: this.m().printPreparing });
       const wide = await isWide(wc);
       if (gone()) return;
       const options = defaultPrintOptions(paperFor(app.getLocaleCountryCode()), wide);
@@ -1467,7 +1477,7 @@ export class AppWindow {
       const file = writePreview(app.getPath('temp'), tab.name, data);
       await tab.owner.openPreview({
         ...file,
-        title: tab.name || 'Router page',
+        title: tab.name || this.m().routerPageFallback,
         options,
         sourceTab: tab,
         sourceSeq: seq,
@@ -1489,7 +1499,7 @@ export class AppWindow {
   private async openPreview(pdf: PreviewState): Promise<void> {
     if (this.tabs.length >= MAX_TABS) {
       removePreview(pdf.dir);
-      return this.toast({ tone: 'bad', text: TOO_MANY_TABS });
+      return this.toast({ tone: 'bad', text: this.m().tooManyTabs });
     }
     const s = this.s;
     let view: CompatView;
@@ -1549,23 +1559,25 @@ export class AppWindow {
 
   /** IPC: re-renders the preview PDF with updated options from the preview sidebar. */
   async previewUpdateOptions(tab: Tab, rawOptions: unknown): Promise<PreviewUpdateResult> {
+    const lang = this.lang();
+    const m = mainStrings(lang);
     const pdf = tab.pdf;
-    if (!pdf) return { ok: false, error: 'Preview is no longer open' };
+    if (!pdf) return { ok: false, error: m.previewNotOpen };
     const next = sanitizePrintOptions(rawOptions, pdf.options);
-    const parsed = parsePageRanges(next.pageRanges);
+    const parsed = parsePageRanges(next.pageRanges, undefined, lang);
     if (!parsed.ok) return { ok: false, error: parsed.error };
     const normalized: PrintOptions = { ...next, pageRanges: parsed.normalized };
 
     const sourceWc = this.livePreviewSource(pdf);
     if (!sourceWc) {
       pdf.sourceTab = undefined;
-      return { ok: false, error: 'Source router page was closed' };
+      return { ok: false, error: m.previewSourceClosed, sourceClosed: true };
     }
-    if (pdf.rendering) return { ok: false, error: 'Preview is already updating' };
+    if (pdf.rendering) return { ok: false, error: m.previewAlreadyUpdating };
     pdf.rendering = true;
     try {
       const data = await renderPdf(sourceWc, normalized, this.s.compat.caps.pdfMarginsInInches);
-      if (tab.pdf !== pdf) return { ok: false, error: 'Preview closed' };
+      if (tab.pdf !== pdf) return { ok: false, error: m.previewClosed };
       updatePreview(pdf, data);
       pdf.options = normalized;
       return {
@@ -1574,9 +1586,9 @@ export class AppWindow {
         options: { ...normalized },
       };
     } catch (e) {
-      const msg = (e as Error).message || 'Could not update preview';
+      const msg = (e as Error).message || m.previewUpdateFailed;
       this.s.log(`print preview update failed: ${msg}`);
-      return { ok: false, error: msg };
+      return { ok: false, error: m.previewUpdateFailed };
     } finally {
       pdf.rendering = false;
     }
@@ -1609,22 +1621,23 @@ export class AppWindow {
   async previewSavePdf(tab: Tab): Promise<PreviewSaveResult> {
     const pdf = tab.pdf;
     if (!pdf || this.disposed || this.window.isDestroyed()) return { saved: false, canceled: true };
+    const m = this.m();
     const defaultName = path.basename(pdf.file) || previewName(pdf.title);
     const defaultPath = path.join(app.getPath('downloads'), defaultName);
     const r = await dialog.showSaveDialog(this.window, {
-      title: 'Save PDF',
+      title: m.savePdfTitle,
       defaultPath,
-      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+      filters: [{ name: m.savePdfFilter, extensions: ['pdf'] }],
     });
     if (r.canceled || !r.filePath) return { saved: false, canceled: true };
     try {
       fs.copyFileSync(pdf.file, r.filePath);
-      this.toast({ tone: 'ok', text: `Saved ${path.basename(r.filePath)}` });
+      this.toast({ tone: 'ok', text: m.savePdfOk(path.basename(r.filePath)) });
       return { saved: true };
     } catch (e) {
       const msg = (e as Error).message;
       this.s.log(`save pdf failed: ${msg}`);
-      this.toast({ tone: 'bad', text: 'Could not save the PDF' });
+      this.toast({ tone: 'bad', text: m.savePdfFailed });
       return { saved: false, error: msg };
     }
   }
@@ -1637,13 +1650,14 @@ export class AppWindow {
   private printWithDialog(wc: WebContents, options: WebContentsPrintOptions = {}): void {
     const failed = (why: string) => {
       this.s.log(`print failed: ${why}`);
-      if (!this.disposed) this.toast({ tone: 'bad', text: 'Printing failed — check the printer' });
+      if (!this.disposed) this.toast({ tone: 'bad', text: this.m().printFailed });
     };
     this.window.focus(); // the dialog takes the foreground from the focused window
     wc.focus();
+    const m = this.m();
     this.toast({
       tone: 'ok',
-      text: this.s.compat.caps.webContentsView ? 'Opening the print window…' : 'Print window opening — see the taskbar',
+      text: this.s.compat.caps.webContentsView ? m.printOpening : m.printOpeningTaskbar,
     });
     this.s.log('print: asked for the print dialog');
     try {
@@ -1675,8 +1689,8 @@ export class AppWindow {
 
   clearBrowsingData(): void {
     void this.host.clearBrowsingData().then(
-      () => this.toast({ tone: 'ok', text: 'Browsing data cleared' }),
-      () => this.toast({ tone: 'bad', text: 'Could not clear browsing data' }),
+      () => this.toast({ tone: 'ok', text: this.m().browsingDataCleared }),
+      () => this.toast({ tone: 'bad', text: this.m().browsingDataClearFailed }),
     );
   }
 
@@ -1691,6 +1705,9 @@ export class AppWindow {
         t.view.webContents.send('rp-preview:theme', theme);
       }
     }
+    // refresh tab titles (localized internal pages) and RTL-sensitive overlay bounds (find bar)
+    this.pushTabs();
+    this.layout();
     this.emit('settings.onChange', this.s.settings.get());
   }
 

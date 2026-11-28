@@ -24,12 +24,13 @@ import { AppWindow, MAX_TABS, type OpenRequest, type Tab, type WindowHost, type 
 import { replay } from './replay';
 import { dragAction, resolveDrop, tearOffPosition, type DropCandidate } from './tab-drag';
 import { DragPreview } from './drag-preview';
+import { mainStrings } from './strings-main';
+import { isRtl } from '../../shared/locale';
 import type { Services } from './services';
 
 const POLL_MS = 10_000;
 const CHECK_TIMEOUT_MS = 2500;
 export const MAX_WINDOWS = 8;
-const TOO_MANY_WINDOWS = 'Too many windows are open';
 
 type Handler = (w: AppWindow, args: unknown[]) => unknown;
 
@@ -104,7 +105,7 @@ export class WindowManager implements WindowHost {
     if (this.windows.size >= MAX_WINDOWS) {
       // refused, and said so where the user is: never open the request in some other window
       const current = this.byRecency()[0]!;
-      current.toast({ tone: 'bad', text: TOO_MANY_WINDOWS });
+      current.toast({ tone: 'bad', text: mainStrings(this.s.settings.resolvedLanguage()).tooManyWindows });
       return current;
     }
     const id = this.nextId++;
@@ -147,7 +148,8 @@ export class WindowManager implements WindowHost {
     this.dragPreview.follow(source, { title: tab.title, icon }, () => {
       if (source.window.isDestroyed()) return null;
       const cursor = this.cursor();
-      const drop = resolveDrop(cursor, this.dropCandidates(source));
+      const rtl = isRtl(this.s.settings.resolvedLanguage());
+      const drop = resolveDrop(cursor, this.dropCandidates(source), rtl);
       const action = dragAction(drop, source, source.tabCount, source.window.isFullScreen());
       return { cursor, action };
     });
@@ -164,23 +166,26 @@ export class WindowManager implements WindowHost {
   async detachTab(source: AppWindow, tabId: string): Promise<void> {
     if (this.dragPreview.owner === source) this.dragPreview.hide();
     if (!source.canRelease(tabId)) return;
+    const lang = this.s.settings.resolvedLanguage();
+    const m = mainStrings(lang);
+    const rtl = isRtl(lang);
     const cursor = this.cursor();
-    const drop = resolveDrop(cursor, this.dropCandidates(source));
+    const drop = resolveDrop(cursor, this.dropCandidates(source), rtl);
     if (drop.kind === 'strip') {
       if (drop.window === source) return source.moveTab(tabId, drop.index);
-      if (drop.window.tabCount >= MAX_TABS) return drop.window.toast({ tone: 'bad', text: 'Too many tabs are open' });
+      if (drop.window.tabCount >= MAX_TABS) return drop.window.toast({ tone: 'bad', text: m.tooManyTabs });
       return this.transferTab(source, tabId, drop.window, drop.index);
     }
     const win = source.window;
     const size = win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds();
-    const position = tearOffPosition(cursor, size, screen.getDisplayNearestPoint(cursor).workArea);
+    const position = tearOffPosition(cursor, size, screen.getDisplayNearestPoint(cursor).workArea, rtl);
     if (source.tabCount === 1) {
       if (win.isFullScreen()) return;
       if (win.isMaximized()) win.unmaximize();
       win.setPosition(position.x, position.y);
       return;
     }
-    if (this.windows.size >= MAX_WINDOWS) return source.toast({ tone: 'bad', text: TOO_MANY_WINDOWS });
+    if (this.windows.size >= MAX_WINDOWS) return source.toast({ tone: 'bad', text: m.tooManyWindows });
     const target = this.createWindow({ bounds: { ...position, width: size.width, height: size.height } });
     return this.transferTab(source, tabId, target, 0);
   }
@@ -237,7 +242,7 @@ export class WindowManager implements WindowHost {
     const w = this.windowFor(webContentsId);
     if (w) return w.onBlockedNavigation(webContentsId, url, decision);
     // a popup of a router page
-    if (decision.action === 'external') void confirmOpenExternal(this.all()[0]?.window, url);
+    if (decision.action === 'external') void confirmOpenExternal(this.all()[0]?.window, url, this.s.settings.resolvedLanguage());
   }
 
   // ---------------------------------------------------------------- reachability

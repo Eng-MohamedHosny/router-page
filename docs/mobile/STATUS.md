@@ -98,3 +98,14 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - M2 screens A (start/topbar/tabs/routers/addedit/loading/splash/icon, owns `ui/components`). Thread `thread:delegated-task:command%3Amcp%3Adcd3425a-617b-4afb-8fd1-9a8d647388f5%3Adelegate-task%3A0611d24b-eb26-4e91-85b7-815a86172ca6`.
   - M2 screens B (onboarding/errors/sheets/settings/dialogs). Thread `thread:delegated-task:command%3Amcp%3Adcd3425a-617b-4afb-8fd1-9a8d647388f5%3Adelegate-task%3A790c7005-2a48-4741-b336-4788bfca3510`.
 - **Next:** wiring the stateless screens into real navigation (Sonnet, after 22:40), after M3-wire merges.
+
+## Round 4 (2026-11-28)
+- **Overnight, ~07:42:** a restart cancelled 3 Neon tasks.
+  - M3-wire was almost done. I committed its last changes (`320beba`; JVM gate 330/330, release APK 1.79 MB) and merged it (`9fc1bea`).
+  - It includes the debug saved-routers UI and `docs/mobile/signin-manual-test.md`.
+  - The emulator sign-in tests (`SignInFlowTest`) are being run by me now.
+- **M2 screens A** had made little progress (the icon + images, WIP `f786220` on `t3/58a47292`). Restarted on Sonnet. Thread `thread:delegated-task:command%3Amcp%3A966412b7-395b-431f-ba72-c2e36dc606e0%3Adelegate-task%3Ab3951e05-fa27-4f59-9a49-54119630e946`.
+- **M2 screens B** (Neon) restarted by itself and is running.
+- **Owner rules added to HANDOFF:**
+  - exact numbers from the board source (1 px = 1 dp);
+  - the Arabic rows = the dark-mode style reference only.

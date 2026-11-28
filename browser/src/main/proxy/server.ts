@@ -442,7 +442,9 @@ class Proxy {
       if (short) report(`short body: expected ${Number.isNaN(declared) ? 'more' : declared} got ${received}`);
       // a 200 with nothing at all is not a page: dropping it gives an honest error instead of a blank one
       // (the headers are not on the wire yet, they leave with the first byte)
-      if (short && received === 0 && up.statusCode === 200) res.destroy();
+      // a cut-off download (e.g. a config backup) must fail visibly, never save as if complete
+      const attachment = /^\s*attachment/i.test(String(up.headers['content-disposition'] ?? ''));
+      if (short && (attachment || (received === 0 && up.statusCode === 200))) res.destroy();
       else res.end();
     };
     up.on('data', (chunk: Buffer) => {

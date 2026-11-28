@@ -46,30 +46,39 @@ export function errorScreen(c: Ctx): Node[] {
     runScan(c);
     c.render();
   };
-  const tips = [
+  // the router was reached: power, network and address advice would be wrong
+  const broken = e.code === 'bad-response';
+  const openHttps = () => bridge.nav.open(`https://${r.ip.includes(':') ? `[${r.ip}]` : r.ip}`);
+  const copyReport = () => { void bridge.diagnostics.copyReport().then(() => bridge.overlay.toast({ tone: 'ok', text: S.tReportCopied })); };
+  const tips: { n: string; title: string; text: string; btn?: string; primary?: boolean; act?: () => void }[] = broken ? [
+    { n: '1', title: S.badTip1Title, text: S.badTip1Text },
+    { n: '2', title: S.badTip2Title, text: S.badTip2Text(r.ip), btn: S.badTip2Btn, act: openHttps },
+    { n: '3', title: S.badTip3Title, text: S.badTip3Text, btn: S.copyReport, act: copyReport },
+  ] : [
     { n: '1', title: S.tip1Title, text: S.tip1Text },
     { n: '2', title: S.tip2Title, text: S.tip2Text(e.network.wifiName, e.network.subnet, r.ip) },
     { n: '3', ...tip3, act: onTip3 },
   ];
+  const busy = !broken && ui.scan === 'busy';
   const editRouter = () => bridge.overlay.open(r.id ? { kind: 'routerDialog', routerId: r.id } : { kind: 'routerDialog', routerId: null, prefill: { ip: r.ip } });
   return [h('div', { class: 'error', 'data-scroll': 'error' },
     h('div', { class: 'err-card glass', role: 'alert' },
       h('div', { class: 'err-art' }, h('img', { src: iconSrc(r.icon), alt: '' }), h('span', { class: 'err-x' }, icon('close', 16, 3))),
-      h('h1', null, S.cantReach(r.name)),
+      h('h1', null, broken ? S.badTitle(r.name) : S.cantReach(r.name)),
       h('p', { class: 'lead' }, lead),
-      h('div', { class: 'tips' }, tips.map((t: any) =>
+      h('div', { class: 'tips' }, tips.map((t) =>
         h('div', { class: ['tip', t.n === '3' && found && 'found'] },
           h('span', { class: 'n' }, t.n),
           h('span', { class: 't' }, h('b', null, t.title), h('span', null, t.text)),
-          t.btn ? h('button', { class: ['tip-btn', t.primary && 'primary'], onClick: t.act, 'aria-busy': ui.scan === 'busy' ? 'true' : null },
-            ui.scan === 'busy' && !found ? icon('spinner', 13, 3, { class: 'spin' }) : null, t.btn) : null))),
+          t.btn ? h('button', { class: ['tip-btn', t.primary && 'primary'], onClick: t.act, 'aria-busy': busy ? 'true' : null },
+            busy && !found ? icon('spinner', 13, 3, { class: 'spin' }) : null, t.btn) : null))),
       h('div', { class: 'err-actions' },
         h('button', { class: 'btn-primary', onClick: () => bridge.nav.reload() }, icon('reload', 15, 2.4), S.tryAgain),
         h('button', { class: 'btn-secondary', onClick: editRouter }, S.editRouter),
         h('span', { class: 'grow' }),
         h('button', { class: 'details-btn', 'aria-expanded': String(!!ui.details), onClick: () => { ui.details = !ui.details; c.render(); } }, ui.details ? S.hideDetails : S.details)),
       ui.details ? h('div', { class: 'tech' },
-        S.techLine1(e.technical.error, r.ip, e.technical.portsTried, e.waitedSeconds), h('br'),
+        broken ? S.techLineBad(e.technical.error, r.ip, e.waitedSeconds) : S.techLine1(e.technical.error, r.ip, e.technical.portsTried, e.waitedSeconds), h('br'),
         S.techLine2(e.network.pcIp, e.network.wifiName, e.network.gateway),
         e.technical.tlsAttempts.length ? [h('br'), `Tried: ${e.technical.tlsAttempts.join(', ')}`] : null) : null))];
 }

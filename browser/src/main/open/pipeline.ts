@@ -9,7 +9,7 @@ import { reach as realReach, unreachableCode, type Ports, type Reach } from '../
 import { tlsLabel } from '../net/format';
 import { LadderError, OldCertificateError, RUNGS, type RungAttempt, type UpstreamInfo } from '../tls-ladder';
 import type { Binding } from '../signin/policy';
-import { candidatePorts, chooseUrl, type Target } from './target';
+import { candidatePorts, chooseUrl, urlFor, type Target } from './target';
 
 export type StageId = OpenProgress['stages'][number]['id'];
 export type StageState = OpenProgress['stages'][number]['state'];
@@ -175,8 +175,15 @@ export async function runOpen(spec: OpenSpec, deps: PipelineDeps): Promise<OpenR
 
     // ---- 3. signin ----------------------------------------------------------------------------
     begin('signin');
-    const first = await deps.load(url);
+    let first = await deps.load(url);
     check();
+    // the router answered over http but its page arrived broken: try its https side once
+    if (!first.ok && first.code === 'bad-response' && url.startsWith('http:') && negotiated && httpsPort !== undefined) {
+      const secure = await deps.load(urlFor(spec.target, 'https', httpsPort));
+      check();
+      // when both fail, say what is true: the router was reached and its answer was broken
+      first = secure.ok ? secure : { ...first, error: `${first.error}; https: ${secure.error}` };
+    }
     if (!first.ok) return await fail(first.code ?? 'unreachable', first.error ?? 'load failed');
     const signedIn = await deps.signIn();
     check();
@@ -205,5 +212,13 @@ export function codeForNetError(error: string, tlsFailed: boolean): OpenErrorCod
   if (/CONNECTION_REFUSED/.test(error)) return 'refused';
   if (/TIMED_OUT/.test(error)) return 'timeout';
   if (tlsFailed || /SSL|CERT/.test(error)) return 'tls-failed';
+  // the router was reached: what it sent back is the problem
+  if (/CONTENT_LENGTH_MISMATCH|CHUNKED_ENCODING|EMPTY_RESPONSE|INVALID_(HTTP_)?RESPONSE|RESPONSE_HEADERS_/.test(error)) return 'bad-response';
   return 'unreachable';
+}
+
+/** The X-RouterPage-Reason of an error response from our own proxy -> what the error screen says. */
+export function codeForProxyReason(reason: string): OpenErrorCode {
+  if (reason === 'upstream-error') return 'unreachable';
+  return reason === 'bad-upstream-response' ? 'bad-response' : 'blocked-public';
 }

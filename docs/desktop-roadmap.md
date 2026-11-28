@@ -49,6 +49,7 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
 ### A. Tester feedback (top priority, starts when the owner brings it)
 - [ ] Collect colleagues' reports: router model, ISP, page opened?, auto sign-in?, `selftest.log`.
 - [ ] Fix per-router issues. Add sign-in models for common Egyptian ISP routers if the generic one fails on them (e.g. ZTE H108N/H188A, Huawei HG630/HG8245/DG8045, TP-Link VN020).
+  - [ ] **ZTE ZXHN H168N** (tester, 2026-11-28): http://192.168.1.1 never opens, wrong "Can't reach" screen, `net error -354` (ERR_CONTENT_LENGTH_MISMATCH, short body). Fix merged (WS8, Round 6): lenient http-forward, https fallback, "page arrived broken" screen. Waiting for the tester to confirm on a new build.
 
 ### B. Owner decisions still open (ask, don't assume)
 - [ ] Auto-logout on tab/app close for single-session routers such as ZyXEL (avoids "already in use").

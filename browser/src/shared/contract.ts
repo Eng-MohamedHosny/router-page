@@ -202,7 +202,7 @@ export interface OpenProgress {
   stages: { id: 'find' | 'tls' | 'signin' | 'page'; label: string; state: 'pending' | 'running' | 'done' | 'failed' }[];
 }
 
-export type OpenErrorCode = 'timeout' | 'refused' | 'tls-failed' | 'unreachable' | 'blocked-public' | 'invalid-address';
+export type OpenErrorCode = 'timeout' | 'refused' | 'tls-failed' | 'unreachable' | 'blocked-public' | 'invalid-address' | 'bad-response';
 
 /** What the error screen renders (HANDOFF §4 Error page). */
 export interface OpenError {

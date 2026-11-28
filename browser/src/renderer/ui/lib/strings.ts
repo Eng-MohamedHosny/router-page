@@ -68,6 +68,7 @@ export const S = {
   // error
   cantReach: (name: string) => `Can't reach ${name}`,
   didntAnswer: (ip: string, s: number) => `${ip} didn't answer. Router Page waited ${s} seconds.`,
+  badTitle: (name: string) => `${name} answered, but its page arrived broken`,
   errLead: {
     timeout: (ip: string, s: number) => `${ip} didn't answer. Router Page waited ${s} seconds.`,
     refused: (ip: string) => `${ip} refused the connection.`,
@@ -75,7 +76,15 @@ export const S = {
     unreachable: (ip: string) => `${ip} can't be reached from this PC's network.`,
     'blocked-public': (ip: string) => `${ip} is a public address. Router Page only opens local routers.`,
     'invalid-address': (ip: string) => `“${ip}” doesn't look like a router address.`,
+    'bad-response': (ip: string) => `${ip} is on your network and replied, but what it sent was cut short or garbled.`,
   },
+  badTip1Title: 'Try again',
+  badTip1Text: 'A second try often brings the whole page.',
+  badTip2Title: 'Open the https address',
+  badTip2Text: (ip: string) => `Some routers only send complete pages at https://${ip}.`,
+  badTip2Btn: 'Open https',
+  badTip3Title: 'Report it',
+  badTip3Text: 'The report has no passwords. Send it with your router’s model.',
   tip1Title: 'Is it switched on?',
   tip1Text: 'Check that its power light is on and not blinking red.',
   tip2Title: 'Are you on the same network?',
@@ -95,6 +104,7 @@ export const S = {
   details: 'Details',
   hideDetails: 'Hide details',
   techLine1: (err: string, ip: string, ports: number[], s: number) => `${err} · no reply from ${ip} on ports ${ports.join(' and ')} after ${s} s`,
+  techLineBad: (err: string, ip: string, s: number) => `${err} · ${ip} answered, but the response was broken (after ${s} s)`,
   techLine2: (pc: string | null, wifi: string | null, gw: string | null) => `This PC: ${pc ?? 'unknown'} · ${wifi ? `Wi-Fi “${wifi}”` : 'wired'} · gateway ${gw ?? 'unknown'} answers`,
   // settings
   settingsTitle: 'Settings',

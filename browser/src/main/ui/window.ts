@@ -32,7 +32,8 @@ import { connectWithLadder, LadderError, RUNGS, type UpstreamInfo } from '../tls
 import { confirmOpenExternal } from '../security';
 import type { NavigationDecision } from '../net-policy';
 import { tlsLabel } from '../net/format';
-import { codeForNetError, runOpen, type LoadResult } from '../open/pipeline';
+import { codeForNetError, codeForProxyReason, runOpen, type LoadResult } from '../open/pipeline';
+import { netErrorText } from '../net/net-errors';
 import { parseTarget, recentAddress, type Target } from '../open/target';
 import { BUSY_TEXT, CAPTCHA_TEXT, FAILED_TEXT, UNCERTAIN_TEXT, UNSUPPORTED_TEXT, SignInSession, type AuthChallenge, type ConfirmRequest, type SignInOutcome } from '../signin/session';
 import { electronLoginPage } from '../signin/electron-page';
@@ -1093,12 +1094,15 @@ export class AppWindow {
       const onCommit = () => (committed = true);
       const onFinish = () => {
         if (!committed) return;
-        // our proxy's own refusals arrive as small error responses, not as network errors
-        if (reason) return fail(`Router Page proxy: ${reason}`, wc.getURL(), reason === 'upstream-error' ? 'unreachable' : 'blocked-public');
+        if (reason) return failByProxy(wc.getURL());
         finish({ ok: true, url: wc.getURL() });
       };
+      // our proxy's own refusals arrive as small error responses (Chromium may also call those a failed load)
+      const failByProxy = (failedUrl: string) => fail(`Router Page proxy: ${reason}`, failedUrl, codeForProxyReason(reason!));
       const onFail = (_e: Event, code: number, desc: string, failedUrl: string, isMainFrame: boolean) => {
-        if (isMainFrame && code !== -3 /* ERR_ABORTED: replaced by another navigation */) fail(desc || `net error ${code}`, failedUrl || url);
+        if (!isMainFrame || code === -3 /* ERR_ABORTED: replaced by another navigation */) return;
+        if (reason) return failByProxy(failedUrl || url);
+        fail(netErrorText(code, desc), failedUrl || url);
       };
       const onGone = () => finish({ ok: false, url, error: 'the page process stopped' });
       const arm = () => {
@@ -1334,6 +1338,7 @@ export class AppWindow {
         os: `${os.type()} ${os.release()} ${process.arch}`,
         attempts: d?.attempts.map((a) => `rung ${a.rung} ${RUNGS[a.rung].label}: ${a.ok ? 'ok' : a.error} (${a.ms} ms)`),
         error: d?.error ?? this.screenState().error?.technical.error,
+        note: d?.note,
       }),
     );
   }

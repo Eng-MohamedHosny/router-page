@@ -24,6 +24,8 @@ export interface HostDiagnostics {
   handshakeMs?: number;
   attempts: RungAttempt[];
   error?: string;
+  /** the last oddity of a router that was still reached (short or broken response); not a failure */
+  note?: string;
   /** How the most recent connection was carried. */
   mode: 'tls-mitm' | 'raw-tunnel' | 'http-forward' | 'public-tunnel' | 'blocked';
   updatedAt: number;
@@ -99,6 +101,11 @@ export class DiagnosticsStore extends EventEmitter {
       error,
       updatedAt: Date.now(),
     });
+  }
+
+  recordNote(host: string, port: number, note: string): void {
+    const prev = this.get(host, port);
+    if (prev) this.put({ ...prev, note, updatedAt: Date.now() });
   }
 
   private put(entry: HostDiagnostics): void {

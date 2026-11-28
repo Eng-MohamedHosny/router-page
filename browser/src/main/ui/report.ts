@@ -21,7 +21,7 @@ function safeAddress(address: string | null): string {
 
 export function buildReport(
   d: DiagnosticsInfo,
-  extra: { electron: string; chromium: string; os: string; attempts?: string[]; error?: string },
+  extra: { electron: string; chromium: string; os: string; attempts?: string[]; error?: string; note?: string },
 ): string {
   const c = d.connection;
   const lines = [
@@ -36,6 +36,7 @@ export function buildReport(
     `network: subnet ${d.network.subnet ?? '-'}, gateway ${d.network.gateway ?? '-'}, ${d.network.wifiName ? 'Wi-Fi' : 'wired or unknown'}`,
     ...(extra.attempts ?? []).map((a) => `attempt: ${a}`),
     extra.error ? `error: ${extra.error}` : '',
+    extra.note ? `note: ${extra.note}` : '',
   ];
   return maskAddresses(lines.filter(Boolean).join('\n')) + '\n';
 }

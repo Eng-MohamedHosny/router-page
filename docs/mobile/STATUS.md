@@ -115,3 +115,6 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - The password-leak test (z1) PASSES.
   - Fix delegated to Neon: thread `thread:delegated-task:command%3Amcp%3A966412b7-395b-431f-ba72-c2e36dc606e0%3Adelegate-task%3A98e58aa6-de1d-4b99-b6fc-7289dea53b5e`.
   - No APK for the owner until this passes.
+- **M2 screens B merged** (`6278f18`): onboarding (6 steps), 9 error variants (mapped from the proxy codes), the ⋮ menu/diagnostics/find sheets, Settings/Appearance/Security/About, dialogs + empty states; 56 snapshots. 387/387 JVM tests.
+  - I checked errors_cant_reach (light) and onboarding welcome (dark): they match.
+  - **Polish later:** some body text looks too tightly tracked (word gaps narrow); check the letter-spacing on body styles.

@@ -5,7 +5,11 @@ Start here in a fresh chat: read `docs/ORCHESTRATION.md` and this file (and only
 Scope: `mobile-app/` and `docs/mobile/` only. Desktop (`browser/`, desktop docs) belongs to another orchestrator in the same checkout.
 
 ## Now (in flight)
-- Nothing running. The previous mobile chat (~790k tokens) and its two Sonnet sub-agents died at the 5-hour limit. **Do not resume** them (cache-miss cost):
+- **Running (owner OK'd the plan 2026-11-28 ~21:45):**
+  - P-3D finish (Sonnet, new worktree, merges `t3/ab74dc9c`): `thread:delegated-task:command%3Amcp%3A65a0cbf1-127f-405e-b2e2-b0cc57857420%3Adelegate-task%3A1d7955ff-e8bc-4a30-8691-1ef1bd7eed8e`
+  - ZTE plan debate sent to the mobile Neon debate thread; delegate the fix to Neon after AGREED.
+  - P-UX finish starts after P-3D merges.
+- The previous mobile chat (~790k tokens) and its two Sonnet sub-agents died at the 5-hour limit. **Do not resume** them (cache-miss cost):
   - old orchestrator `thread:mcp:9329bfce-9bef-4f2d-9065-a2b9af4f3e7c:390ca6b2-e400-469d-b629-4f1d54c42d0f:1`
   - P-3D `thread:delegated-task:command%3Amcp%3A7e9ac1aa-37b6-4085-985b-5d86ca2dbe37%3Adelegate-task%3Ad8038c36-257f-42ca-abad-986a187ad9cc`
   - P-UX `thread:delegated-task:command%3Amcp%3A7e9ac1aa-37b6-4085-985b-5d86ca2dbe37%3Adelegate-task%3A5101a207-0f8d-48a4-ba29-fa3b203df0fb`

@@ -148,3 +148,4 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
   - P-3D got no work done; it will be re-delegated after the reset.
   - The auth-gate proxy side was at its final gate. I reviewed it (AuthGate + GatedMitmRelay; a Basic/Digest-only strip, canonical host, coupled close), ran the gate (501/501) and merged it (`71b2a4c`).
 - **Sonnet's consolidation run crashed** (process exit). WIP saved as `c3dbd53`. It was resumed, with an extra task: wire the §18 call sites in the new session core.
+- **Consolidation merged** (`0b89148`): `session/` core, proxy TLS info (no second handshake), the §18 call sites wired, AuthGateFlowTest 5/5, SignInFlowTest 11/11. Gate: 512/512. **Owner rule (2026-11-28): all UI work → Sonnet; non-UI work → Neon.**

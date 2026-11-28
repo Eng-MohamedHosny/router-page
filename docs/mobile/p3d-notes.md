@@ -35,3 +35,26 @@ Main = `d67ac58`, built fresh. Total PSS in MB (KB / 1024); swap PSS not include
 - Startup on the emulator: a blank frame for about 1-1.5 s between the system splash and the glass card, with `Choreographer: Skipped frames`.
   In 1 of 2 normal-speed recordings the router-in-card and flight phase never showed (card, then start page).
   With animator scale x5 the whole sequence is correct. Main's splash was not recorded, and no real phone was tried.
+
+## P-3D polish (WIP, cut off by a PC shutdown, 2026-11-28)
+Done:
+- Still picture when low-RAM device, `totalMem` under 3 GiB, or no WebGL (`Router3DSupport.useStill`, `Router3DSupportTest`).
+  Debug only, to force it: `adb shell setprop log.tag.RpStill3D VERBOSE`, then restart the app.
+- RAM trim: model textures decoded at 512 px max (`pace.js`). Pixel ratio was already capped at 1.5; antialias kept.
+  The WebView is still destroyed 400 ms after the last slot goes (`Router3DViewTest`).
+- Splash: glass pane and name from the first frame; start page and WebView are made after it; the clock then
+  advances at most 50 ms per frame, so the flight cannot be skipped. The poster stands in until WebGL draws,
+  then fades out (150 ms). No `AppActivity` or theme change needed.
+- Targeted tests 88/88 (before a last first-frame letter-spacing tweak; DF + hand-off tests passed again after it).
+  Debug and release builds pass. New snapshots `m1b_splash_df_first_frame_*`.
+
+Verified on Revyl (2026-11-28, cloud Android emulator, 1080x2400, 8 GB, software GL; build `p3d-polish-262e345-debug`):
+- Splash DF at normal speed (`p3d/splash-df-revyl.mp4`), 3 recordings (fresh install): the glass card is on screen from the first app frame
+  (no blank gap after the system splash), the router lands into the card in 3/3, then onboarding. On this slow
+  emulator the blob phase runs ~3 s because of the 50 ms step cap; that is the intended trade (no skipped flight).
+- Start page: drag rotates the 3D router both ways, smooth; 512 px textures look unchanged.
+- RAM: `revyl device perf` reports only the app's main process RSS (~275 MB on this emulator for both
+  `p3d-before-release` and `p3d-polish-262e345-release`); the WebView renderer, where the textures live, is not
+  visible there. The PSS before/after must be measured with `dumpsys meminfo` on a real phone or a local emulator.
+- Still-picture path is covered by `Router3DSupportTest`; not exercised on Revyl (no adb setprop there).
+- Seen, not in scope: the start field's placeholder is cut off ("Enter the IP of your router — e.g"), on main too.

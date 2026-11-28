@@ -2,9 +2,12 @@ package io.github.engmohamedhosny.routerpage.ui.components
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,15 +27,36 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import io.github.engmohamedhosny.routerpage.BuildConfig
 import io.github.engmohamedhosny.routerpage.RpLog
 import io.github.engmohamedhosny.routerpage.web.HardenedWebView
 import io.github.engmohamedhosny.routerpage.web.RouterWebView
 
-/** Whether this phone can show the 3D router at all. */
+/** Whether this phone shows the 3D router, or a still picture of a router in its place. */
 object Router3DSupport {
     /** Set for the rest of the process when the page finds no WebGL, or keeps failing. */
     var unavailable by mutableStateOf(false)
         internal set
+
+    /** The 3D router costs about 130 MB: phones with less than this keep that for the router pages. */
+    internal const val MIN_TOTAL_MEMORY = 3L shl 30
+
+    /**
+     * Debug builds only, to see the still path on any phone:
+     * `adb shell setprop log.tag.RpStill3D VERBOSE`, then restart the app.
+     */
+    private const val FORCE_STILL_TAG = "RpStill3D"
+
+    /** @param totalMemory the phone's memory in bytes (`MemoryInfo.totalMem`), 0 when not known */
+    internal fun useStill(lowRamDevice: Boolean, totalMemory: Long, noWebGl: Boolean, forced: Boolean): Boolean =
+        forced || lowRamDevice || noWebGl || totalMemory in 1 until MIN_TOTAL_MEMORY
+
+    internal fun totalMemory(context: Context): Long {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return 0
+        return ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem
+    }
+
+    internal fun stillForced(): Boolean = BuildConfig.DEBUG && Log.isLoggable(FORCE_STILL_TAG, Log.VERBOSE)
 }
 
 /** What the page is loaded with; another value loads it again. */

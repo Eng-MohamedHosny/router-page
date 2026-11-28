@@ -50,9 +50,13 @@ describe('compat: capability detection', () => {
     expect(detectCapabilities(modernElectron(), { electron: '42.11.18' }).willFrameNavigate).toBe(true);
     expect(detectCapabilities(legacyElectron(), { electron: '22.3.27' }).willFrameNavigate).toBe(false);
     expect(detectCapabilities(legacyElectron(), { electron: '25.0.0' }).willFrameNavigate).toBe(true);
-    // the print preview needs a working PDF viewer: Legacy keeps the system print dialog
+    // bundled PDF.js print preview works on both channels (even with disable-site-isolation-trials)
     expect(detectCapabilities(modernElectron(), { electron: '42.11.18' }).pdfPreview).toBe(true);
-    expect(detectCapabilities(legacyElectron(), { electron: '22.3.27' }).pdfPreview).toBe(false);
+    expect(detectCapabilities(legacyElectron(), { electron: '22.3.27' }).pdfPreview).toBe(true);
+    // printToPDF margins switched to inches in Electron 24
+    expect(detectCapabilities(modernElectron(), { electron: '42.11.18' }).pdfMarginsInInches).toBe(true);
+    expect(detectCapabilities(legacyElectron(), { electron: '22.3.27' }).pdfMarginsInInches).toBe(false);
+    expect(detectCapabilities(legacyElectron(), { electron: '24.0.0' }).pdfMarginsInInches).toBe(true);
   });
   it('throws a clear error when neither view class exists', () => {
     expect(() => createCompat({}, { electron: '42.0.0' })).toThrow(/Neither WebContentsView nor BrowserView/);

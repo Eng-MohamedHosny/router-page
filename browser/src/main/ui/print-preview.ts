@@ -1,17 +1,37 @@
 /**
- * "Print…" on a router page: the page is rendered to a PDF and shown in a "Print preview" tab by Chromium's own
- * PDF viewer, which has the print and download buttons. This module is the part without a window: paper,
- * rendering, and the temporary file (which holds what was on the router page, so it never outlives its tab).
+ * "Print…" on a router page: the page is rendered to a PDF via `webContents.printToPDF` and shown in
+ * a "Print preview" tab rendered onto canvases by our bundled PDF.js viewer. This module is the
+ * main-process part without a window: measuring initial orientation, rendering PDFs with mapped
+ * options, and managing the temporary file's lifetime (never outlives its tab).
  */
-import type { WebContents } from 'electron';
+import type { PrintToPDFOptions, WebContents } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  defaultPrintOptions,
+  paperFor,
+  parsePageRanges,
+  sanitizePrintOptions,
+  toPrintToPdfOptions,
+  toWebContentsPrintOptions,
+  type MarginPreset,
+  type Orientation,
+  type Paper,
+  type PrintOptions,
+} from '../../shared/print-preview';
 
-export type Paper = 'A4' | 'Letter';
-
-/** Where Letter is the everyday paper; everywhere else it is A4. */
-const LETTER = new Set(['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'PA', 'SV', 'CR', 'DO', 'PR']);
-export const paperFor = (country: string): Paper => (LETTER.has(country.toUpperCase()) ? 'Letter' : 'A4');
+export {
+  defaultPrintOptions,
+  paperFor,
+  parsePageRanges,
+  sanitizePrintOptions,
+  toPrintToPdfOptions,
+  toWebContentsPrintOptions,
+  type MarginPreset,
+  type Orientation,
+  type Paper,
+  type PrintOptions,
+};
 
 const RENDER_TIMEOUT_MS = 20_000;
 const MEASURE_TIMEOUT_MS = 2_000;
@@ -28,7 +48,7 @@ function within<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
 }
 
 /** Is the page, as laid out now, wider than it is tall? Unknown (a page that does not answer) = portrait. */
-async function isWide(wc: WebContents): Promise<boolean> {
+export async function isWide(wc: WebContents): Promise<boolean> {
   const code = '[document.documentElement.scrollWidth, document.documentElement.scrollHeight]';
   try {
     const [width, height] = (await within(wc.executeJavaScript(code), MEASURE_TIMEOUT_MS, 'measuring the page')) as number[];
@@ -38,14 +58,14 @@ async function isWide(wc: WebContents): Promise<boolean> {
   }
 }
 
-export async function renderPdf(wc: WebContents, paper: Paper): Promise<Buffer> {
-  const landscape = await isWide(wc);
-  const data = await within(wc.printToPDF({ printBackground: true, landscape, pageSize: paper }), RENDER_TIMEOUT_MS, 'rendering the PDF');
+export async function renderPdf(wc: WebContents, opts: PrintOptions, marginsInInches: boolean): Promise<Buffer> {
+  const pdfOpts = toPrintToPdfOptions(opts, marginsInInches) as unknown as PrintToPDFOptions;
+  const data = await within(wc.printToPDF(pdfOpts), RENDER_TIMEOUT_MS, 'rendering the PDF');
   if (!data.length) throw new Error('the PDF came out empty');
   return data;
 }
 
-/** The name the viewer's download button offers: "<router> 2026-11-26.pdf", safe on Windows. */
+/** The name Save PDF offers: "<router> 2026-11-26.pdf", safe on Windows. */
 export function previewName(title: string, now: Date = new Date()): string {
   const clean = title.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '');
   const two = (n: number) => String(n).padStart(2, '0');
@@ -69,6 +89,11 @@ export function writePreview(tempRoot: string, title: string, data: Buffer, pid:
     throw e;
   }
   return { dir, file };
+}
+
+/** Replaces the bytes of an already-created preview file (e.g. after changing print options). */
+export function updatePreview(preview: PreviewFile, data: Buffer): void {
+  fs.writeFileSync(preview.file, data);
 }
 
 export function removePreview(dir: string): void {

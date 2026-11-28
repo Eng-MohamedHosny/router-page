@@ -6,7 +6,7 @@
 import { app, clipboard, ipcMain, nativeTheme, screen, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import type { FoundRouter, RouterStatus, UiRole } from '../../shared/contract';
 import { allMethods, INVOKE, isEvent } from '../../preload/api';
-import { isMethodAllowed } from '../ipc-guard';
+import { isMethodAllowed, isTrustedSender } from '../ipc-guard';
 import type { NavigationDecision } from '../net-policy';
 import { confirmOpenExternal } from '../security';
 import { defaultLadderCache } from '../tls-ladder';
@@ -14,7 +14,7 @@ import { reach } from '../net/reach';
 import { scanCandidates, scanNetwork } from '../net/scan';
 import type { AuthChallenge } from '../signin/session';
 import * as v from '../validate';
-import { AppWindow, MAX_TABS, type OpenRequest, type WindowHost, type WindowStart } from './window';
+import { AppWindow, MAX_TABS, type OpenRequest, type Tab, type WindowHost, type WindowStart } from './window';
 import { replay } from './replay';
 import { dragAction, resolveDrop, tearOffPosition, type DropCandidate } from './tab-drag';
 import { DragPreview } from './drag-preview';
@@ -39,6 +39,8 @@ export class WindowManager implements WindowHost {
   private scanning: Promise<FoundRouter[]> | undefined;
   onSandboxReport?: (r: { sandboxed: boolean; contextIsolated: boolean }) => void;
   onWindowShown?: () => void;
+  /** registered print-preview views: webContents -> owning tab + expected print-preview.html URL */
+  private readonly previews = new Map<WebContents, { tab: Tab; fileUrl: string }>();
   /** the card that follows the cursor while a tab is held outside its strip */
   readonly dragPreview: DragPreview;
 
@@ -69,7 +71,25 @@ export class WindowManager implements WindowHost {
   dispose(): void {
     clearInterval(this.poll);
     clearTimeout(this.pollSoon);
+    this.previews.clear();
     this.dragPreview.destroy();
+  }
+
+  registerPreview(wc: WebContents, tab: Tab, fileUrl: string): void {
+    this.previews.set(wc, { tab, fileUrl });
+  }
+
+  unregisterPreview(wc: WebContents): void {
+    this.previews.delete(wc);
+  }
+
+  notifyPreviewSourceClosed(sourceTab: Tab): void {
+    for (const [wc, entry] of this.previews) {
+      if (entry.tab.pdf?.sourceTab === sourceTab) {
+        entry.tab.pdf.sourceTab = undefined;
+        if (!wc.isDestroyed()) wc.send('rp-preview:source-closed');
+      }
+    }
   }
 
   // ---------------------------------------------------------------- windows
@@ -488,6 +508,36 @@ export class WindowManager implements WindowHost {
       const w = this.windows.get(identity.windowId);
       if (w) w.sandboxReport = report;
       this.onSandboxReport?.(report);
+    });
+
+    const authorizePreview = (event: IpcMainInvokeEvent, channel: string): Tab => {
+      const entry = this.previews.get(event.sender);
+      if (!entry || event.sender.isDestroyed()) {
+        this.s.log(`preview ipc rejected: ${channel} from unknown sender`);
+        throw new Error(`not allowed: ${channel}`);
+      }
+      if (!isTrustedSender(event, { contents: event.sender, mainFrame: event.sender.mainFrame, url: entry.fileUrl })) {
+        this.s.log(`preview ipc rejected: ${channel} from untrusted frame`);
+        throw new Error(`not allowed: ${channel}`);
+      }
+      return entry.tab;
+    };
+
+    ipcMain.handle('rp-preview:get-data', (event) => {
+      const tab = authorizePreview(event, 'rp-preview:get-data');
+      return tab.owner.previewGetData(tab);
+    });
+    ipcMain.handle('rp-preview:update-options', (event, options: unknown) => {
+      const tab = authorizePreview(event, 'rp-preview:update-options');
+      return tab.owner.previewUpdateOptions(tab, options);
+    });
+    ipcMain.handle('rp-preview:print', (event, options: unknown) => {
+      const tab = authorizePreview(event, 'rp-preview:print');
+      tab.owner.previewPrint(tab, options);
+    });
+    ipcMain.handle('rp-preview:save-pdf', (event) => {
+      const tab = authorizePreview(event, 'rp-preview:save-pdf');
+      return tab.owner.previewSavePdf(tab);
     });
   }
 }

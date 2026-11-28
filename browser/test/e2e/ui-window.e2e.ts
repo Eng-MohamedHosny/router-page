@@ -8,9 +8,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { startMockRouter, type MockRouter } from '../mock-router/index.ts';
-import { channelId, until } from './harness.ts';
+import { until } from './harness.ts';
 import { launchAppUi, type AppUi } from './app-harness.ts';
 import { portsEnv } from './ui-harness.ts';
 
@@ -125,7 +124,7 @@ test('on a screen that is not a router page zoom shows the value and print says 
   await until(toasts, (t) => t.includes('Open a router page to print it'));
 });
 
-/** The preview tab's view: where it is, what it may reach, and the file it shows. */
+/** The preview tab's view: where it is, what it may reach, and what PDF.js rendered onto canvases. */
 const preview = () =>
   ui.app.evaluate(async (_e) => {
     const g = globalThis as any;
@@ -133,15 +132,44 @@ const preview = () =>
     const wc = w.pdfContents;
     if (!wc) return null;
     const sessions = g.__rp.services.sessions;
+    const dom = (await wc
+      .executeJavaScript(`(() => {
+        const canvases = [...document.querySelectorAll('.pp-page canvas')];
+        let painted = false;
+        for (const c of canvases) {
+          if (c.width > 0 && c.height > 0) {
+            const data = c.getContext('2d')?.getImageData(0, 0, Math.min(c.width, 400), Math.min(c.height, 400)).data;
+            if (data) {
+              for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] > 0 && (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250)) { painted = true; break; }
+              }
+            }
+          }
+        }
+        return {
+          globals: [typeof window.rp, typeof require, typeof process].join(),
+          hasBridge: typeof window.rpPreview === 'object',
+          canvases: canvases.length,
+          firstSize: canvases[0] ? [canvases[0].width, canvases[0].height] : null,
+          painted,
+          pageCount: document.querySelector('[data-testid="page-count"]')?.textContent ?? '',
+        };
+      })()`)
+      .catch(() => null)) as {
+      globals: string;
+      hasBridge: boolean;
+      canvases: number;
+      firstSize: [number, number] | null;
+      painted: boolean;
+      pageCount: string;
+    } | null;
     return {
       url: wc.getURL() as string,
+      file: w.pdfFile as string | undefined,
       ownSession: wc.session === sessions.preview,
       routerSession: wc.session === sessions.router,
-      // no preload, no Node: a bare document
-      globals: (await wc.executeJavaScript('[typeof window.rp, typeof require, typeof process].join()')) as string,
-      // Chromium's built-in viewer took the file
-      viewer: (wc.mainFrame.framesInSubtree as { url: string }[]).some((f) => f.url.startsWith('chrome-extension://')),
       isRouter: !!w.activeRouterContents(),
+      dom,
     };
   });
 
@@ -154,19 +182,29 @@ const keyInPreview = (keyCode: string) =>
     if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: ['control'] });
   }, keyCode);
 
-/** Legacy (Electron 22) has no working PDF viewer: "Print…" stays the system dialog there. */
-const HAS_PREVIEW = channelId === 'modern';
-
 async function openPreview(): Promise<string> {
   await until(ui.activeTab, (t: any) => t.view === 'pdf');
-  const shown = await until(preview, (p) => !!p?.viewer && !!p.url, 20_000);
-  expect(shown).toMatchObject({ ownSession: true, routerSession: false, globals: 'undefined,undefined,undefined', isRouter: false });
-  expect(shown!.url).toMatch(/^file:\/\/\/.*routerpage-print-\d+-.*\.pdf$/);
-  return fileURLToPath(shown!.url);
+  const shown = await until(preview, (p) => !!p?.dom?.painted && p.dom.canvases > 0 && !!p.file, 25_000);
+  expect(shown).toMatchObject({
+    ownSession: true,
+    routerSession: false,
+    isRouter: false,
+    dom: { globals: 'undefined,undefined,undefined', hasBridge: true, painted: true },
+  });
+  expect(shown!.url).toMatch(/\/ui\/print-preview\.html$/);
+  expect(shown!.file).toMatch(/routerpage-print-\d+-.*\.pdf$/);
+  // verify strict CSP meta tag is present on the preview document
+  const csp = await ui.app.evaluate(() =>
+    (globalThis as any).__rp.manager.all()[0].pdfContents.executeJavaScript(
+      `document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? ''`,
+    ),
+  );
+  expect(csp).toContain("default-src 'none'");
+  expect(csp).toContain("connect-src 'none'");
+  return shown!.file!;
 }
 
-test('print: menu and Ctrl+P open a preview tab with the PDF; closing the tab deletes the file', async () => {
-  test.skip(!HAS_PREVIEW, 'Legacy keeps the system print dialog');
+test('print: menu and Ctrl+P open a preview tab with rendered PDF canvases; options, print and cleanup work on both channels', async () => {
   await onlyTab();
   await openRouter();
   const router = (await ui.activeTab()).id as string;
@@ -184,10 +222,45 @@ test('print: menu and Ctrl+P open a preview tab with the PDF; closing the tab de
   expect(Number(box[1])).toBeGreaterThan(Number(box[2]));
   expect(path.basename(file)).toMatch(/^127\.0\.0\.1 \d{4}-\d\d-\d\d\.pdf$/);
 
+  // changing orientation to Portrait re-renders the PDF and updates the canvas
+  await ui.app.evaluate(() =>
+    (globalThis as any).__rp.manager.all()[0].pdfContents.executeJavaScript(`document.querySelector('[data-opt="orientation-portrait"]').click()`),
+  );
+  await until(async () => {
+    const raw = fs.readFileSync(file, 'latin1');
+    const m = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(raw);
+    return !!m && Number(m[2]) > Number(m[1]);
+  }, (ok) => ok, 20_000);
+  await until(preview, (p) => !!p?.dom?.painted && !!p.dom.firstSize && p.dom.firstSize[1] > p.dom.firstSize[0], 20_000);
+
+  // clicking Print sends the chosen options to the source router WebContents
+  await ui.app.evaluate(() => {
+    const g = globalThis as any;
+    const w = g.__rp.manager.all()[0];
+    const srcTab = w.tabs.find((t: any) => !t.pdf && t.view);
+    g.__previewPrints = [];
+    srcTab.view.webContents.print = (options: unknown, done: (ok: boolean, why: string) => void) => {
+      g.__previewPrints.push(options);
+      done(true, '');
+    };
+  });
+  await ui.app.evaluate(() =>
+    (globalThis as any).__rp.manager.all()[0].pdfContents.executeJavaScript(`document.querySelector('[data-testid="print-btn"]').click()`),
+  );
+  await until(() => ui.app.evaluate(() => (globalThis as any).__previewPrints.length as number), (n) => n === 1);
+  const sentOpts = await ui.app.evaluate(() => (globalThis as any).__previewPrints[0]);
+  expect(sentOpts).toMatchObject({
+    silent: false,
+    landscape: false,
+    printBackground: true,
+    scaleFactor: 100,
+    margins: { marginType: 'default' },
+  });
+
   // nothing in the preview can take it anywhere else
   await ui.app.evaluate((_e, u) => (globalThis as any).__rp.manager.all()[0].pdfContents.executeJavaScript(`location.href = ${JSON.stringify(u)}`), url('target.html'));
   await settle(800);
-  expect((await preview())!.url).toContain('.pdf');
+  expect((await preview())!.url).toContain('print-preview.html');
 
   // from the toolbar or the menu, "print" points at the viewer's own button
   await clearToasts();
@@ -210,7 +283,7 @@ test('print: menu and Ctrl+P open a preview tab with the PDF; closing the tab de
   await onlyTab();
 });
 
-test('print: the system dialog (Legacy, or when the PDF cannot be made); its failure is shown and logged', async () => {
+test('print: fallback to the system dialog when the PDF cannot be made; its failure is shown and logged', async () => {
   await onlyTab();
   await openRouter();
   // the real dialog is a system window that would block the test: record the call instead
@@ -238,7 +311,7 @@ test('print: the system dialog (Legacy, or when the PDF cannot be made); its fai
   ]);
   await until(toasts, (t) => t.some((x) => /print window/i.test(x)));
   expect((await ui.tabs()).filter((t) => t.view === 'pdf')).toHaveLength(0);
-  if (HAS_PREVIEW) expect(log()).toContain('print preview failed: no printer service');
+  expect(log()).toContain('print preview failed: no printer service');
 
   await clearToasts();
   await answer(false, 'Print job canceled');

@@ -18,7 +18,7 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
   - **About page (mine):** the Credits card is removed, the photo is 88 px, and GitHub/LinkedIn buttons use `app.openLink` with fixed URLs in `main/ui/manager.ts` `AUTHOR_LINKS`.
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
 - **Overnight 2026-11-28 (Linux box, owner asleep, asked to finish everything possible):**
-  - The new desktop debate thread on Linux is `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`. It's debating the auto-update design; reuse it for future desktop debates.
+  - The new desktop debate thread on Linux is `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`. Auto-update design AGREED, see `docs/auto-update-design.md`. Reuse this thread for future desktop debates.
   - **WS12** (Arabic UI + RTL + language setting) is running with Neon in a worktree: `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Adbc0b1f9-4633-48b4-b1df-03697084a831`.
   - Plan: once the debate says AGREED, WS13 (auto-update) is implemented by Neon. After that, review + merge + typecheck/unit + push. The Windows gate stays pending.
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):

@@ -73,6 +73,7 @@ object RpLog {
         message.startsWith("CONNECT ") -> "proxy.connect"
         message.startsWith("forward ") && "refused" in message -> "proxy.forward.refused"
         message.startsWith("forward ") && "connect failed" in message -> "proxy.forward.connect_failed"
+        message.startsWith("forward ") && "short body" in message -> "proxy.forward.short_body"
         message.startsWith("forward ") && " -> " in message -> "proxy.forward.response"
         message.startsWith("forward ") -> "proxy.forward"
         message.startsWith("connection ended") -> "proxy.conn.ended"

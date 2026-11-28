@@ -29,6 +29,8 @@ interface ProxyListener {
 
     fun onFailure(failure: ProxyFailure) {}
 
+    fun onShortBody(host: String, port: Int, expected: Long, got: Long) {}
+
     companion object {
         val NONE: ProxyListener = object : ProxyListener {}
     }

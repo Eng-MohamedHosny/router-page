@@ -158,6 +158,31 @@ object HttpFraming {
         return String(line.toByteArray(), Charsets.ISO_8859_1).removeSuffix("\r")
     }
 
+    /**
+     * Copies up to [count] bytes from [input] to [output], returning how many bytes were copied.
+     * Stops cleanly on EOF before [count] (never copies more than [count]); I/O errors still throw.
+     */
+    fun copyUpTo(
+        input: InputStream,
+        output: OutputStream,
+        count: Long,
+        onProgress: () -> Unit = {},
+    ): Long {
+        val buffer = ByteArray(BUFFER_BYTES)
+        var copied = 0L
+        while (copied < count) {
+            val want = minOf(count - copied, buffer.size.toLong()).toInt()
+            val n = input.read(buffer, 0, want)
+            if (n < 0) break
+            if (n == 0) continue
+            output.write(buffer, 0, n)
+            output.flush()
+            copied += n
+            onProgress()
+        }
+        return copied
+    }
+
     private fun copyExactly(input: InputStream, output: OutputStream, count: Long, onProgress: () -> Unit) {
         val buffer = ByteArray(BUFFER_BYTES)
         var left = count

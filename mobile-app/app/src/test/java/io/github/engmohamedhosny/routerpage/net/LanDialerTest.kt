@@ -128,7 +128,7 @@ class LanDialerTest {
         ProxyClient(Scope(dialer), dialer).use { client ->
             router.use {
                 val forwarded = client.forward("GET", "http://router.home:${router.ports.http}/xhr")
-                assertEquals("xhr-ok", forwarded.body)
+                assertEquals("xhr-ok", forwarded.decodedBody)
 
                 client.tunnel("192.168.7.1:${router.ports.http}").use { socket ->
                     socket.send("GET /xhr HTTP/1.1\r\nHost: r\r\nConnection: close\r\n\r\n")

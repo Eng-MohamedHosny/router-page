@@ -101,4 +101,52 @@ class RouterErrorTest {
         assertEquals(8443, RouterError.effectivePort("https", 8443))
         assertEquals(18080, RouterError.effectivePort("http", 18080))
     }
+
+    @Test
+    fun `broken-response WebView errors map to bad-response by name regardless of numeric code`() {
+        val names = listOf(
+            "net::ERR_CONTENT_LENGTH_MISMATCH",
+            "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "net::ERR_INVALID_CHUNKED_ENCODING",
+            "net::ERR_INVALID_HTTP_RESPONSE",
+            "net::ERR_INVALID_RESPONSE",
+            "net::ERR_EMPTY_RESPONSE",
+            "net::ERR_RESPONSE_HEADERS_TRUNCATED",
+            "net::ERR_RESPONSE_HEADERS_TOO_BIG",
+            "net::ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_LENGTH",
+            "net::ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_DISPOSITION",
+            "net::ERR_RESPONSE_HEADERS_MULTIPLE_LOCATION",
+            "net::ERR_CONTENT_DECODING_FAILED",
+        )
+        for (name in names) {
+            // Android WebView maps many of these to ERROR_IO (-7) or ERROR_UNKNOWN (-1).
+            val mapped = RouterError.resolveMainFrameLoadError(-7, name) { null }
+            assertEquals("expected bad-response for $name", "bad-response", mapped.code)
+            assertEquals(name, mapped.netError)
+            assertTrue(mapped.explanation.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `resolveMainFrameLoadError preserves proxy code while carrying sanitized netError`() {
+        val withProxy = RouterError.resolveMainFrameLoadError(-6, "net::ERR_TUNNEL_CONNECTION_FAILED") { "vpn-lockdown" }
+        assertEquals("vpn-lockdown", withProxy.code)
+        assertEquals("net::ERR_TUNNEL_CONNECTION_FAILED", withProxy.netError)
+
+        val fallbackIo = RouterError.resolveMainFrameLoadError(-7, "net::ERR_CONNECTION_RESET") { null }
+        assertEquals("io-error", fallbackIo.code)
+        assertEquals("net::ERR_CONNECTION_RESET", fallbackIo.netError)
+
+        // Malformed or host-containing descriptions never leak hosts/IPs/paths into netError.
+        val noisy = RouterError.resolveMainFrameLoadError(
+            -7,
+            "net::ERR_CONTENT_LENGTH_MISMATCH while loading http://192.168.1.1/admin",
+        ) { null }
+        assertEquals("bad-response", noisy.code)
+        assertEquals("net::ERR_CONTENT_LENGTH_MISMATCH", noisy.netError)
+
+        val freeform = RouterError.resolveMainFrameLoadError(-6, "Could not connect to 192.168.1.1") { null }
+        assertEquals("unreachable", freeform.code)
+        assertNull(freeform.netError)
+    }
 }

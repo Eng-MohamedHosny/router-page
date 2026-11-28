@@ -32,4 +32,21 @@ class UpstreamTlsRecordsTest {
         assertEquals("TLS 1.1", records.lookup("router.lan", 443)!!.version)
         assertNull(records.certs.lookup("router.lan", 443))
     }
+
+    @Test
+    fun `short bodies are recorded per normalized host and port`() {
+        val records = UpstreamTlsRecords()
+        assertNull(records.lookupShortBody("192.168.1.1", 80))
+
+        records.onShortBody("Router.LAN.", 80, 1000L, 200L)
+        records.onShortBody("router.lan", 8080, 500L, 120L)
+
+        assertEquals(ShortBodyInfo(1000L, 200L), records.lookupShortBody("router.lan", 80))
+        assertEquals(ShortBodyInfo(500L, 120L), records.lookupShortBody("ROUTER.LAN.", 8080))
+        assertNull(records.lookupShortBody("router.lan", 443))
+
+        // latest short body overwrites prior value for the same host:port
+        records.onShortBody("router.lan", 80, 2048L, 512L)
+        assertEquals(ShortBodyInfo(2048L, 512L), records.lookupShortBody("router.lan", 80))
+    }
 }

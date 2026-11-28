@@ -186,6 +186,7 @@ class ProxyServer(
     }
 
     private fun serve(client: Socket) {
+        var reset = false
         try {
             client.soTimeout = HEAD_TIMEOUT_MILLIS
             client.tcpNoDelay = true
@@ -214,14 +215,14 @@ class ProxyServer(
             if (method == "CONNECT") {
                 ConnectHandler(context).handle(target, client, input)
             } else {
-                ForwardHandler(context).handle(request, method, target, client, input)
+                reset = ForwardHandler(context).handle(request, method, target, client, input)
             }
         } catch (e: IOException) {
             log("connection ended: ${e.javaClass.simpleName}: ${e.message}")
         } catch (e: Exception) {
             log("connection failed: ${e.javaClass.name}: ${e.message}")
         } finally {
-            closeGracefully(client)
+            if (!reset && !client.isClosed) closeGracefully(client)
         }
     }
 

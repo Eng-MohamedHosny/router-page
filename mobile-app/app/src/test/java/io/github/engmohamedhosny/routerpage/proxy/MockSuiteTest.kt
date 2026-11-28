@@ -64,7 +64,7 @@ class MockSuiteTest {
         val tolerated = fetch("/malformed")
         assertEquals("mini", tolerated.head.first("Server"))
         assertEquals("one two", tolerated.head.first("X-Folded"))
-        assertEquals("ok", tolerated.body)
+        assertEquals("ok", tolerated.decodedBody)
 
         assertEquals("bad-response", fetch("/bad-length").head.first(ProxyError.HEADER))
     }
@@ -81,7 +81,7 @@ class MockSuiteTest {
         // Once the session authorizes the host, the credential passes through untouched.
         client.proxy.armAuth("127.0.0.1")
         val answered = fetch("/login-basic", headers = "Authorization: Basic cm9vdDpyb290\r\n")
-        assertEquals("Basic cm9vdDpyb290", answered.body)
+        assertEquals("Basic cm9vdDpyb290", answered.decodedBody)
     }
 
     @Test
@@ -93,7 +93,7 @@ class MockSuiteTest {
         client.proxy.armAuth("127.0.0.1")
         val digest = "Digest username=\"admin\", realm=\"Mock Router\", nonce=\"n-1\", uri=\"/login-digest\", " +
             "qop=auth, nc=00000001, cnonce=\"c\", response=\"0123456789abcdef0123456789abcdef\""
-        assertEquals(digest, fetch("/login-digest", headers = "Authorization: $digest\r\n").body)
+        assertEquals(digest, fetch("/login-digest", headers = "Authorization: $digest\r\n").decodedBody)
     }
 
     @Test

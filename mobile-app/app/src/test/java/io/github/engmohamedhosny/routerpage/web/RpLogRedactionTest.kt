@@ -46,6 +46,7 @@ class RpLogRedactionTest {
             "CONNECT 192.168.1.250:443 mitm: upstream rung=1 TLS 1.1 TLS_RSA_WITH_AES_256_CBC_SHA rfc5746=false" to "proxy.connect.upstream_ok",
             "CONNECT content-autofill.googleapis.com:443 refused: public" to "proxy.connect.refused",
             "forward GET http://192.168.1.1/admin/status -> 200" to "proxy.forward.response",
+            "forward GET http://192.168.1.1/admin/index.html: short body expected=1000 got=200" to "proxy.forward.short_body",
             "channel: https://192.168.1.1 result=verdict=ok" to "channel.event",
         )
         val forbiddenTokens = listOf(

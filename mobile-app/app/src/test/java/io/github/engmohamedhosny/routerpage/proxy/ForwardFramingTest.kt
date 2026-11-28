@@ -3,20 +3,42 @@ package io.github.engmohamedhosny.routerpage.proxy
 import io.github.engmohamedhosny.routerpage.mock.ProxyClient
 import io.github.engmohamedhosny.routerpage.mock.Reply
 import io.github.engmohamedhosny.routerpage.mock.ScriptedServer
+import io.github.engmohamedhosny.routerpage.mock.decodeChunked
 import io.github.engmohamedhosny.routerpage.mock.send
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** One test per forwarding rule of plan §3.2, byte for byte against a scripted router. */
 class ForwardFramingTest {
 
-    private val client = ProxyClient()
+    private data class ShortBodyEvent(val host: String, val port: Int, val expected: Long, val got: Long)
+
+    private val shortBodies = CopyOnWriteArrayList<ShortBodyEvent>()
+    private val client = ProxyClient(
+        listener = object : ProxyListener {
+            override fun onShortBody(host: String, port: Int, expected: Long, got: Long) {
+                shortBodies += ShortBodyEvent(host, port, expected, got)
+            }
+        },
+    )
     private val servers = ArrayList<ScriptedServer>()
 
     @After
@@ -80,9 +102,10 @@ class ForwardFramingTest {
                 "Upgrade: h2c\r\nX-Named: 1\r\nX-Kept: 2\r\nContent-Length: 2\r\n\r\nok",
         )
 
-        assertEquals(listOf("X-Kept", "Content-Length", "Connection"), reply.head.headers.map { it.name })
+        assertEquals(listOf("X-Kept", "Transfer-Encoding", "Connection"), reply.head.headers.map { it.name })
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
         assertEquals("close", reply.head.first("Connection"))
-        assertEquals("ok", reply.body)
+        assertEquals("ok", reply.decodedBody)
     }
 
     @Test
@@ -156,8 +179,10 @@ class ForwardFramingTest {
             assertEquals("HTTP/1.1 100 Continue", HttpHead.read(input)!!.startLine)
             socket.send("hello")
 
-            assertEquals("HTTP/1.1 200 OK", HttpHead.read(input)!!.startLine)
-            assertEquals("done", input.readBytes().toString(Charsets.ISO_8859_1))
+            val finalHead = HttpHead.read(input)!!
+            assertEquals("HTTP/1.1 200 OK", finalHead.startLine)
+            assertEquals("chunked", finalHead.first("Transfer-Encoding"))
+            assertEquals("done", decodeChunked(input.readBytes().toString(Charsets.ISO_8859_1)))
         }
         assertFalse("Expect" in server.received())
         assertEquals("hello", server.received())
@@ -206,7 +231,10 @@ class ForwardFramingTest {
         val reply = get("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
 
         assertEquals("HTTP/1.1 100 Continue", reply.status)
-        assertEquals("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok", reply.body)
+        assertEquals(
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n2\r\nok\r\n0\r\n\r\n",
+            reply.body,
+        )
     }
 
     @Test
@@ -218,8 +246,10 @@ class ForwardFramingTest {
     fun `a Content-Length body ends exactly there`() {
         val reply = get("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Length: 3\r\n\r\nabcEXTRA")
 
-        assertEquals(listOf("3"), reply.head.all("Content-Length"))
-        assertEquals("abc", reply.body)
+        assertNull(reply.head.first("Content-Length"))
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertEquals("abc", reply.decodedBody)
+        assertTrue(shortBodies.isEmpty())
     }
 
     @Test
@@ -264,8 +294,9 @@ class ForwardFramingTest {
     fun `an identity transfer coding is ignored`() {
         val reply = get("HTTP/1.1 200 OK\r\nTransfer-Encoding: identity\r\nContent-Length: 2\r\n\r\nokEXTRA")
 
-        assertNull(reply.head.first("Transfer-Encoding"))
-        assertEquals("ok", reply.body)
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertNull(reply.head.first("Content-Length"))
+        assertEquals("ok", reply.decodedBody)
     }
 
     @Test
@@ -279,7 +310,7 @@ class ForwardFramingTest {
         assertEquals("text/html", reply.head.first("Content-Type"))
         assertEquals("a b", reply.head.first("X-Folded"))
         assertEquals("a b", reply.head.first("X-Cr"))
-        assertEquals("ok", reply.body)
+        assertEquals("ok", reply.decodedBody)
     }
 
     @Test
@@ -329,5 +360,245 @@ class ForwardFramingTest {
         assertNull(HttpFraming.parseTarget("https://192.168.1.1/"))
         assertNull(HttpFraming.parseTarget("/relative"))
         assertNull(HttpFraming.parseTarget("http:///nohost"))
+    }
+
+    // --- ZTE ZXHN H168N short-body re-framing and strict exceptions ---
+
+    @Test
+    fun `short fixed-length body with clean close arrives as complete chunked 200 and reports short body`() {
+        val body = "<html>" + "a".repeat(187) + "</html>"
+        assertEquals(200, body.length)
+        val server = replying("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000\r\n\r\n$body")
+
+        val reply = client.forward("GET", "${server.url}/index.html")
+
+        assertEquals("HTTP/1.1 200 OK", reply.status)
+        assertNull(reply.head.first("Content-Length"))
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertTrue("chunked terminator must be present", reply.body.endsWith("0\r\n\r\n"))
+        assertEquals(body, reply.decodedBody)
+        assertEquals(listOf(ShortBodyEvent("127.0.0.1", server.port, 1000L, 200L)), shortBodies.toList())
+    }
+
+    @Test
+    fun `fixed-length body with more bytes than declared drops the extras`() {
+        val declared = "x".repeat(70_000)
+        val server = replying("HTTP/1.1 200 OK\r\nContent-Length: ${declared.length}\r\n\r\n${declared}TRAILING_JUNK")
+
+        val reply = client.forward("GET", "${server.url}/big")
+
+        assertEquals("HTTP/1.1 200 OK", reply.status)
+        assertNull(reply.head.first("Content-Length"))
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertEquals(declared, reply.decodedBody)
+        assertTrue(shortBodies.isEmpty())
+    }
+
+    @Test
+    fun `normal chunked and normal fixed-length responses arrive byte-identical`() {
+        val payload = ByteArray(90_000) { (it % 251).toByte() }.toString(Charsets.ISO_8859_1)
+
+        val fixedReply = get("HTTP/1.1 200 OK\r\nContent-Length: ${payload.length}\r\n\r\n$payload")
+        assertEquals("chunked", fixedReply.head.first("Transfer-Encoding"))
+        assertNull(fixedReply.head.first("Content-Length"))
+        assertEquals(payload, fixedReply.decodedBody)
+
+        val chunkedWire = "${payload.length.toString(16)}\r\n$payload\r\n0\r\n\r\n"
+        val chunkedReply = get("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n$chunkedWire")
+        assertEquals("chunked", chunkedReply.head.first("Transfer-Encoding"))
+        assertEquals(payload, chunkedReply.decodedBody)
+
+        val zeroReply = get("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+        assertEquals("0", zeroReply.head.first("Content-Length"))
+        assertNull(zeroReply.head.first("Transfer-Encoding"))
+        assertEquals("", zeroReply.body)
+        assertTrue(shortBodies.isEmpty())
+    }
+
+    @Test
+    fun `Content-Disposition attachment is matched by token, not substring`() {
+        assertTrue(ForwardHandler.isAttachment(HttpHead("HTTP/1.1 200 OK", listOf(Header("Content-Disposition", "attachment")))))
+        assertTrue(
+            ForwardHandler.isAttachment(
+                HttpHead("HTTP/1.1 200 OK", listOf(Header("Content-Disposition", "  ATTACHMENT ; filename=\"cfg.bin\""))),
+            ),
+        )
+        assertFalse(
+            ForwardHandler.isAttachment(
+                HttpHead("HTTP/1.1 200 OK", listOf(Header("Content-Disposition", "inline; filename=\"attachment.html\""))),
+            ),
+        )
+        assertFalse(
+            ForwardHandler.isAttachment(
+                HttpHead("HTTP/1.1 200 OK", listOf(Header("Content-Disposition", "attachment-extra; filename=\"a\""))),
+            ),
+        )
+
+        // inline with "attachment" in filename still gets lenient chunked re-framing
+        val server = replying(
+            "HTTP/1.1 200 OK\r\nContent-Disposition: inline; filename=\"attachment.html\"\r\n" +
+                "Content-Length: 100\r\n\r\nhello",
+        )
+        val reply = client.forward("GET", "${server.url}/doc")
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertEquals("hello", reply.decodedBody)
+        assertEquals(1, shortBodies.size)
+    }
+
+    @Test
+    fun `cut-off attachment keeps Content-Length and fails with reset or incomplete body`() {
+        val partial = "B".repeat(200)
+        val firstChunkRead = CountDownLatch(1)
+        val server = scripted { input, output ->
+            head(input)
+            output.write(
+                ("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\"config.bin\"\r\n" +
+                    "Content-Length: 1000\r\n\r\n$partial").toByteArray(Charsets.ISO_8859_1),
+            )
+            output.flush()
+            firstChunkRead.await(5, TimeUnit.SECONDS)
+        }
+
+        client.open().use { sock ->
+            sock.send("GET ${server.url}/backup.bin HTTP/1.1\r\nHost: x\r\n${client.auth}\r\n")
+            val input = BufferedInputStream(sock.getInputStream())
+            val head = HttpHead.read(input)!!
+            assertEquals("HTTP/1.1 200 OK", head.startLine)
+            assertEquals("1000", head.first("Content-Length"))
+            assertNull(head.first("Transfer-Encoding"))
+
+            val gotStart = read(input, partial.length)
+            assertEquals(partial, gotStart)
+            firstChunkRead.countDown()
+
+            val extra = ByteArrayOutputStream()
+            var sawReset = false
+            try {
+                val buf = ByteArray(1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    extra.write(buf, 0, n)
+                }
+            } catch (_: SocketException) {
+                sawReset = true
+            }
+            val totalBytes = gotStart.length + extra.size()
+            assertTrue(
+                "attachment must never finish as a complete 1000-byte response (sawReset=$sawReset, total=$totalBytes)",
+                sawReset || totalBytes < 1000,
+            )
+        }
+    }
+
+    @Test
+    fun `200 with Content-Length greater than zero and zero bytes returns bad-response`() {
+        val server = replying("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 500\r\n\r\n")
+
+        val reply = client.forward("GET", "${server.url}/")
+
+        assertBadResponse(reply)
+        assertEquals(ProxyError.BAD_RESPONSE, client.proxy.lastFailure("127.0.0.1", server.port)?.error)
+        assertEquals(listOf(ShortBodyEvent("127.0.0.1", server.port, 500L, 0L)), shortBodies.toList())
+    }
+
+    @Test
+    fun `non-200 redirect with Content-Length greater than zero and zero bytes still completes`() {
+        val server = replying("HTTP/1.1 302 Found\r\nLocation: /login\r\nContent-Length: 50\r\n\r\n")
+
+        val reply = client.forward("GET", "${server.url}/")
+
+        assertEquals("HTTP/1.1 302 Found", reply.status)
+        assertEquals("/login", reply.head.first("Location"))
+        assertEquals("chunked", reply.head.first("Transfer-Encoding"))
+        assertEquals("", reply.decodedBody)
+        assertEquals(listOf(ShortBodyEvent("127.0.0.1", server.port, 50L, 0L)), shortBodies.toList())
+    }
+
+    @Test
+    fun `reset mid-body on a normal page writes no chunk terminator and sends RST`() {
+        val firstChunkRead = CountDownLatch(1)
+        val rawServer = ServerSocket(0, 5, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
+        try {
+            val serverThread = thread(isDaemon = true) {
+                rawServer.accept().use { upstream ->
+                    val input = BufferedInputStream(upstream.getInputStream())
+                    HttpHead.read(input)
+                    val out = upstream.getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhello".toByteArray(Charsets.ISO_8859_1))
+                    out.flush()
+                    firstChunkRead.await(5, TimeUnit.SECONDS)
+                    upstream.setSoLinger(true, 0)
+                    upstream.close()
+                }
+            }
+
+            client.open().use { sock ->
+                sock.send("GET http://127.0.0.1:${rawServer.localPort}/page HTTP/1.1\r\nHost: x\r\n${client.auth}\r\n")
+                val input = BufferedInputStream(sock.getInputStream())
+                val head = HttpHead.read(input)!!
+                assertEquals("HTTP/1.1 200 OK", head.startLine)
+                assertEquals("chunked", head.first("Transfer-Encoding"))
+                assertNull(head.first("Content-Length"))
+
+                val expectedChunk = "5\r\nhello\r\n"
+                assertEquals(expectedChunk, read(input, expectedChunk.length))
+                firstChunkRead.countDown()
+
+                val rest = ByteArrayOutputStream()
+                var sawReset = false
+                try {
+                    val buf = ByteArray(1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        rest.write(buf, 0, n)
+                    }
+                } catch (_: SocketException) {
+                    sawReset = true
+                }
+                val trailing = rest.toString(Charsets.ISO_8859_1.name())
+                assertFalse("terminator must never be written on mid-body reset: $trailing", "0\r\n\r\n" in trailing)
+                assertTrue("expected TCP RST (SocketException) after mid-body reset", sawReset)
+            }
+            serverThread.join(5_000)
+            assertTrue("mid-body reset must not be reported as clean short body", shortBodies.isEmpty())
+        } finally {
+            rawServer.close()
+        }
+    }
+
+    @Test
+    fun `copyUpTo stops at clean EOF, caps at count, and rethrows IO errors`() {
+        val outShort = ByteArrayOutputStream()
+        val copiedShort = HttpFraming.copyUpTo(ByteArrayInputStream("abc".toByteArray()), outShort, 10L)
+        assertEquals(3L, copiedShort)
+        assertArrayEquals("abc".toByteArray(), outShort.toByteArray())
+
+        val outCap = ByteArrayOutputStream()
+        val copiedCap = HttpFraming.copyUpTo(ByteArrayInputStream("abcdef".toByteArray()), outCap, 4L)
+        assertEquals(4L, copiedCap)
+        assertArrayEquals("abcd".toByteArray(), outCap.toByteArray())
+
+        val failingInput = object : InputStream() {
+            private var sent = false
+            override fun read(): Int = throw IOException("boom")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!sent) {
+                    sent = true
+                    b[off] = 'x'.code.toByte()
+                    return 1
+                }
+                throw IOException("reset")
+            }
+        }
+        val outFail = ByteArrayOutputStream()
+        try {
+            HttpFraming.copyUpTo(failingInput, outFail, 10L)
+            fail("expected IOException to propagate from copyUpTo")
+        } catch (e: IOException) {
+            assertEquals("reset", e.message)
+        }
+        assertArrayEquals("x".toByteArray(), outFail.toByteArray())
     }
 }

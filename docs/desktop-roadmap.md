@@ -61,8 +61,8 @@ The single checklist for the desktop orchestrator. Tick items here as they land;
 - [ ] RAM optimisation, with no visual change. Targets: Modern < 320 MB working set, Legacy < 200 MB on the start page. Now about 563/455 Modern and 372 Legacy.
 - [ ] Electron 42 occasional cold-start hang (the e2e harness retries). Investigate.
 - [ ] Real Windows 7 test on the owner's 2 GB Pentium box (`docs/win7-test.md`).
-- [ ] `http://192.168.1.250` → https banner shows "legacy TLS" without the version (`open/pipeline.ts`). In progress: WS11 (Neon).
-- [ ] Nice-to-have: Ctrl+1..9 tab switching; keyboard tab reorder. In progress: WS11 (Neon).
+- [x] `http://192.168.1.250` → https banner now shows the TLS version (WS11, merged).
+- [x] Ctrl+1..8 / Ctrl+9 (last) tab switching; Ctrl+Shift+PageUp/PageDown moves the tab (WS11, merged).
 
 ### D. Release engineering
 - [ ] Auto-update, signed and portable-aware, per channel. Needs a design and a Neon debate first; GitHub Releases is the likely feed.

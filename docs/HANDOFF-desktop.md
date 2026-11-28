@@ -19,7 +19,9 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-28 (late). Rules: `docs/
     - The LinkedIn URL `linkedin.com/in/eng-mohamedhosny` was confirmed by the owner.
 - **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
   - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
-  - A rerun of those specs, then Legacy full, then hg531 was started, but the owner shut the Windows PC down at ~23:00. Treat the gate as NOT run.
+  - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).
+    - The shims test also failed under load in Round 6, then passed in isolation. Check whether it's flaky or real on the next Windows session.
+  - Legacy full and hg531 did not run before shutdown, so the gate is NOT complete.
   - Legacy `ui-window.e2e.ts:529` (tear-off) failed once in WS9's own run.
   - **No new builds exist for Round 7. Don't tell the owner to test Round 7 until the gate passes on Windows.**
 - **Where work continues:**

@@ -42,6 +42,9 @@ interface RouterSessionHost {
     /** [RouterSession.pageError] was set by a failed load. */
     fun onPageError(error: RouterError) {}
 
+    /** One-time automatic fallback from a broken plain-HTTP response to [httpsUrl]. */
+    fun onHttpsFallback(httpsUrl: String) {}
+
     fun onStatus(status: String) {}
 
     fun onProgress(percent: Int) {}

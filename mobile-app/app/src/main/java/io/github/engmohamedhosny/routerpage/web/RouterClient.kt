@@ -23,7 +23,7 @@ class RouterClient(
     private val onMainFrameStarted: (WebView, String) -> Unit = { _, _ -> },
     private val onMainFrameFinished: (WebView, String) -> Unit = { _, _ -> },
     private val onExternalLink: (WebView, Uri) -> Unit = { _, _ -> },
-    private val onMainFrameError: (WebView, String, RouterError) -> Unit = { _, _, _ -> },
+    private val onMainFrameError: (WebView, String, String?, RouterError) -> Unit = { _, _, _, _ -> },
     private val onRenderProcessGoneCallback: (WebView, Boolean) -> Unit = { _, _ -> },
     private val onPageStartedFallbackShims: (WebView) -> Unit = {},
     private val errorFor: (host: String, port: Int) -> String? = { _, _ -> null },
@@ -169,7 +169,7 @@ class RouterClient(
                     "${error.errorCode} ${error.description}"
             }
             onStatus("Error: ${mapped.code}")
-            onMainFrameError(view, request.url.toString(), mapped)
+            onMainFrameError(view, request.url.toString(), request.method, mapped)
             frame.failed(request.url.toString())
             onPageEvent(view, PageEvent.LoadError(request.url.toString()))
         } else {
@@ -193,7 +193,7 @@ class RouterClient(
                 "http ${errorResponse.statusCode} proxyError=${proxyError.code} ${redacted(request.url.toString())}"
             }
             onStatus("Error: ${proxyError.code}")
-            onMainFrameError(view, request.url.toString(), proxyError)
+            onMainFrameError(view, request.url.toString(), request.method, proxyError)
         } else {
             RpLog.event("http.error") {
                 "http ${errorResponse.statusCode} ${redacted(request.url.toString())} main=${request.isForMainFrame}"

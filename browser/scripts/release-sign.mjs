@@ -109,6 +109,20 @@ async function main() {
   console.log(`  4. ${result.modernAssets.portable.path}`);
   console.log(`  5. ${result.legacyAssets.installer.path}`);
   console.log(`  6. ${result.legacyAssets.portable.path}`);
+
+  // The repo README's download buttons point at versioned installer URLs: move them to this release.
+  const readme = path.join(appDir, '..', 'README.md');
+  if (fs.existsSync(readme)) {
+    const before = fs.readFileSync(readme, 'utf8');
+    const after = before.replace(
+      /desktop-v[0-9.]+\/RouterPage-[0-9.]+-windows-(x64|x86)-setup\.exe/g,
+      (_m, arch) => `desktop-v${version}/RouterPage-${version}-windows-${arch}-setup.exe`,
+    );
+    if (after !== before) {
+      fs.writeFileSync(readme, after);
+      console.log(`\nREADME.md download buttons now point at desktop-v${version}. Commit it after publishing.`);
+    }
+  }
 }
 
 main().catch((err) => {

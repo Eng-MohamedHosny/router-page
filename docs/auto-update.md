@@ -35,7 +35,7 @@ x64 is the 64-bit build for Windows 10/11. x86 is the 32-bit build for Windows 7
 $env:ROUTERPAGE_KEY_PASSPHRASE = "<passphrase>"   # or let the script prompt
 node scripts/release-sign.mjs --key "C:\Users\<you>\routerpage-signing\update-v1.key" --repo Eng-MohamedHosny/router-page
 ```
-This writes `release/latest-modern.json` and `release/latest-legacy.json`, signed for tag `desktop-vX.Y.Z`. A release must always carry both.
+This writes `release/latest-modern.json` and `release/latest-legacy.json`, signed for tag `desktop-vX.Y.Z`. A release must always carry both. It also points the README download buttons at the new version; commit `README.md` after publishing.
 
 ### 3. Publish on GitHub
 Create release **`desktop-vX.Y.Z`** in `Eng-MohamedHosny/router-page`, attach all 6 files, and mark it **Latest**. The app reads `releases/latest/download/latest-<channel>.json`, so:

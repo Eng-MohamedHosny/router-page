@@ -6,12 +6,6 @@
 
 **The browser that opens your router's settings page, even when Chrome refuses.**
 
-<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows%2010%20%2F%2011-Download%2064--bit-0078D4?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0zIDUuMSAxMC40IDR2Ny4ySDN6TTExLjQgMy45IDIxIDIuNXY4LjdoLTkuNnpNMyAxMi4yaDcuNHY3LjJMMyAxOC4zek0xMS40IDEyLjJIMjF2OC43bC05LjYtMS40eiIvPjwvc3ZnPg==" alt="Download for Windows 10/11 (64-bit)"></a>
-<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x86-setup.exe"><img src="https://img.shields.io/badge/Windows%207%20%2F%208-Download%2032--bit-5E6C84?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0zIDUuMSAxMC40IDR2Ny4ySDN6TTExLjQgMy45IDIxIDIuNXY4LjdoLTkuNnpNMyAxMi4yaDcuNHY3LjJMMyAxOC4zek0xMS40IDEyLjJIMjF2OC43bC05LjYtMS40eiIvPjwvc3ZnPg==" alt="Download for Windows 7/8 (32-bit)"></a>
-<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/android-v0.1.0/RouterPage-0.1.0-android.apk"><img src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android"></a>
-
-<sub>The buttons download the installer directly. Portable ZIPs and older versions are on the <a href="https://github.com/Eng-MohamedHosny/router-page/releases">Releases</a> page.</sub>
-
 <br>
 
 <img src="docs/readme/compat.svg" width="860" alt="Chrome, Edge, Brave and Firefox can't open an old router admin page; Router Page opens it">
@@ -23,6 +17,18 @@
 Many ISP routers still serve their admin page over **old TLS (1.0/1.1), weak ciphers or self-signed certificates**. Every modern browser blocks those pages with security errors such as `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`, so you can't change your own Wi-Fi password or settings.
 
 **Router Page** opens them. It only connects to addresses on your local network, so the old protocols it allows never reach the internet.
+
+<div align="center">
+
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x64-setup.exe"><img src="docs/readme/badge-windows.svg" height="56" alt="Download for Windows 10 / 11"></a>
+&nbsp;
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x86-setup.exe"><img src="docs/readme/badge-windows7.svg" height="56" alt="Download for Windows 7 / 8"></a>
+&nbsp;
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/android-v0.1.0/RouterPage-0.1.0-android.apk"><img src="docs/readme/badge-android.svg" height="56" alt="Download for Android"></a>
+
+<sub>Each button downloads the installer directly. Portable ZIPs and older versions are on the <a href="https://github.com/Eng-MohamedHosny/router-page/releases">Releases</a> page.</sub>
+
+</div>
 
 <div align="center">
 <img src="docs/readme/how-it-works.svg" width="860" alt="How it works: join your router's network, open Router Page, the admin page opens">

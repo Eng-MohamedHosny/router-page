@@ -102,10 +102,12 @@ function extractCachedZip(pkgDir) {
 }
 
 const typecheck = () => must(node(bin('typescript', 'bin/tsc'), ['--noEmit']), 'typecheck');
-const build = (skipTypecheck = false) => {
+const build = (skipTypecheck = false, env = {}) => {
   if (!skipTypecheck) typecheck();
-  must(node('esbuild.mjs', [channelId]), 'esbuild');
+  must(node('esbuild.mjs', [channelId], env), 'esbuild');
 };
+/** Release builds point the updater at the public releases repo; dev/test builds keep it off (no network). */
+const RELEASE_UPDATE_REPO = 'Eng-MohamedHosny/router-page-releases';
 const vitest = (args) => node(bin('vitest', 'vitest.mjs'), ['run', ...args]);
 const playwright = (args) => node(bin('@playwright/test', 'cli.js'), ['test', ...args]);
 
@@ -159,7 +161,7 @@ switch (command) {
     break;
   case 'dist':
     ensureElectron();
-    build();
+    build(false, { UPDATE_REPO: process.env.UPDATE_REPO ?? RELEASE_UPDATE_REPO });
     must(node('scripts/sandbox-gate.mjs', [channelId]), 'sandbox gate');
     must(
       node(bin('electron-builder', 'cli.js'), ['--config', 'electron-builder.config.cjs', '--win', 'zip', 'nsis', `--${channel.arch}`], {

@@ -524,7 +524,7 @@ input:focus-visible { outline: none; }
 .rp-lowres .glass, .rp-lowres .mini, .rp-lowres .search, .rp-lowres .addr, .rp-lowres .tabs, .rp-lowres .toolbar, .rp-lowres .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .rp-lowres .glass, .rp-lowres .mini { background: var(--rp-dialog); }
 .rp-lowres .bgfx { display: none; }
-.rp-lowres *:not(.spin):not(.rs-wrap, .rs-wrap *) { animation: none !important; }
+.rp-lowres *:not(.spin):not(:where(.rs-wrap, .rs-wrap *)) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *:not(.spin) { animation: none !important; transition: none !important; }
   .rs-wrap:hover .rs-fit, .tile:hover, .mini:hover, .chip:hover, .add-found:hover, .found-row:hover { transform: none; }

@@ -6,9 +6,11 @@
 
 **The browser that opens your router's settings page, even when Chrome refuses.**
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-0A84FF?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Eng-MohamedHosny/router-page/releases)
-&nbsp;
-[![Download for Android](https://img.shields.io/badge/Download-Android-34A853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Eng-MohamedHosny/router-page/releases/tag/android-v0.1.0)
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows%2010%20%2F%2011-Download%2064--bit-0078D4?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0zIDUuMSAxMC40IDR2Ny4ySDN6TTExLjQgMy45IDIxIDIuNXY4LjdoLTkuNnpNMyAxMi4yaDcuNHY3LjJMMyAxOC4zek0xMS40IDEyLjJIMjF2OC43bC05LjYtMS40eiIvPjwvc3ZnPg==" alt="Download for Windows 10/11 (64-bit)"></a>
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/desktop-v0.1.0/RouterPage-0.1.0-windows-x86-setup.exe"><img src="https://img.shields.io/badge/Windows%207%20%2F%208-Download%2032--bit-5E6C84?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0zIDUuMSAxMC40IDR2Ny4ySDN6TTExLjQgMy45IDIxIDIuNXY4LjdoLTkuNnpNMyAxMi4yaDcuNHY3LjJMMyAxOC4zek0xMS40IDEyLjJIMjF2OC43bC05LjYtMS40eiIvPjwvc3ZnPg==" alt="Download for Windows 7/8 (32-bit)"></a>
+<a href="https://github.com/Eng-MohamedHosny/router-page/releases/download/android-v0.1.0/RouterPage-0.1.0-android.apk"><img src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android"></a>
+
+<sub>The buttons download the installer directly. Portable ZIPs and older versions are on the <a href="https://github.com/Eng-MohamedHosny/router-page/releases">Releases</a> page.</sub>
 
 <br>
 

@@ -8,7 +8,7 @@
 // app/build.gradle.kts. Refuses an APK signed with the debug key: the release key lives outside the repo
 // (~/.gradle/gradle.properties rpRelease*), see mobile-app/README.md.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, existsSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,4 +48,14 @@ if (publish) {
   const tag = `android-v${version}`;
   run('gh', ['release', 'create', tag, join(dist, name), '--repo', REPO, '--title', `Router Page for Android ${version}`,
     '--generate-notes', '--latest=false']);
+
+  // the README's "Download APK" button links straight to the newest APK
+  const readme = join(root, '..', 'README.md');
+  const text = readFileSync(readme, 'utf8');
+  const next = text.replace(/releases\/download\/android-v[0-9.]+\/RouterPage-[0-9.]+-android\.apk/g,
+    `releases/download/${tag}/${name}`);
+  if (next !== text) {
+    writeFileSync(readme, next);
+    console.log('README.md: the Android download button now points to', tag, '(commit and push it)');
+  }
 }

@@ -24,12 +24,13 @@ sealed interface UpdateResult {
 /**
  * Reads GitHub's list of releases. Pure: no network, no Android.
  *
- * An Android release is tagged `android-v<versionName>+<versionCode>` and carries an asset ending in
- * `-small.apk` (`docs/mobile/updater-notes.md`). Drafts, prereleases and other tags are ignored.
+ * An Android release is tagged `android-v<major>.<minor>.<patch>` and carries an asset ending in
+ * `-android.apk` (`docs/mobile/updater-notes.md`). Its versionCode is major * 10000 + minor * 100 + patch,
+ * as in `app/build.gradle.kts`. Drafts, prereleases and other tags are ignored.
  */
 object ReleaseParser {
-    private val TAG = Regex("""android-v([0-9A-Za-z][0-9A-Za-z._-]*)\+([0-9]{1,9})""")
-    private const val APK_SUFFIX = "-small.apk"
+    private val TAG = Regex("""android-v([0-9]{1,3})\.([0-9]{1,2})\.([0-9]{1,2})""")
+    private const val APK_SUFFIX = "-android.apk"
     private const val NOTES_CHARS = 400
     private const val NOTES_LINES = 8
 
@@ -65,8 +66,9 @@ object ReleaseParser {
         val fields = entry as? Map<*, *> ?: return null
         if (fields["draft"] == true || fields["prerelease"] == true) return null
         val match = TAG.matchEntire(fields["tag_name"] as? String ?: return null) ?: return null
-        val (name, code) = match.destructured
-        return Release(name, code.toInt(), fields)
+        val (major, minor, patch) = match.destructured
+        val code = major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
+        return Release("$major.$minor.$patch", code, fields)
     }
 
     private fun httpsUrl(value: Any?): String? = (value as? String)?.takeIf { it.startsWith("https://") }

@@ -36,7 +36,7 @@ class UpdatePromptScreenshotTest {
         versionName = "0.2.0",
         versionCode = 9,
         notes = "- Opens more router models\n- Fixes the sign-in on slow routers",
-        apkUrl = "https://example.invalid/router-page-small.apk",
+        apkUrl = "https://example.invalid/RouterPage-0.2.0-android.apk",
         pageUrl = "https://example.invalid/release",
     )
 

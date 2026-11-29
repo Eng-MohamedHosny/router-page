@@ -17,11 +17,12 @@ android {
         applicationId = "io.github.engmohamedhosny.routerpage"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1-m0"
+        // versionCode follows versionName: major * 10000 + minor * 100 + patch (docs/mobile/updater-notes.md)
+        versionName = "0.1.0"
+        versionCode = versionCodeOf(versionName!!)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The public repo whose releases the update notifier reads (docs/mobile/updater-notes.md).
-        buildConfigField("String", "UPDATE_REPO", "\"Eng-MohamedHosny/router-page-releases\"")
+        buildConfigField("String", "UPDATE_REPO", "\"Eng-MohamedHosny/router-page\"")
     }
 
     signingConfigs {
@@ -35,15 +36,27 @@ android {
         }
     }
 
+    // The release key is the owner's and never lives in the repo: its path and passwords come from
+    // ~/.gradle/gradle.properties (rpReleaseStoreFile, rpReleaseStorePassword, rpReleaseKeyAlias,
+    // rpReleaseKeyPassword). Without them a release build is signed with the debug key and must not be
+    // published (tools/release-android.mjs refuses it).
+    val releaseStore = providers.gradleProperty("rpReleaseStoreFile").orNull
+    if (releaseStore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseStore)
+            storePassword = providers.gradleProperty("rpReleaseStorePassword").get()
+            keyAlias = providers.gradleProperty("rpReleaseKeyAlias").get()
+            keyPassword = providers.gradleProperty("rpReleaseKeyPassword").get()
+        }
+    }
+
     buildTypes {
         release {
             // R8 full mode is the AGP default.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // M0 only: the debug key, so the release build can be installed and measured.
-            // The real release key is the owner's and never lives in the repo (plan §11).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -154,4 +167,10 @@ afterEvaluate {
         mainClass.set("io.github.engmohamedhosny.routerpage.mock.MockMainKt")
         doFirst { classpath = files(list.get().asFile.readText().split(File.pathSeparator)) }
     }
+}
+
+/** "1.2.3" -> 10203. Pre-release suffixes are not used for published builds. */
+fun versionCodeOf(name: String): Int {
+    val (major, minor, patch) = name.substringBefore('-').split('.').map { it.toInt() }
+    return major * 10000 + minor * 100 + patch
 }

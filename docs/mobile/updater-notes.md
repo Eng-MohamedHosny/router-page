@@ -7,27 +7,21 @@ The app only **tells** the user about a newer version. It never downloads or ins
 - About → "Check for updates" asks at once, ignoring the 24 h limit, "Later" and the switch.
 - Newer version found: a dialog with Download (opens the APK link in the browser), Release notes and Later (that version is not offered again by itself).
 - Any failure means "no update"; only the About row says "Couldn't check".
-- `UPDATE_REPO` is a `buildConfigField` in `mobile-app/app/build.gradle.kts`: `Eng-MohamedHosny/router-page-releases`. Debug builds check too. The unit tests use a fake fetch.
+- `UPDATE_REPO` is a `buildConfigField` in `mobile-app/app/build.gradle.kts`: `Eng-MohamedHosny/router-page`. Debug builds check too. The unit tests use a fake fetch.
 - Code: `update/` (parser, rules, fetch), `ui/app/UpdatePrompt.kt`.
 
 ## Publishing an Android release
-1. In `mobile-app/app/build.gradle.kts`, raise `versionCode` (it alone decides what is newer) and set `versionName`.
-2. Build the release APK (`./gradlew assembleRelease`) and name it so that it ends in `-small.apk`, for example `router-page-0.1.0-small.apk`.
-3. Publish it in the **public** repo `Eng-MohamedHosny/router-page-releases` (releases only, never source):
+Everything lives in the project's one public repo, `Eng-MohamedHosny/router-page`: code, desktop and Android releases.
 
-```
-gh release create "android-v0.1.0+7" router-page-0.1.0-small.apk \
-  --repo Eng-MohamedHosny/router-page-releases \
-  --title "Router Page for Android 0.1.0" \
-  --notes "- What changed" \
-  --latest=false
-```
+1. Set `versionName` (plain `x.y.z`) in `mobile-app/app/build.gradle.kts`. `versionCode` follows it: major * 10000 + minor * 100 + patch.
+2. `node mobile-app/tools/release-android.mjs` builds, checks the APK is signed with the release key (never the debug key), and writes `mobile-app/dist/RouterPage-<version>-android.apk`.
+3. `node mobile-app/tools/release-android.mjs --publish` also creates the release `android-v<version>` with `--latest=false`.
 
 ## Rules
-- **Tag:** `android-v<versionName>+<versionCode>`, matching the APK. Other tags are ignored.
-- **Asset:** one file ending in `-small.apk`. If the highest Android release has none, the app offers nothing (not even an older one).
+- **Tag:** `android-v<major>.<minor>.<patch>`. Other tags (`desktop-v...`) are ignored.
+- **Asset:** one file ending in `-android.apk`. If the highest Android release has none, the app offers nothing (not even an older one).
 - **Not a draft or pre-release:** the app ignores both.
-- **Always `--latest=false`** (web page: untick "Set as the latest release"). The desktop updater shares this repo and reads `releases/latest/download/latest-<channel>.json`; an Android release marked latest would break its check.
+- **Always `--latest=false`.** The desktop updater reads `releases/latest/download/latest-<channel>.json` from the same repo, so only desktop releases may be "latest".
 - The app reads only 20 releases (one API page), desktop ones included. Keep the newest Android release among them.
 - The release notes shown in the dialog are the first 8 lines / 400 characters, as plain text.
-- **Same signing key as the installed app**, or Android refuses the update. Release builds are still signed with `mobile-app/signing/debug.keystore`; moving to the owner's release key means one uninstall and reinstall.
+- **Signing:** the release key is the owner's (`C:\Users\emoha\routerpage-signing\android-release.jks`), wired through `~/.gradle/gradle.properties` (`rpReleaseStoreFile`, `rpReleaseStorePassword`, `rpReleaseKeyAlias`, `rpReleaseKeyPassword`). Without them release builds fall back to the debug key and the script refuses to publish. Lose the key and no update can ever install over existing installs.

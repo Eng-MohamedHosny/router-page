@@ -7,6 +7,11 @@ android {
     namespace = "io.github.engmohamedhosny.routerpage"
     compileSdk = 36
 
+    lint {
+        // English-only for now (owner rule); values-ar holds a few early strings only.
+        disable += "MissingTranslation"
+    }
+
     defaultConfig {
         // Provisional: the owner may still change it before the first release.
         applicationId = "io.github.engmohamedhosny.routerpage"

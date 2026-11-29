@@ -114,6 +114,7 @@ object RouterWebView {
         webView.destroy()
     }
 
+    @androidx.annotation.OptIn(markerClass = [WebSettingsCompat.ExperimentalSpeculativeLoading::class])
     private fun configureWebSettingsCompat(settings: WebSettings) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
             WebSettingsCompat.setSafeBrowsingEnabled(settings, false)

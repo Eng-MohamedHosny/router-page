@@ -177,13 +177,13 @@ describe('Copy report includes installKind', () => {
 
   it('formats version, channel label and installKind clearly', () => {
     const installedModern = buildReport(base, { electron: '42.11.18', chromium: '148', os: 'Windows_NT 10.0 x64' });
-    expect(installedModern).toContain('app: 0.1.0 · Modern · installed,');
+    expect(installedModern).toContain('app: 0.1.0 · 64-bit (modern channel) · installed,');
 
     const portableLegacy = buildReport(
       { ...base, app: { ...base.app, channel: 'legacy', installKind: 'portable', lowResource: true, hardwareAcceleration: false } },
       { electron: '22.3.27', chromium: '108', os: 'Windows_NT 6.1 ia32' },
     );
-    expect(portableLegacy).toContain('app: 0.1.0 · Legacy · portable,');
+    expect(portableLegacy).toContain('app: 0.1.0 · 32-bit (legacy channel) · portable,');
   });
 });
 
@@ -194,18 +194,19 @@ describe('electron-builder config: side-by-side Modern and Legacy installers + p
 
     expect(modern.appId).not.toBe(legacy.appId);
     expect(modern.productName).toBe('Router Page');
-    expect(legacy.productName).toBe('Router Page (Legacy)');
+    expect(legacy.productName).toBe('Router Page (32-bit)');
     expect(modern.nsis.shortcutName).toBe('Router Page');
-    expect(legacy.nsis.shortcutName).toBe('Router Page (Legacy)');
+    expect(legacy.nsis.shortcutName).toBe('Router Page (32-bit)');
     expect(modern.nsis.uninstallDisplayName).toBe('Router Page');
-    expect(legacy.nsis.uninstallDisplayName).toBe('Router Page (Legacy)');
+    expect(legacy.nsis.uninstallDisplayName).toBe('Router Page (32-bit)');
   });
 
   it('sets expected portable zip and NSIS setup artifact names and assisted per-user options', () => {
     for (const ch of ['modern', 'legacy'] as const) {
       const cfg = loadBuilderConfig(ch);
-      expect(cfg.artifactName).toBe(`RouterPage-\${version}-${ch}-\${arch}-portable.\${ext}`);
-      expect(cfg.nsis.artifactName).toBe(`RouterPage-\${version}-${ch}-\${arch}-setup.\${ext}`);
+      const fileArch = ch === 'modern' ? 'x64' : 'x86';
+      expect(cfg.artifactName).toBe(`RouterPage-\${version}-${fileArch}-portable.\${ext}`);
+      expect(cfg.nsis.artifactName).toBe(`RouterPage-\${version}-${fileArch}-setup.\${ext}`);
       expect(cfg.nsis).toMatchObject({
         oneClick: false,
         allowToChangeInstallationDirectory: true,

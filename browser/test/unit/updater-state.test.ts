@@ -51,12 +51,12 @@ function makeSignedFixtures() {
     notesUrl: `https://github.com/${REPO}/releases/tag/v1.2.0`,
     assets: {
       portable: {
-        name: 'RouterPage-1.2.0-modern-x64-portable.zip',
+        name: 'RouterPage-1.2.0-x64-portable.zip',
         size: portableData.byteLength,
         sha256: portableSha,
       },
       installer: {
-        name: 'RouterPage-1.2.0-modern-x64-setup.exe',
+        name: 'RouterPage-1.2.0-x64-setup.exe',
         size: installerData.byteLength,
         sha256: installerSha,
       },
@@ -95,7 +95,7 @@ describe('path containment and startup cleanup', () => {
 
     const content = Buffer.from('hello-update-binary');
     const sha256 = crypto.createHash('sha256').update(content).digest('hex');
-    const goodName = 'RouterPage-1.2.0-modern-x64-setup.exe';
+    const goodName = 'RouterPage-1.2.0-x64-setup.exe';
     fs.writeFileSync(path.join(updatesDir, goodName), content);
 
     const ok = await verifyContainedFile(updatesDir, goodName, { size: content.byteLength, sha256 });
@@ -133,22 +133,22 @@ describe('path containment and startup cleanup', () => {
     const updatesDir = path.join(root, 'updates');
     fs.mkdirSync(updatesDir);
 
-    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.2.0-modern-x64-setup.exe.part'), 'partial');
-    fs.writeFileSync(path.join(updatesDir, 'RouterPage-0.9.0-modern-x64-setup.exe'), 'old');
-    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.0.0-modern-x64-setup.exe'), 'same');
-    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.1.0-modern-x64-setup.exe'), 'newer');
-    fs.symlinkSync(path.join(updatesDir, 'RouterPage-1.1.0-modern-x64-setup.exe'), path.join(updatesDir, 'evil.exe'));
+    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.2.0-x64-setup.exe.part'), 'partial');
+    fs.writeFileSync(path.join(updatesDir, 'RouterPage-0.9.0-x64-setup.exe'), 'old');
+    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.0.0-x64-setup.exe'), 'same');
+    fs.writeFileSync(path.join(updatesDir, 'RouterPage-1.1.0-x64-setup.exe'), 'newer');
+    fs.symlinkSync(path.join(updatesDir, 'RouterPage-1.1.0-x64-setup.exe'), path.join(updatesDir, 'evil.exe'));
 
     const res = await cleanupUpdatesDir(updatesDir, '1.0.0');
     expect(res.errors).toEqual([]);
     expect(res.removed.sort()).toEqual([
-      'RouterPage-0.9.0-modern-x64-setup.exe',
-      'RouterPage-1.0.0-modern-x64-setup.exe',
-      'RouterPage-1.2.0-modern-x64-setup.exe.part',
+      'RouterPage-0.9.0-x64-setup.exe',
+      'RouterPage-1.0.0-x64-setup.exe',
+      'RouterPage-1.2.0-x64-setup.exe.part',
       'evil.exe',
     ]);
-    expect(res.kept).toEqual(['RouterPage-1.1.0-modern-x64-setup.exe']);
-    expect(fs.existsSync(path.join(updatesDir, 'RouterPage-1.1.0-modern-x64-setup.exe'))).toBe(true);
+    expect(res.kept).toEqual(['RouterPage-1.1.0-x64-setup.exe']);
+    expect(fs.existsSync(path.join(updatesDir, 'RouterPage-1.1.0-x64-setup.exe'))).toBe(true);
   });
 });
 
@@ -225,7 +225,7 @@ describe('UpdaterStateMachine', () => {
     // Download again to completion
     const d3 = sm.download();
     await new Promise((r) => setTimeout(r, 0));
-    resolveDl('/updates/RouterPage-1.2.0-modern-x64-setup.exe');
+    resolveDl('/updates/RouterPage-1.2.0-x64-setup.exe');
     const ready = await d3;
     expect(ready.status).toBe('ready');
   });

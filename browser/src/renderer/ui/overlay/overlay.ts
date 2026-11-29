@@ -277,7 +277,7 @@ export async function startOverlay(): Promise<void> {
         : h('div', { class: 'diag-note' }, S.diagInternal),
       d ? h('div', { class: 'diag-sec' }, h('h4', null, S.diagNetwork),
         kv(S.diagWifi, d.network.wifiName ?? S.ethernet), kv(S.diagPc, d.network.pcIp, false, true), kv(S.diagGateway, d.network.gateway, false, true),
-        kv(S.diagApp, S.diagAppLine(d.app.version, d.app.channel === 'modern' ? 'Modern' : 'Legacy', S.installKinds[d.app.installKind], d.app.lowResource, d.app.hardwareAcceleration))) : null,
+        kv(S.diagApp, S.diagAppLine(d.app.version, S.channelNames[d.app.channel], S.installKinds[d.app.installKind], d.app.lowResource, d.app.hardwareAcceleration))) : null,
       h('div', { class: 'diag-actions' }, h('button', { class: 'btn-secondary', onClick: () => { void bridge.diagnostics.copyReport().then(() => { close(); toast(tr().tReportCopied); }); } }, icon('copy', 15, 2), S.copyReport))));
   }
 

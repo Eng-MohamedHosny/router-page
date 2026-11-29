@@ -24,7 +24,8 @@ export function buildReport(
   extra: { electron: string; chromium: string; os: string; updater?: string; attempts?: string[]; error?: string; note?: string },
 ): string {
   const c = d.connection;
-  const channelLabel = d.app.channel === 'modern' ? 'Modern' : 'Legacy';
+  // users read "Legacy" as an old version, so they see the bitness; support still gets the channel id
+  const channelLabel = `${d.app.channel === 'modern' ? '64-bit' : '32-bit'} (${d.app.channel} channel)`;
   const lines = [
     'Router Page diagnostics',
     `app: ${d.app.version} · ${channelLabel} · ${d.app.installKind}, low-resource ${d.app.lowResource ? 'on' : 'off'}, hardware acceleration ${d.app.hardwareAcceleration ? 'on' : 'off'}`,

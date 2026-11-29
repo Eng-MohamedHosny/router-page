@@ -580,9 +580,9 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
     chromium: process.versions.chrome,
     installKind: (globalThis as any).__rp.info.installKind as string,
   }));
-  const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
+  const channelLabel = channelId === 'modern' ? '64-bit' : '32-bit';
   await expect(ui.page.locator('.about-head .card-sub')).toHaveText(`${runtime.version} · ${channelLabel} · ${runtime.installKind}`);
-  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
+  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium} · ${channelLabel}`);
   await expect(ui.page.locator('.author .author-text > span')).toHaveText('Created by Eng. Mohamed Hosny');
   await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);
   await expect(ui.page.locator('.author .author-link')).toHaveText(['GitHub', 'LinkedIn']);

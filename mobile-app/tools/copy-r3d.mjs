@@ -1,6 +1,7 @@
-// Copies the 3D router's shared files, unchanged, into the app's assets:
+// Copies the 3D routers' shared files, unchanged, into the app's assets:
 //   assets/r3d/router3d.js  the canvas bundle (window.Router3D with three.js), as the boards use it
 //   assets/r3d/router.glb   the desktop's `rezus` model (glb:rezus, the 4-antenna gaming router)
+//   assets/r3d/we.glb, antennas.glb   the desktop's other two models, under their own names
 // index.html and r3d.js next to them are written by hand.
 //
 //   node mobile-app/tools/copy-r3d.mjs          copy
@@ -14,6 +15,8 @@ const out = join(repo, 'mobile-app', 'app', 'src', 'main', 'assets', 'r3d');
 const files = [
   ['docs/mobile/design-handoff/assets/d1c4d77189120a2480ed9a6fdc96f63d.js', 'router3d.js'],
   ['browser/src/renderer/ui/assets3d/rezus.glb', 'router.glb'],
+  ['browser/src/renderer/ui/assets3d/we.glb', 'we.glb'],
+  ['browser/src/renderer/ui/assets3d/antennas.glb', 'antennas.glb'],
 ];
 
 // the script is text: it is kept with LF endings whatever the checkout of its source uses

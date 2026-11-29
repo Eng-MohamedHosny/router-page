@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.engmohamedhosny.routerpage.ui.components.HeroRouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.routerImageOf
 import io.github.engmohamedhosny.routerpage.ui.screens.common.RouterArtId
@@ -51,7 +50,7 @@ class AppPrefs(private val store: SharedPreferences) {
         }
 
     /** The picture of [hero] as the start page and the splash draw it. */
-    val heroImage: Int get() = if (hero == RouterArtId.Rezus) HeroRouterImage else hero.drawableRes
+    val heroImage: Int get() = hero.model?.still ?: hero.drawableRes
 
     /** Light by default (the owner's default is Light Sky). */
     var mode: ThemeMode

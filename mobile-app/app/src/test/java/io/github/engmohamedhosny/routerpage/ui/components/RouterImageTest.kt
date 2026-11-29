@@ -101,7 +101,7 @@ class RouterImageTest {
 
     @Test
     fun anUnknownNameIsTheDefaultAndNeverFails() {
-        listOf(null, "", "nope", "glb:we", "rezus").forEach {
+        listOf(null, "", "nope", "glb:we", "rezus", "we", "antennas").forEach {
             assertEquals(RouterImage.White2c, routerImageOf(it))
         }
         assertNull(findRouterImage("nope"))
@@ -115,7 +115,7 @@ class RouterImageTest {
             assertEquals(it.res, it.art().drawableRes)
             assertEquals(it, routerImageForRes(it.res))
         }
-        assertEquals(RouterImage.entries.size + 1, RouterArtId.entries.size)
+        assertEquals(RouterImage.entries.size + 3, RouterArtId.entries.size)
         assertEquals(RouterImage.White2c, RouterArtId.Rezus.image())
     }
 

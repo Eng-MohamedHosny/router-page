@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
+import io.github.engmohamedhosny.routerpage.ui.components.Router3DModel
 import io.github.engmohamedhosny.routerpage.ui.components.findRouterImage
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
@@ -92,21 +93,30 @@ fun rememberBoardColors(): BoardColors {
 }
 
 /**
- * A router picture as the hero, onboarding, error and saved sign-in screens take it: the 3D router
- * [Rezus], or any picture of the desktop catalog.
+ * A router picture as the hero, onboarding, error and saved sign-in screens take it: a 3D router
+ * ([Rezus], [We], [Antennas]), or a picture of the desktop catalog.
  */
 class RouterArtId private constructor(
     val id: String,
     @DrawableRes val drawableRes: Int,
-    /** The catalog picture; null for the 3D router. */
+    val title: String,
+    /** The catalog picture; null for a 3D router. */
     val image: RouterImage? = null,
-    val is3dHero: Boolean = false,
+    /** The 3D router; null for a picture. */
+    val model: Router3DModel? = null,
 ) {
+    val is3dHero: Boolean get() = model != null
+
     override fun toString(): String = "RouterArtId($id)"
 
     companion object {
-        val Rezus = RouterArtId("rezus", R.drawable.b_router_rezus, is3dHero = true)
-        private val pictures = RouterImage.entries.map { RouterArtId(it.id, it.res, it) }
+        private fun of3d(model: Router3DModel) = RouterArtId(model.id, model.twin, model.title, model = model)
+
+        val Rezus = of3d(Router3DModel.Rezus)
+        val We = of3d(Router3DModel.We)
+        val Antennas = of3d(Router3DModel.Antennas)
+        private val models = listOf(Rezus, We, Antennas)
+        private val pictures = RouterImage.entries.map { RouterArtId(it.id, it.res, it.title, image = it) }
 
         fun of(image: RouterImage): RouterArtId = pictures[image.ordinal]
 
@@ -119,10 +129,13 @@ class RouterArtId private constructor(
         val Graphite3 = of(RouterImage.Graphite3)
         val Slate2 = of(RouterImage.Slate2)
 
-        val entries: List<RouterArtId> = listOf(Rezus) + pictures
+        val Front2 = of(RouterImage.Front2)
+        val Icon1 = of(RouterImage.Icon1)
+
+        val entries: List<RouterArtId> = models + pictures
 
         /** The art stored as [stored], or null when there is none by that name. */
         fun find(stored: String?): RouterArtId? =
-            if (stored == Rezus.id) Rezus else findRouterImage(stored)?.let(::of)
+            models.firstOrNull { it.id == stored } ?: findRouterImage(stored)?.let(::of)
     }
 }

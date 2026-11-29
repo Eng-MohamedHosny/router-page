@@ -119,6 +119,27 @@ class Router3DViewTest {
     }
 
     @Test
+    fun theStartPagesHeroLoadsItsOwnModelAndFollowsAChange() {
+        var hero by mutableStateOf(Router3DModel.We.still)
+        composeRule.setContent {
+            RouterPageTheme(isLowRamOverride = false) { Router3DHero(hero, Modifier.size(100.dp)) }
+        }
+        composeRule.waitForIdle()
+        val web = webViews().single()
+        assertTrue(shadowOf(web).lastLoadedUrl.contains("?model=we&"))
+
+        hero = Router3DModel.Antennas.still
+        composeRule.waitForIdle()
+        assertSame(web, webViews().single())
+        assertTrue(shadowOf(web).lastLoadedUrl.contains("?model=antennas&"))
+
+        // a 2D picture is drawn as a picture
+        hero = RouterImage.Slate2.res
+        letTheGraceEnd()
+        assertEquals(emptyList<WebView>(), webViews())
+    }
+
+    @Test
     fun aLowRamPhoneGetsTheStillAndNoWebView() {
         content(lowRam = true)
         composeRule.waitForIdle()

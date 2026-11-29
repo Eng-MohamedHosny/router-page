@@ -29,14 +29,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
-import io.github.engmohamedhosny.routerpage.R
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
 /*
- * The desktop's 3D router (three.js, `glb:rezus`) for any screen:
+ * The desktop's 3D routers (three.js, the `glb:*` models of [Router3DModel]) for any screen:
  *
  *     Router3DView(Modifier.size(300.dp, 190.dp))          // drag to turn, tap to hop
- *     Router3DHero(heroDrawable, Modifier...)              // 3D when the hero is the 3D router
+ *     Router3DHero(heroDrawable, Modifier...)              // 3D when the hero is a 3D router
  *
  * The camera frames the router by the slot's height, so give it the shape of the boards' slot
  * (300x190) or taller. Until WebGL has drawn it, a still of its first pose stands in; on low-RAM
@@ -46,6 +45,7 @@ import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
  */
 
 /**
+ * @param model the 3D router to show
  * @param fallback the still for phones that get no 3D
  * @param fallbackModifier insets that still inside the slot, where its framing differs
  * @param flying the router is being flown into place: drawn at 60 fps instead of 30 and held at its
@@ -54,7 +54,8 @@ import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 @Composable
 fun Router3DView(
     modifier: Modifier = Modifier,
-    @DrawableRes fallback: Int = HeroRouterImage,
+    model: Router3DModel = Router3DModel.Rezus,
+    @DrawableRes fallback: Int = model.still,
     contentDescription: String? = null,
     flying: Boolean = false,
     fallbackModifier: Modifier = Modifier,
@@ -74,12 +75,12 @@ fun Router3DView(
         if (activity == null || still || LocalInspectionMode.current) {
             RouterPicture(fallback, Modifier.fillMaxSize().then(fallbackModifier))
         } else {
-            LiveRouter(activity, flying)
+            LiveRouter(activity, model, flying)
         }
     }
 }
 
-/** The start page's router: the 3D one when [hero] is it, else the picture the user picked, lit. */
+/** The start page's router: 3D when [hero] is a 3D router's still, else the picture the user picked, lit. */
 @Composable
 fun Router3DHero(
     @DrawableRes hero: Int,
@@ -87,8 +88,9 @@ fun Router3DHero(
     contentDescription: String? = null,
     flying: Boolean = false,
 ) {
-    if (hero == HeroRouterImage) {
-        Router3DView(modifier, hero, contentDescription, flying)
+    val model = Router3DModel.ofStill(hero)
+    if (model != null) {
+        Router3DView(modifier, model, hero, contentDescription, flying)
     } else {
         val described = if (contentDescription == null) {
             modifier
@@ -103,10 +105,10 @@ fun Router3DHero(
 private const val POSTER_FADE_MILLIS = 150
 
 @Composable
-private fun LiveRouter(activity: Activity, flying: Boolean) {
+private fun LiveRouter(activity: Activity, model: Router3DModel, flying: Boolean) {
     val resolver = activity.contentResolver
     val still = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    val look = Router3DLook(RouterPageTheme.isDark, still)
+    val look = Router3DLook(RouterPageTheme.isDark, still, model)
     val engine = remember(activity) { Router3DEngine.of(activity) }
     val slot = remember(engine) { Router3DSlot(activity) }
 
@@ -119,7 +121,7 @@ private fun LiveRouter(activity: Activity, flying: Boolean) {
     if (!slot.live || poster > 0f) {
         // the page's first frame, so that the change to WebGL does not show
         Image(
-            painter = painterResource(if (look.dark) R.drawable.r3d_poster_dark else R.drawable.r3d_poster),
+            painter = painterResource(if (look.dark) model.posterDark else model.poster),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()

@@ -115,7 +115,7 @@ class RouterImageTest {
             assertEquals(it.res, it.art().drawableRes)
             assertEquals(it, routerImageForRes(it.res))
         }
-        assertEquals(RouterImage.entries.size + 3, RouterArtId.entries.size)
+        assertEquals(RouterImage.entries.size + 2, RouterArtId.entries.size)
         assertEquals(RouterImage.White2c, RouterArtId.Rezus.image())
     }
 

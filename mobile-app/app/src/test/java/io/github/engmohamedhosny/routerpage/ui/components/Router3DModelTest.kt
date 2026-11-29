@@ -48,9 +48,11 @@ class Router3DModelTest {
 
     @Test
     fun thePageFramesEveryModelAsTheDesktopDoes() {
-        val desktop = desktopModels()
+        // the phone carries the owner's pick of the desktop's models (antennas is left out)
+        val ids = Router3DModel.entries.map { it.id }.toSet()
+        val desktop = desktopModels().filterKeys { it in ids }
         val page = pageModels()
-        assertEquals(desktop.keys, Router3DModel.entries.map { it.id }.toSet())
+        assertEquals(ids, desktop.keys)
         assertEquals(desktop.keys, keys(page))
         desktop.forEach { (id, item) ->
             val opts = item.getJSONObject("opts")
@@ -99,7 +101,7 @@ class Router3DModelTest {
     @Test
     fun theStartPageGridIsTheTwoModelsThenTheOwnersPictures() {
         assertEquals(
-            listOf("rezus", "we", "white2c", "black3b", "graphite3", "slate2", "front2", "icon1", "seta3"),
+            listOf("rezus", "we", "white2c", "black3b", "graphite3", "slate2", "front2", "icon1", "setA3"),
             AppearanceSettingsState.DefaultHeroChoices.map { it.id },
         )
         assertEquals(RouterArtId.Rezus, AppearanceSettingsState().selectedHero)

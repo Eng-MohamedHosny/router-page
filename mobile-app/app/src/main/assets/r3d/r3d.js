@@ -10,12 +10,12 @@
   var query = new URLSearchParams(location.search);
   var dark = query.get('theme') === 'dark';
   var still = query.get('motion') === 'reduce';
-  // The `opts` of the desktop catalog's entries "glb:rezus", "glb:we" and "glb:antennas"
+  // The `opts` of the desktop catalog's entries "glb:rezus" and "glb:we"
   // (browser/src/renderer/ui/lib/catalog.gen.ts); what is left out is the bundle's own default, which
   // is hero3d.ts's too. Plain JSON: Router3DModelTest compares it with the catalog.
   var MODELS = {
     "rezus": { "url": "router.glb", "startAngle": -0.5, "distance": 7, "exposure": 1.1, "darkExposure": 1.7 },
-    "we": { "url": "we.glb", "startAngle": 2.64, "distance": 6.4, "size": 2.4 },
+    "we": { "url": "we.glb", "startAngle": 2.64, "distance": 6.4, "size": 2.4 }
   };
   var name = query.get('model');
   var model = Object.prototype.hasOwnProperty.call(MODELS, name) ? MODELS[name] : MODELS.rezus;

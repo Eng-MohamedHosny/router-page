@@ -77,9 +77,12 @@ import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingScre
 import io.github.engmohamedhosny.routerpage.ui.screens.routers.RoutersCallbacks
 import io.github.engmohamedhosny.routerpage.ui.screens.routers.RoutersScreen
 import io.github.engmohamedhosny.routerpage.ui.screens.routers.RoutersUiState
-import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutLinkAction
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutScreen
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutScreenState
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.GeneralSettingsScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.HelpScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.LicencesScreen
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.PrivacyScreen
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.AppearanceSettingsScreen
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.AppearanceSettingsState
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.SecuritySettingsScreen
@@ -343,15 +346,27 @@ private fun CurrentScreen(controller: AppController, screen: AppScreen, topBar: 
                     versionLine = "Android ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · WebView $webView",
                 ),
                 onBack = controller::back,
-                onLinkClick = { action ->
-                    if (action == AboutLinkAction.ShowWelcomeTour) {
-                        controller.showTour()
-                    } else {
-                        controller.message(R.string.app_not_available)
-                    }
-                },
+                onLinkClick = controller::aboutLink,
+                onAuthorLink = controller::openAuthorLink,
             )
         }
+
+        AppScreen.General -> SystemBars {
+            GeneralSettingsScreen(onBack = controller::back, onShowTour = controller::showTour)
+        }
+
+        AppScreen.Help -> SystemBars {
+            HelpScreen(
+                onBack = controller::back,
+                onCopyReport = controller::copyDiagnostics,
+                onAuthorLink = controller::openAuthorLink,
+                onShowTour = controller::showTour,
+            )
+        }
+
+        AppScreen.Privacy -> SystemBars { PrivacyScreen(onBack = controller::back) }
+
+        AppScreen.Licences -> SystemBars { LicencesScreen(onBack = controller::back) }
     }
 }
 

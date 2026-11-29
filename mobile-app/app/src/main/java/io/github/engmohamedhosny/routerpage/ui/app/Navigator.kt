@@ -3,6 +3,8 @@ package io.github.engmohamedhosny.routerpage.ui.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutLinkAction
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.SettingsSection
 
 /** The full-screen places of the app. [Browser] is the current tab: its start page or its router. */
 sealed interface AppScreen {
@@ -26,6 +28,31 @@ sealed interface AppScreen {
     data object Security : AppScreen
 
     data object About : AppScreen
+
+    data object General : AppScreen
+
+    data object Help : AppScreen
+
+    data object Privacy : AppScreen
+
+    data object Licences : AppScreen
+}
+
+/** The page a Settings row opens; null for "My routers", which has its own way in. */
+fun screenFor(section: SettingsSection): AppScreen? = when (section) {
+    SettingsSection.General -> AppScreen.General
+    SettingsSection.Appearance -> AppScreen.Appearance
+    SettingsSection.Security, SettingsSection.SavedSignIns -> AppScreen.Security
+    SettingsSection.MyRouters -> null
+    SettingsSection.About -> AppScreen.About
+}
+
+/** The page an About row opens; null for the welcome tour, which starts over at its first step. */
+fun screenFor(action: AboutLinkAction): AppScreen? = when (action) {
+    AboutLinkAction.HelpAndFeedback -> AppScreen.Help
+    AboutLinkAction.ShowWelcomeTour -> null
+    AboutLinkAction.Privacy -> AppScreen.Privacy
+    AboutLinkAction.OpenSourceLicences -> AppScreen.Licences
 }
 
 /** App-wide sheets and dialogs. Back closes them before anything else. */

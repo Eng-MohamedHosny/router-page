@@ -51,6 +51,8 @@ import io.github.engmohamedhosny.routerpage.ui.screens.loading.RouterToast
 import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingStep
 import io.github.engmohamedhosny.routerpage.ui.screens.onboarding.OnboardingUiState
 import io.github.engmohamedhosny.routerpage.ui.screens.routers.RouterMenuAction
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutLinkAction
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.AuthorLink
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.SettingsSection
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.BrowserMenuAction
 import io.github.engmohamedhosny.routerpage.ui.screens.splash.SplashConcept
@@ -747,20 +749,23 @@ class AppController(
             BrowserMenuAction.SecurityForOldRouters, BrowserMenuAction.SavedSignIns -> nav.push(AppScreen.Security)
             BrowserMenuAction.ClearBrowsingData -> clearBrowsingData()
             BrowserMenuAction.Settings -> nav.push(AppScreen.Settings)
-            BrowserMenuAction.HelpAndFeedback -> message(R.string.app_not_available)
+            BrowserMenuAction.HelpAndFeedback -> nav.push(AppScreen.Help)
             BrowserMenuAction.AboutRouterPage -> nav.push(AppScreen.About)
         }
     }
 
     fun openSection(section: SettingsSection) {
-        when (section) {
-            SettingsSection.General -> message(R.string.app_not_available)
-            SettingsSection.Appearance -> nav.push(AppScreen.Appearance)
-            SettingsSection.Security, SettingsSection.SavedSignIns -> nav.push(AppScreen.Security)
-            SettingsSection.MyRouters -> showRouters()
-            SettingsSection.About -> nav.push(AppScreen.About)
-        }
+        val screen = screenFor(section)
+        if (screen == null) showRouters() else nav.push(screen)
     }
+
+    fun aboutLink(action: AboutLinkAction) {
+        val screen = screenFor(action)
+        if (screen == null) showTour() else nav.push(screen)
+    }
+
+    /** The tap on the button that names the page is the confirmation. */
+    fun openAuthorLink(link: AuthorLink) = openInBrowser(Uri.parse(link.url))
 
     fun clearBrowsingData() {
         commitClosedTab()
@@ -784,7 +789,7 @@ class AppController(
         clipboard.setPrimaryClip(ClipData.newPlainText("Router Page", value))
     }
 
-    /** Only public http(s) links, and only after the user confirmed. */
+    /** Only public http(s) links, and only after the user asked for it. */
     fun openInBrowser(uri: Uri) {
         if (!ExternalLinks.open(uri, host::startExternal)) message(R.string.app_no_browser, warn = true)
     }

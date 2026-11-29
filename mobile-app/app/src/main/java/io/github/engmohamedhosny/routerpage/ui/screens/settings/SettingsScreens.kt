@@ -66,7 +66,7 @@ import io.github.engmohamedhosny.routerpage.ui.theme.VioletTheme
 // --------------------------------------------------------------------------- Shared Settings Chrome
 
 @Composable
-private fun SettingsScaffold(
+internal fun SettingsScaffold(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -902,6 +902,7 @@ fun AboutScreen(
     state: AboutScreenState,
     onBack: () -> Unit,
     onLinkClick: (AboutLinkAction) -> Unit,
+    onAuthorLink: (AuthorLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = RouterPageTheme.palette
@@ -983,7 +984,9 @@ fun AboutScreen(
             }
         }
 
-        // Card 2: Links (padding: 4dp 6dp, rows height 52dp)
+        AuthorCard(onAuthorLink)
+
+        // Links (padding: 4dp 6dp, rows height 52dp)
         val links: List<Triple<AboutLinkAction, ImageVector, String>> = listOf(
             Triple(AboutLinkAction.HelpAndFeedback, BoardIcons.Help, stringResource(R.string.rp_b_about_help)),
             Triple(AboutLinkAction.ShowWelcomeTour, BoardIcons.Star, stringResource(R.string.rp_b_about_tour)),
@@ -1094,6 +1097,7 @@ private fun SettingsAboutDarkPreview() {
             state = AboutScreenState(),
             onBack = {},
             onLinkClick = {},
+            onAuthorLink = {},
         )
     }
 }

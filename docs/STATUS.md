@@ -185,3 +185,38 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - Not tested on a real H168N.
   - The TLS-bridge (443) path doesn't share this leniency.
 - **Known issue:** `handleRequest` adds a socket listener per request on reused proxy connections (`MaxListenersExceededWarning`).
+
+## Round 7 (2026-11-28/29): print preview, installer, shortcuts, About, Arabic, auto-update, merged
+- **WS9:** a PDF.js print preview on both channels, with no site isolation. It's lazy-loaded: +0 MB idle, about +76 MB while open on Legacy.
+- **WS10:** portable zip plus an NSIS `-setup.exe` per channel.
+  - Modern and Legacy install side by side.
+  - `installKind` shows in About and in the report.
+  - The installed build keeps its profile in `%APPDATA%\RouterPage[-Legacy]`.
+- **WS11:**
+  - the TLS version in the http→https banner;
+  - Ctrl+1..8 / Ctrl+9 / Ctrl+Shift+PgUp/PgDn;
+  - the proxy per-request socket-listener leak is fixed.
+- **About:**
+  - the Credits card is removed;
+  - an 88 px photo;
+  - GitHub/LinkedIn buttons go through `app.openLink` to the fixed `AUTHOR_LINKS`.
+- **WS12:** Arabic UI + RTL + Settings → Language (system / English / العربية, applied live).
+  - Tahoma is the Arabic fallback font for Win7.
+  - IPs and addresses stay LTR.
+  - The diagnostics report stays English.
+- **WS13:** a signed auto-updater (`docs/auto-update-design.md`).
+  - Each channel gets only its own feed, and there are no downgrades.
+  - Nothing downloads without a click.
+  - NSIS installs upgrade silently and relaunch; portable builds download the file and reveal its folder.
+  - It's DISABLED until the owner does the steps in `docs/auto-update.md` (`UPDATE_REPO` + `packaging/update-keys.json`).
+- **Gate (Windows, 2026-11-29):**
+  - typecheck clean; unit 494/494 on both channels.
+  - e2e, Modern and Legacy: 2 failures each, the same 2 on both channels. Both were stale tests, fixed in `ea4e0b0`:
+    - `app-ui:564` still expected the old author card and the Credits card;
+    - `ui-feedback:263` read the Add router button's style mid hover-fade.
+  - Rerun of `app-ui` + `ui-feedback`:
+    - Legacy 30/30.
+    - Modern 30/30 on the second run. The first had a one-off failure at `app-ui:245` (router menu shortcuts).
+  - The Round 7 failures noted on Linux (platform shims, keyboard-tabs, owner-fixes, ui-window zoom) all passed in this full run.
+  - Before this run, `npm ci` under npm 11 skipped Electron's install script. Run `node node_modules/electron/install.js` after `npm ci`.
+- **Not verified:** RTL visuals in use, Arabic on a real Win7 PC, and an updater end-to-end run against a mock feed.

@@ -1,6 +1,6 @@
 # Desktop handoff (Router Page for Windows, `browser/`)
 
-Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (overnight, Linux). Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest; Round 7 is being written).
+Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (morning, Windows). Rules: `docs/ORCHESTRATION.md` (roles, gate, hard rules, handoff). Checklist: `docs/desktop-roadmap.md`. History: `docs/STATUS.md` (Round 6 is the latest; Round 7 is being written).
 
 ## Scope
 - **Mine:** `browser/` and `docs/`, except `docs/mobile/`.
@@ -28,32 +28,18 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (overnight, Linux). R
   - **On Linux after both merges:** typecheck OK, unit 491/494 (only `ci-guard`, as expected), and esbuild builds both channels.
   - **Linux debate thread** (reuse it): `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`.
   - **Neon quota is shared with the mobile chat** and ran out twice tonight. Keep delegated tasks small and tell Neon to commit often.
-- **Full gate after the Round 7 merges is NOT done** (state 2026-11-28 22:55 Cairo):
-  - The first run was cut by a T3 restart. Modern got 82 passed / 7 failed before it stopped. 2 of the failures were sandbox-probe timeouts while the mobile Gradle builds were loading the PC. The causes of the other 5 are unknown: app-ui:564 help/tour, platform:84 shims, ui-feedback:263 scan results, ui-owner-fixes:155 tab hold, ui-signin-zyxel:89, ui-signin:60 wrong password, ui-window:69 zoom.
-  - **Rerun of those Modern specs: 48 passed, 2 failed.** The failures were a sandbox-probe timeout (load) and `platform.e2e.ts:84` (the shims test).
-    - The shims test also failed under load in Round 6, then passed in isolation. Check whether it's flaky or real on the next Windows session.
-  - **Legacy full: 112 passed, 4 failed, 1 skipped (first run, not rerun):**
-    - `app-ui:564` (Help → welcome tour);
-    - `ui-feedback:116` (zoom menu / new window zoomed);
-    - `ui-keyboard-tabs:143` (unmodified digits / PageUp reach the page). This one is WS11's new spec. It passed in Neon's own run, so check it first.
-    - `ui-owner-fixes:74` (tab release overlap).
-  - **hg531: 3/3 passed.**
-  - **Next Windows session:**
-    - rerun these 4 Legacy specs plus Modern `platform.e2e` once;
-    - fix the real failures, then build.
-    - These can be investigated on Linux by reading the code and specs, but e2e can't run there.
-  - Legacy `ui-window.e2e.ts:529` (tear-off) failed once in WS9's own run.
-  - **No new builds exist for Round 7. Don't tell the owner to test Round 7 until the gate passes on Windows.**
+- **Round 7 gate PASSED on Windows (2026-11-29 morning), and it covers WS12 + WS13:**
+  - typecheck clean; unit 494/494.
+  - The full e2e run failed the same 2 stale tests on both channels; both are fixed in `ea4e0b0`. The reruns pass 30/30 on both channels (`app-ui:245` flaked once on Modern). Details in STATUS Round 7.
+  - **Builds are done** and copied to `H:\Side Projects\RouterPage-release\{modern,legacy}` as `*-portable.zip` and `*-setup.exe`. The older Nov 27 `*.zip` files there are stale.
+  - The owner has been told what to test. Wait for his report.
 - **Where work continues:**
   - From 2026-11-28 night, the desktop orchestrator runs on the owner's Linux box (T3 env `instabox-remote-mo`), clone `/data/home/Projects/router-page`.
   - Windows-only steps wait for the Windows PC (H:\Side Projects\Router Page): the e2e gates, `hg531`, `dist` (NSIS/zip), RAM measurement on Windows, and Win7.
   - On Linux, do code + typecheck + unit tests + design work, and commit + push `main`. Before each new task, `git pull --rebase origin main`, because the mobile chat pushes to `main` too.
 
 ## Next steps (ordered)
-1. **On the next Windows session**, run the full gate once (rerun failed specs once only) and fix real failures. It now also covers WS12 and WS13. Then:
-   - write Round 7 in STATUS (WS9/10/11 + About + WS12 + WS13) and push;
-   - `dist` both channels to `H:\Side Projects\RouterPage-release`;
-   - tell the owner what to test: print preview on Legacy, the installer, About, the shortcuts, Arabic (Settings → Language), and the About → Updates card (shows "disabled in this build").
+1. **The owner's test report on the Round 7 builds** (print preview on Legacy, the installer, About + Updates card, the shortcuts, Arabic). Fix what he finds.
 2. **Windows e2e for the updater:** a loopback mock feed on an unpackaged build (`ROUTERPAGE_TEST_MODE=1` + `ROUTERPAGE_UPDATE_TEST_FEED_URL` + `ROUTERPAGE_UPDATE_TEST_KEYS`), a silent NSIS upgrade + relaunch (`/S --updated --force-run`), and the portable reveal. Also Win7 TLS to github.com.
 3. **Next Neon wave:**
    - RAM (targets: Modern < 320 MB, Legacy < 200 MB working set, now about 563/455 and 372);
@@ -74,6 +60,8 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (overnight, Linux). R
   - Symptoms: the sandbox-probe timeout, the `platform` shims test, and the `ui-window` drag via `post-drag.ps1`.
   - Rerun only the failed specs once: `node scripts/channel.mjs e2e <ch> -- <spec names>`.
   - Grep for `x `/`N) `/`passed`/`failed` lines, so the failed names aren't lost.
+- **npm 11 `npm ci` skips Electron's install script** (no `node_modules/electron/dist`, so `ci-guard` fails and e2e can't start). Run `node node_modules/electron/install.js` after `npm ci`.
+- **`dist` writes to `browser/release/<ch>`.** Copy the zip + setup.exe to `H:\Side Projects\RouterPage-release\<ch>`.
 - **Background waits:** `t3_background_wait` needs the Bash background task id, not a delegate id.
 - **`ui:shots`:** it rewrites ~190 tracked PNGs in `docs/ui-build/screens`. Revert them with `git checkout -- docs/ui-build/screens` unless the change is intended.
 - **HTTPS short bodies:** the TLS-bridge path is still not lenient to them. WS11's analysis says to wait for a field report, then do a per-host opt-in.

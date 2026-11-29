@@ -163,3 +163,10 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Lint** now passes (pre-existing opt-in errors fixed, MissingTranslation off for English-only).
 - **Gate** (what this machine can run): 597/597 JVM, lint OK, release APK 3.55 MB, debug APK 18.6 MB. Not run here: instrumented tests (SignInFlowTest, AuthGateFlowTest), release-minified TLS test, router smoke.
 - Revyl final check (`main-0368c81-debug`): start, error page actions, Copy report, address edit on the error page, Open https.
+
+## Round 7: owner feedback on round 6 (2026-11-29)
+- **Pages filled** (`580d56a`, Sonnet): About with the author card (photo, "Created by Eng. Mohamed Hosny", GitHub + LinkedIn, from the desktop About), Help & feedback, Privacy, Open-source licences, Settings → General (welcome tour). Full licence texts still to add before a public release.
+- **Router art** (`82731ad`, Sonnet): all 22 desktop router images + 2 drawn icons, generated catalog (`tools/gen-router-art.mjs`, drift test), LED patterns boot/chase/traffic/wifi like the desktop CSS; pickers grouped Photo/Isometric/Drawn; old icon ids mapped. 3D stays one model. LEDs seen blinking on Revyl.
+- **Shared debug signing key** in the repo (`2322fe9`), same cert as round 6: APKs from any machine install over each other.
+- APK size: the 17-18 MB file is the debug build; the R8 build is 3.8 MB and is now released too.
+- Gate: 635/635 JVM, lint OK. Release: `mobile-debug-20261129-2` (private pre-release).

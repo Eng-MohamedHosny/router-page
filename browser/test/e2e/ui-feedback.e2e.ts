@@ -279,7 +279,9 @@ test('scan results: only unsaved devices get "Add router", which opens the dialo
   await ui.overlay.evaluate(() => window.rp.overlay.close());
   await ui.waitOverlay(null);
 
-  // the same glass button as "Scan again"
+  // the same glass button as "Scan again", at rest: the click left the mouse on it, so leave and let the hover fade end
+  await ui.page.mouse.move(1, 1);
+  await until(() => ui.page.locator('.scan-panel .add-found, .chip.find-btn').evaluateAll((els) => els.reduce((n, e) => n + e.getAnimations().length, 0)), (n) => n === 0);
   const look = (selector: string) =>
     ui.page.locator(selector).evaluate((e) => {
       const s = getComputedStyle(e);

@@ -583,9 +583,11 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
   const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
   await expect(ui.page.locator('.about-head .card-sub')).toHaveText(`${runtime.version} · ${channelLabel} · ${runtime.installKind}`);
   await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
-  await expect(ui.page.locator('.author')).toHaveText('Created by Eng. Mohamed Hosny');
+  await expect(ui.page.locator('.author .author-text > span')).toHaveText('Created by Eng. Mohamed Hosny');
   await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);
-  for (const author of ['ReZuSZverus', 'AmrTi70', 'assetfactory']) await expect(ui.page.locator('.credit', { hasText: author })).toHaveCount(1);
+  await expect(ui.page.locator('.author .author-link')).toHaveText(['GitHub', 'LinkedIn']);
+  // the Credits card is gone from About (the licences live in the open-source notices)
+  await expect(ui.page.locator('.credit')).toHaveCount(0);
   // Chromium 108 must stretch the tile button's rows like Chromium 148 does
   await goRouters();
   const widths = await ui.page.locator('.tile-open').first().evaluate((el) => [el.querySelector('.thumb')!.clientWidth, el.querySelector('.tile-cred')!.clientWidth, el.clientWidth]);

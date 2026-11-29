@@ -1,6 +1,6 @@
 // WS12: Arabic UI. Every EN key has an AR twin of the same shape; locale + RTL helpers.
 import { describe, expect, it } from 'vitest';
-import { AR, EN, SC_AR, SC_EN, catalogTitle, certProblemLabel, stringsFor } from '../../src/renderer/ui/lib/strings';
+import { AR, EN, SC_AR, SC_EN, arCount, catalogTitle, certProblemLabel, stringsFor } from '../../src/renderer/ui/lib/strings';
 import { MAIN_AR, MAIN_EN, mainStrings } from '../../src/main/ui/strings-main';
 import { dirFor, isArabicLocale, isRtl, resolveLanguage, resolveSystemLanguage } from '../../src/shared/locale';
 import { anchoredPanelLeft, routerMenuLeft, tabDragStep } from '../../src/renderer/ui/lib/rtl';
@@ -135,5 +135,21 @@ describe('RTL geometry', () => {
     expect(tabDragStep(rtl, 0, -160, false, true).to).toBe(2);
     expect(tabDragStep(rtl, 0, -60, false, true).to).toBe(1);
     expect(tabDragStep(rtl, 0, 50, false, true).dx).toBe(0); // clamped: nothing to the right of the first tab
+  });
+});
+
+describe('Arabic counted nouns follow the Arabic plural rules', () => {
+  const f = { zero: 'zero', one: 'one', two: 'two', few: '# few', many: '# many', other: '# other' };
+  it('picks the form by count', () => {
+    expect([0, 1, 2, 3, 10, 11, 99, 100, 101, 103, 111].map((n) => arCount(n, f))).toEqual(
+      ['zero', 'one', 'two', '3 few', '10 few', '11 many', '99 many', '100 other', '101 other', '103 few', '111 many']);
+  });
+  it('reads naturally in the routers lead and the timeout line', () => {
+    expect(AR.routersLead(1)).toMatch(/^راوتر واحد محفوظ/);
+    expect(AR.routersLead(2)).toMatch(/^راوتران محفوظان/);
+    expect(AR.routersLead(5)).toMatch(/^5 راوترات محفوظة/);
+    expect(AR.routersLead(12)).toMatch(/^12 راوتراً محفوظاً/);
+    expect(AR.errLead.timeout('192.168.1.1', 2)).toContain('ثانيتين');
+    expect(AR.errLead.timeout('192.168.1.1', 8)).toContain('8 ثوانٍ');
   });
 });

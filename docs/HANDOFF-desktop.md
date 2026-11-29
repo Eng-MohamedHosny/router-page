@@ -28,11 +28,10 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (morning, Windows). R
   - **On Linux after both merges:** typecheck OK, unit 491/494 (only `ci-guard`, as expected), and esbuild builds both channels.
   - **Linux debate thread** (reuse it): `thread:delegated-task:command%3Amcp%3Ab9a230d1-7c74-472f-9a36-dd8c7a76acc7%3Adelegate-task%3Abd56549d-3fb7-4800-89a1-7c9b231eb7f2`.
   - **Neon quota is shared with the mobile chat** and ran out twice tonight. Keep delegated tasks small and tell Neon to commit often.
-- **Round 7 gate PASSED on Windows (2026-11-29 morning), and it covers WS12 + WS13:**
-  - typecheck clean; unit 494/494.
-  - The full e2e run failed the same 2 stale tests on both channels; both are fixed in `ea4e0b0`. The reruns pass 30/30 on both channels (`app-ui:245` flaked once on Modern). Details in STATUS Round 7.
-  - **Builds are done** and copied to `H:\Side Projects\RouterPage-release\{modern,legacy}` as `*-portable.zip` and `*-setup.exe`. The older Nov 27 `*.zip` files there are stale.
+- **Round 7 gate passed on Windows (2026-11-29). Round 8 (owner feedback) is merged; see STATUS Round 8:** x64/x86 naming, 32-bit art animations, RTL polish + the Cairo font, and natural Arabic copy.
+  - The builds are in `H:\Side Projects\RouterPage-release\{modern,legacy}` as `RouterPage-0.1.0-x64-*` / `-x86-*`. The older `*-modern-*` / `*-legacy-*` / Nov 27 files there are stale.
   - The owner has been told what to test. Wait for his report.
+  - **Neon (Antigravity) quota is out until about 2026-12-03.** The owner chose Claude agents (`claudeAgent_2`: Sonnet for mechanical work, Opus for judgment work) until then.
 - **Where work continues:**
   - From 2026-11-28 night, the desktop orchestrator runs on the owner's Linux box (T3 env `instabox-remote-mo`), clone `/data/home/Projects/router-page`.
   - Windows-only steps wait for the Windows PC (H:\Side Projects\Router Page): the e2e gates, `hg531`, `dist` (NSIS/zip), RAM measurement on Windows, and Win7.

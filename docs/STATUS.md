@@ -220,3 +220,28 @@ Single source of truth for picking work back up. Keep it updated after each mile
   - The Round 7 failures noted on Linux (platform shims, keyboard-tabs, owner-fixes, ui-window zoom) all passed in this full run.
   - Before this run, `npm ci` under npm 11 skipped Electron's install script. Run `node node_modules/electron/install.js` after `npm ci`.
 - **Not verified:** RTL visuals in use, Arabic on a real Win7 PC, and an updater end-to-end run against a mock feed.
+
+## Round 8 (2026-11-29): owner feedback on Round 7, merged
+- **Naming** (`t3/f2a0ae01`, Claude Sonnet):
+  - Users read "Legacy" as an old app, so the files are now `RouterPage-<ver>-x64-*` and `-x86-*` (portable zip + setup).
+  - Shortcuts are "Router Page" and "Router Page (32-bit)". About and diagnostics show 64-bit/32-bit.
+  - The internal channel id stays `legacy`.
+  - The x64 NSIS installer refuses Windows older than 10 and points to the x86 build.
+  - An existing "(Legacy)" install folder is moved on upgrade.
+- **32-bit art animates:** router art is exempt from the low-resource animation kill (CPU ~7–20% of one core on the dev PC). The 2D twin of a 3D hero only floats; the 3D hero has no LED animation either.
+- **RTL polish** (`ws12-rtl-polish`, Claude Opus):
+  - Arabic placeholders are RTL while LTR inputs are empty.
+  - Caption buttons are mirrored, with close at the outer left, and the RTL tab-drop/tear-off math is fixed.
+  - The Cairo font is bundled (Arabic subset, OFL).
+  - The footer stays on one line.
+  - IP/URL runs are isolated, ellipsis sides are fixed, and the sign-in confirmation buttons wrap.
+  - New `ui-rtl.e2e.ts`.
+  - `rtl.shots.ts` and `SHOTS_LANG=ar` are available for screenshots.
+- **Arabic copy** (Opus, `80b72b8`):
+  - Natural UI Arabic instead of literal translations.
+  - `arCount()` uses `Intl.PluralRules('ar')` for counted nouns.
+  - `cf6461c` keeps the bidi isolates in RTL only; in English they leaked into button text.
+- **Gate:**
+  - Unit 498/498 on both channels.
+  - The full e2e run failed the same 3 tests on both channels, all from the English isolate marks. After `cf6461c`, `app-ui`, `ui-broken-router`, `ui-owner-fixes` and `ui-rtl` pass 36/36 on both channels.
+- Neon's Antigravity quota ran out on 2026-11-29 (reset ~2026-12-03). The owner chose Claude agents meanwhile.

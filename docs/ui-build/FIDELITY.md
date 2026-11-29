@@ -53,7 +53,7 @@ Screens with no canvas board, designed in the canvas style (deviations 7 and 8):
 
 - **Legacy** (`*-legacy-*.png`): built with target `chrome108`. It shows the 2D hero render, and `hero3d.js` is neither built nor loaded. It renders the same as Modern.
   - These were rendered in Playwright's Chromium (build 1243), **not** a real Chromium 108, because Electron 22 is not installed here. Only APIs available in Chrome ≤ 108 are used.
-- **Low-resource** (`*-lowres-*.png`): solid surfaces, no blobs or blur, no continuous animation, 2D hero.
+- **Low-resource** (`*-lowres-*.png`): solid surfaces, no blobs or blur, 2D hero; only the router art keeps animating.
 - **Totals:** 224 PNGs in `docs/ui-build/screens` (32 screens × 3 themes × light/dark, plus 8 screens × Legacy/low-resource × light/dark).
 - **CSP:** zero violations in every view (checked by `test/ui/interactions.mjs`).
 
@@ -87,7 +87,7 @@ Each item says what differs and why. Anything not listed matches the canvas boar
 10. **Onboarding step 5:** the canvas button "Start over" was a design-demo control. The app shows "Open router" and opens the saved router after 2.6 s.
     - Skip jumps to step 4, as on the canvas.
 11. **Saved password in the Edit dialog** shows `••••••••` as the placeholder, not as a value. Passwords are write-only (contract): leaving it empty keeps the stored one.
-12. **Low-resource mode** (`.rp-lowres`): solid `dialog` surfaces instead of blur, no background blobs, no continuous animation (float, LED loops, 3D turn).
+12. **Low-resource mode** (`.rp-lowres`): solid `dialog` surfaces instead of blur, no background blobs, no 3D turn, no continuous animation outside the router art (its float, shadow, LED loops, light bar and Wi-Fi glow keep running).
     - The 3D hero is replaced by its 2D render. Spinners still turn.
     - Normal mode isn't simplified anywhere.
 13. **Hero area on Legacy** shows the 2D render of the chosen 3D model, generated from the same GLB with the same camera. It floats, tilts and catches the sheen, like the canvas 2D art.

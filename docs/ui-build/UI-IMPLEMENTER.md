@@ -89,7 +89,7 @@ Your pages must run with **either** the mock (preview) **or** the real bridge (a
    - Saved-router icons are always the 2D images.
    - LED patterns come from `catalog.js` / `manifest.json`.
    - Respect `prefers-reduced-motion`.
-5. **Low-resource mode:** when `app.info().lowResource` is true (Legacy or ≤ 4 GB RAM), swap `backdrop-filter` blur for the solid `dialog` colours and stop continuous animations (float, LED loops). Do it with one class on `<html>`, like `.rp-lowres`, so the full design stays untouched everywhere else. In normal mode **nothing** is simplified.
+5. **Low-resource mode:** when `app.info().lowResource` is true (Legacy or ≤ 4 GB RAM), swap `backdrop-filter` blur for the solid `dialog` colours and stop continuous animations. The router art is the exception (owner, later): its float, shadow, sheen, LED loops, light bar and Wi-Fi glow keep running. Do it with one class on `<html>`, like `.rp-lowres`, so the full design stays untouched everywhere else. In normal mode **nothing** is simplified.
 6. **Themes:**
    - All 33 tokens from `docs/design-handoff/tokens.json` become CSS custom properties `--rp-<token>`.
    - Selection: `html[data-theme="sky|midnight|violet"][data-mode="light|dark"]`.

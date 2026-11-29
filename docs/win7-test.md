@@ -1,6 +1,6 @@
 # Manual test on the Windows 7 32-bit box (Pentium, 2 GB RAM)
 
-Goal: find out whether the **Legacy** build (Electron 22.3.27, ia32, Chromium 108) starts, stays stable and stays small enough on the real
+Goal: find out whether the **32-bit** build (the `legacy` channel: Electron 22.3.27, ia32, Chromium 108) starts, stays stable and stays small enough on the real
 old PC, and whether hardware acceleration should be on or off there. The app writes a self-test log for you; you only send it back.
 
 > Everything below is **read-only** against the router: just open the login page, do not log in and do not change settings.
@@ -11,7 +11,7 @@ On a modern PC (this folder builds them: `cd browser && npm ci && npm run instal
 
 | File | Where | Size |
 |---|---|---|
-| `RouterPage-0.1.0-legacy-ia32.zip` | `browser/release/legacy/` | about 78 MB (the `.7z` next to it is 51 MB, but Win7 can't open `.7z` without 7-Zip) |
+| `RouterPage-0.1.0-x86-portable.zip` | `browser/release/legacy/` | about 79 MB |
 
 Prerequisites, copied on a USB stick **before** you start (a bare Win7 usually has no internet or no working Windows Update). Pick the **x86** package of each:
 
@@ -30,7 +30,7 @@ Run `dxdiag` once and note CPU + RAM + graphics for the report.
 
 ## 2. Run
 
-1. Unzip `RouterPage-0.1.0-legacy-ia32.zip` to a **writable** folder (Desktop or `C:\RouterPage`). Not `Program Files`: the log is written next to the exe.
+1. Unzip `RouterPage-0.1.0-x86-portable.zip` to a **writable** folder (Desktop or `C:\RouterPage`). Not `Program Files`: the log is written next to the exe.
 2. Plug the PC into the router. Double-click `RouterPage.exe` (default settings).
 3. In the address bar type the router address (for the HG531: `192.168.1.250`) and press Enter. The login page should appear. Leave it open for **20 seconds**, then close the window normally.
 4. Open `RouterPage-selftest.log` (Notepad). Copy it as `selftest-default.log` (the next launch renames the old one to `.prev`, so copy before relaunching).
@@ -82,7 +82,7 @@ The logs contain only versions and measurements (no cookies, passwords or full a
 
 ## ملخص بالعربي
 
-1. انسخ `RouterPage-0.1.0-legacy-ia32.zip` + ملفات التحديثات (SP1 ثم KB2533623 ثم KB2999226، نسخة **x86**) على فلاشة.
+1. انسخ `RouterPage-0.1.0-x86-portable.zip` + ملفات التحديثات (SP1 ثم KB2533623 ثم KB2999226، نسخة **x86**) على فلاشة.
 2. ثبّت التحديثات بالترتيب وأعد التشغيل، وفك الضغط عن البرنامج في مجلد يمكن الكتابة فيه (مثلاً `C:\RouterPage`).
 3. شغّل `RouterPage.exe`، اكتب عنوان الراوتر (مثلاً `192.168.1.250`) واتركه 20 ثانية ثم أغلقه. انسخ `RouterPage-selftest.log` باسم `selftest-default.log`. **لا تسجّل دخول ولا تغيّر أي إعداد.**
 4. جرّب `RouterPage-GPU-OFF.bat` ثم `RouterPage-GPU-ON.bat` (نفس الخطوات) واحفظ كل log باسم مختلف.

@@ -39,6 +39,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.PrimaryButton
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.rpStyle
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardIcons
+import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardSwitch
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
 /** The author's pages, the same two as on the desktop. They open in the system browser. */
@@ -234,11 +235,53 @@ private fun TourRow(onShowTour: () -> Unit) {
 
 // --------------------------------------------------------------------------- General
 
-/** Only what the app really has under "General": the welcome tour. */
+/** Only what the app really has under "General": the update notifier's switch and the welcome tour. */
 @Composable
-fun GeneralSettingsScreen(onBack: () -> Unit, onShowTour: () -> Unit, modifier: Modifier = Modifier) {
+fun GeneralSettingsScreen(
+    onBack: () -> Unit,
+    onShowTour: () -> Unit,
+    checkUpdates: Boolean,
+    onCheckUpdatesChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     SettingsScaffold(stringResource(R.string.rp_b_settings_general), onBack, modifier) {
+        SwitchCard(R.string.update_check_title, R.string.update_check_sub, checkUpdates, onCheckUpdatesChange)
         TourRow(onShowTour)
+    }
+}
+
+/** A switch in a card of its own: title, one line under it. */
+@Composable
+private fun SwitchCard(
+    @StringRes title: Int,
+    @StringRes text: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val palette = RouterPageTheme.palette
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        blurRadius = 30.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(title), style = rpStyle(14.5f, Bold, palette.fg))
+                Text(stringResource(text), style = rpStyle(12f, color = palette.muted, line = 1.4f))
+            }
+            BoardSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                contentDescriptionLabel = stringResource(title),
+            )
+        }
     }
 }
 
@@ -292,6 +335,7 @@ fun PrivacyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         R.string.info_privacy_password_t to R.string.info_privacy_password_x,
         R.string.info_privacy_data_t to R.string.info_privacy_data_x,
         R.string.info_privacy_report_t to R.string.info_privacy_report_x,
+        R.string.info_privacy_update_t to R.string.info_privacy_update_x,
     )
     SettingsScaffold(stringResource(R.string.rp_b_about_privacy), onBack, modifier) {
         sections.forEach { (title, text) -> InfoCard(title) { BodyText(text) } }

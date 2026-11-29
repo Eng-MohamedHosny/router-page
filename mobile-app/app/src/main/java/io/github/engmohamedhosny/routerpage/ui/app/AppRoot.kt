@@ -136,6 +136,7 @@ fun AppRoot(controller: AppController, onDarkChanged: (Boolean) -> Unit = {}) {
             Screens(controller, current, topBar)
             AddressLayer(controller, topBar)
             Overlay(controller)
+            Update(controller)
             Toasts(controller, Modifier.align(Alignment.BottomCenter))
             controller.splashPreview?.let { concept ->
                 SplashScreen(
@@ -352,7 +353,12 @@ private fun CurrentScreen(controller: AppController, screen: AppScreen, topBar: 
         }
 
         AppScreen.General -> SystemBars {
-            GeneralSettingsScreen(onBack = controller::back, onShowTour = controller::showTour)
+            GeneralSettingsScreen(
+                onBack = controller::back,
+                onShowTour = controller::showTour,
+                checkUpdates = controller.updates.enabled,
+                onCheckUpdatesChange = { controller.updates.enabled = it },
+            )
         }
 
         AppScreen.Help -> SystemBars {
@@ -601,6 +607,25 @@ private fun BoxScope.Overlay(controller: AppController) {
                 cancelLabel = stringResource(R.string.sa_cancel),
                 onConfirm = { controller.removeRouter(question.routerId) },
                 onCancel = dismiss,
+            )
+        }
+    }
+}
+
+/** The update dialog, when there is one to show. Back and the scrim close it without skipping it. */
+@Composable
+private fun Update(controller: AppController) {
+    val updates = controller.updates
+    val offer = controller.updatePrompt()
+    // composed only while shown, so that it comes before the app's own back handling
+    if (offer != null) BackHandler(onBack = updates::dismiss)
+    DialogPresence(offer) { info ->
+        Dialog(onDismiss = updates::dismiss, cardModifier = dialogCard()) {
+            UpdateCard(
+                info,
+                onDownload = { controller.downloadUpdate(info) },
+                onReleaseNotes = { controller.openReleaseNotes(info) },
+                onLater = updates::later,
             )
         }
     }

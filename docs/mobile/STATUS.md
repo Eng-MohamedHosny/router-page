@@ -170,3 +170,6 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Shared debug signing key** in the repo (`2322fe9`), same cert as round 6: APKs from any machine install over each other.
 - APK size: the 17-18 MB file is the debug build; the R8 build is 3.8 MB and is now released too.
 - Gate: 635/635 JVM, lint OK. Release: `mobile-debug-20261129-2` (private pre-release).
+
+## Round 8: badge animation + update notifier (2026-11-29)
+- The About badge's signals animate; a notify-only update check reads `router-page-releases` (publishing rules, incl. `--latest=false`: `updater-notes.md`). Targeted tests only; animation not yet seen on a device.

@@ -888,6 +888,7 @@ enum class AboutLinkAction {
     ShowWelcomeTour,
     Privacy,
     OpenSourceLicences,
+    CheckForUpdates,
 }
 
 @Immutable
@@ -987,6 +988,7 @@ fun AboutScreen(
             Triple(AboutLinkAction.ShowWelcomeTour, BoardIcons.Star, stringResource(R.string.rp_b_about_tour)),
             Triple(AboutLinkAction.Privacy, BoardIcons.Lock, stringResource(R.string.rp_b_about_privacy)),
             Triple(AboutLinkAction.OpenSourceLicences, BoardIcons.Doc, stringResource(R.string.rp_b_about_licences)),
+            Triple(AboutLinkAction.CheckForUpdates, BoardIcons.Save, stringResource(R.string.update_check_title)),
         )
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),

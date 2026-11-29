@@ -304,7 +304,7 @@ test('a dialog or menu animates in once: re-renders keep it, with the focus and 
   const pops = () => ui.overlay.evaluate(() => (window as any).__pops as number);
   const reset = () => ui.overlay.evaluate(() => { (window as any).__pops = 0; });
   await ui.overlay.emulateMedia({ reducedMotion: 'no-preference' });
-  // low-resource mode (Legacy by default) turns every animation off: keep this one on, to count it
+  // low-resource mode (the 32-bit default) turns this animation off: keep it on, to count it
   await ui.app.evaluate(() => (globalThis as any).__rp.manager.all()[0].overlayContents.insertCSS('.rp-lowres .pop.pop { animation: rp-pop .14s ease-out !important; }'));
   await ui.overlay.evaluate(() => {
     document.addEventListener('animationstart', (e) => { if (e.animationName === 'rp-pop') (window as any).__pops++; }, true);

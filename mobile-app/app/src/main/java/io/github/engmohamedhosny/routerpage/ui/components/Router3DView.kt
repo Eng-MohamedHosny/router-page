@@ -79,7 +79,7 @@ fun Router3DView(
     }
 }
 
-/** The start page's router: the 3D one when [hero] is it, else the picture the user picked. */
+/** The start page's router: the 3D one when [hero] is it, else the picture the user picked, lit. */
 @Composable
 fun Router3DHero(
     @DrawableRes hero: Int,
@@ -95,7 +95,8 @@ fun Router3DHero(
         } else {
             modifier.semantics { this.contentDescription = contentDescription }
         }
-        RouterPicture(hero, described)
+        val image = routerImageForRes(hero)
+        if (image != null) RouterArt(image, described) else RouterPicture(hero, described)
     }
 }
 

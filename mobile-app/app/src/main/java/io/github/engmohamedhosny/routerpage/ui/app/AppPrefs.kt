@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.engmohamedhosny.routerpage.ui.components.HeroRouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
+import io.github.engmohamedhosny.routerpage.ui.components.routerImageOf
 import io.github.engmohamedhosny.routerpage.ui.screens.common.RouterArtId
 import io.github.engmohamedhosny.routerpage.ui.screens.splash.DefaultSplashConcept
 import io.github.engmohamedhosny.routerpage.ui.screens.splash.SplashConcept
@@ -25,7 +26,7 @@ class AppPrefs(private val store: SharedPreferences) {
     private var modeState by mutableStateOf(enumOf(MODE, ThemeMode.Light))
     private var themeState by mutableStateOf(ThemeOption.fromId(store.getString(THEME, null).orEmpty()))
     private var heroState by mutableStateOf(
-        RouterArtId.entries.firstOrNull { it.id == store.getString(HERO, null) } ?: RouterArtId.Rezus,
+        RouterArtId.find(store.getString(HERO, null)) ?: RouterArtId.Rezus,
     )
     private var splashState by mutableStateOf(enumOf(SPLASH, DefaultSplashConcept))
     private var askState by mutableStateOf(store.getBoolean(ASK, false))
@@ -98,13 +99,12 @@ class AppPrefs(private val store: SharedPreferences) {
     /** The picture the user chose for a saved router. */
     fun icon(routerId: String): RouterImage {
         iconsVersion // observed
-        val name = store.getString(ICON + routerId, null)
-        return RouterImage.entries.firstOrNull { it.name == name } ?: RouterImage.White2c
+        return routerImageOf(store.getString(ICON + routerId, null))
     }
 
     fun setIcon(routerId: String, icon: RouterImage?) {
         store.edit().apply {
-            if (icon == null) remove(ICON + routerId) else putString(ICON + routerId, icon.name)
+            if (icon == null) remove(ICON + routerId) else putString(ICON + routerId, icon.id)
         }.apply()
         iconsVersion++
     }

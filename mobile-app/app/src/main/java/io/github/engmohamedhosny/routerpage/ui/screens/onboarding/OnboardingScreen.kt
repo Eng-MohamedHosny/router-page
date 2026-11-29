@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.components.DefaultRouterImage
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArtPicker
 import io.github.engmohamedhosny.routerpage.ui.components.GlassSurface
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardGlassCanvas
 import io.github.engmohamedhosny.routerpage.ui.screens.common.BoardHeroGlow
@@ -114,7 +116,6 @@ data class OnboardingUiState(
     val manualIpInput: String = "",
     val routerNameInput: String = "Home router",
     val selectedIcon: RouterArtId = RouterArtId.White2c,
-    val iconChoices: List<RouterArtId> = DefaultOnboardingIcons,
     val rememberSignIn: Boolean = false,
     val user: String = "",
     val password: String = "",
@@ -129,14 +130,6 @@ data class OnboardingUiState(
             DiscoveredRouterOption(ip = "192.168.1.250", name = "Home router", badge = "Gateway"),
             DiscoveredRouterOption(ip = "192.168.1.2", name = "Living room AP", badge = "AP"),
             DiscoveredRouterOption(ip = "192.168.1.40", name = "Unknown device", badge = "HTTP"),
-        )
-
-        val DefaultOnboardingIcons = listOf(
-            RouterArtId.White2c,
-            RouterArtId.SetA3,
-            RouterArtId.Black3c,
-            RouterArtId.SetA6,
-            RouterArtId.SetB1,
         )
     }
 }
@@ -353,7 +346,6 @@ fun OnboardingScreen(
                                     routerName = state.routerNameInput,
                                     selectedIp = state.selectedRouterIp,
                                     selectedIcon = state.selectedIcon,
-                                    iconChoices = state.iconChoices,
                                     rememberSignIn = state.rememberSignIn,
                                     onRouterNameChange = onRouterNameChange,
                                     onSelectIcon = onSelectIcon,
@@ -875,7 +867,6 @@ private fun SaveRouterBody(
     routerName: String,
     selectedIp: String,
     selectedIcon: RouterArtId,
-    iconChoices: List<RouterArtId>,
     rememberSignIn: Boolean,
     onRouterNameChange: (String) -> Unit,
     onSelectIcon: (RouterArtId) -> Unit,
@@ -947,43 +938,15 @@ private fun SaveRouterBody(
             }
         }
 
-        // 5 router icon selector row (gap: 6dp, height: 50dp, radius: 12dp)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            iconChoices.forEachIndexed { idx, art ->
-                val isSelected = art == selectedIcon
-                val tileShape = RoundedCornerShape(12.dp)
-                val cd = stringResource(R.string.rp_b_onboarding_icon_cd, idx + 1)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .semantics {
-                            contentDescription = cd
-                            selected = isSelected
-                        }
-                        .clip(tileShape)
-                        .background(colors.chipStrong)
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) palette.accent else palette.glassLine,
-                            shape = tileShape,
-                        )
-                        .clickable(role = Role.Button) { onSelectIcon(art) }
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(art.drawableRes),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        }
+        // every router picture, one 50dp row per group (gap: 8dp, radius: 12dp)
+        RouterArtPicker(
+            selected = selectedIcon.image ?: DefaultRouterImage,
+            onSelect = { onSelectIcon(RouterArtId.of(it)) },
+            tileSize = 50.dp,
+            tileRadius = 12.dp,
+            tileBackground = colors.chipStrong,
+            label = { stringResource(R.string.rp_b_onboarding_icon_cd, it) },
+        )
 
         // Remember sign-in toggle card (padding: 10dp 12dp, radius: 16dp); on, it opens up to the
         // two fields

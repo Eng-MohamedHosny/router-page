@@ -43,6 +43,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.BoardGlyphs
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.Router3DView
+import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
@@ -80,7 +81,7 @@ data class LoadingUiState(
      * The saved router's picture, for phones without the 3D router. The 3D model has no step-lit
      * lights (the desktop's 3D hero has none either), so the checklist alone shows the progress.
      */
-    @param:DrawableRes val image: Int = R.drawable.router_white2c,
+    @param:DrawableRes val image: Int = RouterImage.White2c.res,
 )
 
 @Immutable

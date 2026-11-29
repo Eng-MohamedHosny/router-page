@@ -275,7 +275,7 @@ class PageModelTest {
 
     @Test
     fun `the router cards follow the search and the statuses`() {
-        val cards = routerCards(routers, "", mapOf("r1" to RouterStatus.Online)) { RouterImage.Black3c }
+        val cards = routerCards(routers, "", mapOf("r1" to RouterStatus.Online)) { RouterImage.Black3e }
         assertEquals(listOf(RouterStatus.Online, RouterStatus.Checking), cards.map { it.status })
         assertEquals(listOf("admin", null), cards.map { it.signInUser })
         assertEquals(listOf("r2"), routerCards(routers, "upst", emptyMap()) { RouterImage.White2c }.map { it.id })

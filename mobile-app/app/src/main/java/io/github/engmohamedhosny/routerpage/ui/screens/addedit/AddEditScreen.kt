@@ -3,8 +3,6 @@ package io.github.engmohamedhosny.routerpage.ui.screens.addedit
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -29,10 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,7 +43,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.Bold
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.FieldLabel
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
-import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArtPicker
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
 import io.github.engmohamedhosny.routerpage.ui.components.bleedEnd
@@ -198,38 +191,18 @@ private fun NameAndAddress(state: AddEditUiState, callbacks: AddEditCallbacks) {
 
 @Composable
 private fun IconRow(selected: RouterImage, onSelect: (RouterImage) -> Unit) {
-    val p = RouterPageTheme.palette
     val iconLabel = stringResource(R.string.sa_icon)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(iconLabel)
-        Row(
-            modifier = Modifier
-                .bleedEnd(16.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val shape = RoundedCornerShape(14.dp)
-            RouterImage.entries.forEachIndexed { index, image ->
-                val isSelected = image == selected
-                val label = stringResource(R.string.sa_icon_n, index + 1)
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(shape)
-                        .background(chipFill())
-                        .border(if (isSelected) 2.dp else 1.dp, if (isSelected) p.accent else p.glassLine, shape)
-                        .clickable(role = Role.RadioButton) { onSelect(image) }
-                        .semantics {
-                            this.selected = isSelected
-                            contentDescription = label
-                        }
-                        // 5 dp padding inside the 1 dp border
-                        .padding(6.dp),
-                ) {
-                    RouterPicture(image.res, Modifier.fillMaxSize())
-                }
-            }
-        }
+        RouterArtPicker(
+            selected = selected,
+            onSelect = onSelect,
+            tileSize = 56.dp,
+            tileRadius = 14.dp,
+            tileBackground = chipFill(),
+            label = { stringResource(R.string.sa_icon_n, it) },
+            bleed = Modifier.bleedEnd(16.dp),
+        )
     }
 }
 

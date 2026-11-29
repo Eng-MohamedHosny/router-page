@@ -1,5 +1,6 @@
 package io.github.engmohamedhosny.routerpage
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -44,6 +45,8 @@ import io.github.engmohamedhosny.routerpage.web.SignInText
  * [applyDebugExtras]); release builds ignore the intent entirely, so no other app can steer them.
  */
 class MainActivity : ComponentActivity(), SignInActions, RouterSessionHost {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
+
 
     private val app by lazy { application as App }
     private val transport by lazy { app.transport }

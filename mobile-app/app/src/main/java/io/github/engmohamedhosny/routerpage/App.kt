@@ -45,6 +45,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        java.util.Locale.setDefault(AppLocale.locale)
         transport = RouterTransport(this).also { it.start() }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.engmohamedhosny.routerpage
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -24,6 +25,8 @@ import io.github.engmohamedhosny.routerpage.web.RouterWebView
  * it. [MainActivity] stays as the non-launcher debug screen of the instrumented tests.
  */
 class AppActivity : ComponentActivity(), AppHost {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
+
 
     private lateinit var controller: AppController
     private var onPicked: ((Int, Intent?) -> Unit)? = null

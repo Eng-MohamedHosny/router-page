@@ -195,7 +195,7 @@ async function inspectChannelArtifacts(channelDir, version, channel) {
   };
 }
 
-function buildManifest({ channel, version, releasedAt, notesUrl, portable, installer, tagPrefix = DESKTOP_TAG_PREFIX }) {
+function buildManifest({ channel, version, releasedAt, notesUrl, portable, installer }) {
   assertStrictSemver(version);
   const appId = APP_ID_BY_CHANNEL[channel];
   const arch = ARCH_BY_CHANNEL[channel];
@@ -206,7 +206,7 @@ function buildManifest({ channel, version, releasedAt, notesUrl, portable, insta
     channel,
     arch,
     version,
-    tag: `${tagPrefix}${version}`,
+    tag: `${DESKTOP_TAG_PREFIX}${version}`,
     releasedAt: releasedAt || new Date().toISOString(),
     ...(notesUrl ? { notesUrl } : {}),
     assets: {
@@ -237,9 +237,6 @@ function signManifest(manifest, privateKey, keyId) {
  */
 async function signBothChannels(opts) {
   const { modernDir, legacyDir, version, privateKey, keyId, repo, releasedAt, outDir } = opts;
-  // 'desktop-v' for the code repo (0.1.1+ clients); plain 'v' only for the bridge copy that 0.1.0 clients read
-  const tagPrefix = opts.tagPrefix ?? DESKTOP_TAG_PREFIX;
-  if (tagPrefix !== DESKTOP_TAG_PREFIX && tagPrefix !== 'v') throw new Error(`Unsupported tag prefix: ${tagPrefix}`);
   assertStrictSemver(version);
   if (!modernDir || !legacyDir) {
     throw new Error('Both modernDir and legacyDir are required (refusing to emit only one channel)');
@@ -247,7 +244,7 @@ async function signBothChannels(opts) {
   let notesUrl;
   if (repo) {
     assertValidRepo(repo);
-    notesUrl = `https://github.com/${repo}/releases/tag/${tagPrefix}${version}`;
+    notesUrl = `https://github.com/${repo}/releases/tag/${DESKTOP_TAG_PREFIX}${version}`;
   }
   const timestamp = releasedAt || new Date().toISOString();
 
@@ -261,7 +258,6 @@ async function signBothChannels(opts) {
     version,
     releasedAt: timestamp,
     notesUrl,
-    tagPrefix,
     portable: modernAssets.portable,
     installer: modernAssets.installer,
   });
@@ -270,7 +266,6 @@ async function signBothChannels(opts) {
     version,
     releasedAt: timestamp,
     notesUrl,
-    tagPrefix,
     portable: legacyAssets.portable,
     installer: legacyAssets.installer,
   });

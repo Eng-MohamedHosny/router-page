@@ -286,6 +286,13 @@ describe('envelope and manifest verification', () => {
     expect(rTag.ok).toBe(false);
     if (!rTag.ok) expect(rTag.code).toBe('tag-mismatch');
 
+    // Android releases share the repo: their tags (and a bare v-tag) never pass for a desktop update
+    for (const tag of ['android-v1.2.3', 'v1.2.3']) {
+      const r = verifyEnvelopeAndManifest(signEnvelope(makeManifest({ version: '1.2.3', tag }), kp.privateKey), baseCtx);
+      expect(r.ok, tag).toBe(false);
+      if (!r.ok) expect(r.code).toBe('tag-mismatch');
+    }
+
     // Bad schema
     const rSchema = verifyEnvelopeAndManifest(
       signEnvelope(makeManifest({ schema: 2 }), kp.privateKey),

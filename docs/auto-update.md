@@ -46,15 +46,6 @@ After `gh release create`, check that all 6 assets are listed and that the relea
 
 ---
 
-## History: the 0.1.0 bridge
-0.1.0 was published to the separate repo `Eng-MohamedHosny/router-page-releases` with tag `v0.1.0`, and its updater only reads that repo and only accepts `v<version>` tags. 0.1.1 bridges it:
-- `desktop-v0.1.1` in `router-page` (normal manifests).
-- `v0.1.1` in `router-page-releases`, with manifests signed by `release-sign.mjs --tag-style legacy --repo Eng-MohamedHosny/router-page-releases` (same binaries).
-
-0.1.0 installs update to 0.1.1, which reads `router-page` from then on. Keep `router-page-releases` (archived) while 0.1.0 installs may still be around. Deleting it is the owner's call.
-
----
-
 ## Key rotation
 1. Generate a new keypair with `node scripts/release-keygen.mjs --out <path outside git> --encrypt`.
 2. Add the new `keyId` next to the old one in `browser/packaging/update-keys.json`, and ship a release signed with the OLD key, so installed clients learn the new public key.

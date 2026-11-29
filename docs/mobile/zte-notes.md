@@ -25,3 +25,14 @@ length verbatim made Android WebView fail with `ERR_CONTENT_LENGTH_MISMATCH`.
     `Error: <code> (net::ERR_...)` without host, IP, path, or body content.
   - `RpLog.redactForRelease` maps short-body forward logs to coarse code `proxy.forward.short_body`.
 - **Not changed here**: HTTPS MITM/tunnel paths stay strict; UI composables and screens are untouched.
+
+## Part B: One-time automatic HTTPS fallback
+- When a main-frame `GET` to `http://` (no explicit port or port 80) fails with `bad-response`
+  (proxy header/lookup or Chromium broken-response net errors such as `ERR_CONTENT_LENGTH_MISMATCH`),
+  `RouterSession` defers showing the error (`pageError` stays `null`, error-page `onFinished`/reveal
+  suppressed) and actively probes `host:443` with `TlsLadder` on `Dispatchers.IO` (≤ 3 s, socket
+  closed afterwards, never relying on cached results).
+- If TLS negotiates, it loads `https://host/path?query` once (calling `crashRecovery.onLoadRequested`
+  and keeping sign-in armed); otherwise it shows the original error.
+- Bounded to one attempt per open (`open()`/`close()` reset; `reload()`/`loadAgain()`/`suspendPage()`
+  cancel any in-flight probe). Logs coarse events `load.https_fallback.tried/ok/skipped` with no host/IP.

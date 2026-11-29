@@ -103,11 +103,22 @@ class RouterSession internal constructor(
     private var loadedAt = 0L
     private val childRegistry = ChildWindowRegistry<Popup>()
     private var nextPopupId = 1
+    private val httpsFallback = HttpsFallbackController(
+        scope = sessions.scope,
+        probe = HttpsFallbackProber(
+            scope = app.transport.scope,
+            dialer = app.transport.dialer,
+            sharedLadder = app.transport.ladder,
+        )::probe,
+    )
 
     private class PendingRemember(val user: String, val password: CharArray)
 
     /** A sign-in question or a 401 waits for the user. */
     val awaitingUser: Boolean get() = question != null || authHandler != null
+
+    /** True while probing port 443 for a one-time automatic HTTPS fallback. */
+    val probingHttpsFallback: Boolean get() = httpsFallback.isProbing
 
     internal fun mayStillSignIn(routerId: String): Boolean =
         signIn != null && target?.routerId == routerId && host.signInMayStillSend()
@@ -123,6 +134,7 @@ class RouterSession internal constructor(
      */
     fun open(next: RouterTarget, prepare: () -> Unit = {}, beforeLoad: (WebView) -> Unit = {}) {
         openJob?.cancel()
+        httpsFallback.reset()
         endSession()
         // a switch: whatever opens next must be asked for a password again
         releaseAuth()
@@ -150,6 +162,7 @@ class RouterSession internal constructor(
     /** Destroys the WebView but keeps [target], to save memory. [reopen] loads it again. */
     fun suspendPage() {
         openJob?.cancel()
+        httpsFallback.cancelProbe()
         endSession()
         destroyWebView()
     }
@@ -163,6 +176,7 @@ class RouterSession internal constructor(
      */
     fun reopen(address: String, beforeSignIn: () -> Unit = {}, loading: () -> Unit = {}) {
         val next = target ?: return
+        httpsFallback.cancelProbe()
         dismissError()
         openJob = sessions.scope.launch {
             if (!sessions.ready()) return@launch
@@ -180,6 +194,7 @@ class RouterSession internal constructor(
     /** Ends the open: nothing is left but the browsing data, which [leave] also removes. */
     fun close() {
         openJob?.cancel()
+        httpsFallback.reset()
         endSession()
         releaseAuth()
         destroyWebView()
@@ -203,6 +218,7 @@ class RouterSession internal constructor(
 
     /** The same open, again: nothing is sent a second time. */
     fun reload() {
+        httpsFallback.cancelProbe()
         dismissError()
         webView?.reload()
     }
@@ -210,6 +226,7 @@ class RouterSession internal constructor(
     /** Loads [address] in the same open ("Try again"). */
     fun loadAgain(address: String) {
         val view = webView ?: return
+        httpsFallback.cancelProbe()
         dismissError()
         load(view, address)
     }
@@ -251,7 +268,9 @@ class RouterSession internal constructor(
     private fun createChrome(isChild: Boolean) = RouterWebView.Chrome(
         onCreateChildWindow = ::createPopup,
         onCloseChildWindow = ::closePopup,
-        onProgress = { view, percent -> if (!isChild && view === webView) host.onProgress(percent) },
+        onProgress = { view, percent ->
+            if (!isChild && view === webView && !httpsFallback.isProbing) host.onProgress(percent)
+        },
         onFileChooser = host::chooseFile,
     )
 
@@ -274,11 +293,9 @@ class RouterSession internal constructor(
                 if (isChild && source.url.isNullOrEmpty()) closePopup(source)
             }
         },
-        onMainFrameError = { view, url, error ->
+        onMainFrameError = { view, url, method, error ->
             if (!isChild && view === webView) {
-                fail(error, url)
-                errorAfterMillis = SystemClock.elapsedRealtime() - loadedAt
-                host.onPageError(error)
+                onMainFrameError(view, url, method, error)
             }
         },
         onRenderProcessGoneCallback = { view, didCrash -> onRenderProcessGone(view, didCrash) },
@@ -289,7 +306,33 @@ class RouterSession internal constructor(
         onScaleChangedCallback = { view, old, new -> if (view === webView) host.onScaleChanged(view, old, new) },
     )
 
+    private fun onMainFrameError(view: WebView, url: String, method: String?, error: RouterError) {
+        val deferred = httpsFallback.onMainFrameError(
+            url = url,
+            method = method,
+            error = error,
+            onFallbackReady = { httpsUrl ->
+                if (view === webView) {
+                    crashRecovery.onLoadRequested(httpsUrl)
+                    host.onHttpsFallback(httpsUrl)
+                    load(view, httpsUrl)
+                }
+            },
+            onFallbackFailed = {
+                if (view === webView) showMainFrameError(url, error)
+            },
+        )
+        if (!deferred) showMainFrameError(url, error)
+    }
+
+    private fun showMainFrameError(url: String, error: RouterError) {
+        fail(error, url)
+        errorAfterMillis = SystemClock.elapsedRealtime() - loadedAt
+        host.onPageError(error)
+    }
+
     private fun onStarted(url: String) {
+        httpsFallback.onNavigationStarted(url)
         // onReceivedHttpError may come before onPageStarted of the same failing URL
         if (url != errorUrl) dismissError()
         crashRecovery.onNavigationStarted(url)
@@ -297,6 +340,7 @@ class RouterSession internal constructor(
     }
 
     private fun onFinished(view: WebView, url: String) {
+        if (httpsFallback.shouldSuppressFinish(url)) return
         crashRecovery.onPageFinished(url)
         if (pageError == null) saveRemembered()
         host.onPageFinished(view, url)
@@ -313,6 +357,7 @@ class RouterSession internal constructor(
             closePopup(crashed)
             return
         }
+        httpsFallback.cancelProbe()
         RpLog.event("render.recover") { "recreating the router WebView after renderer exit (didCrash=$didCrash)" }
         // the reload below is the same open: no second sign-in attempt, so no new orchestrator
         endSession()

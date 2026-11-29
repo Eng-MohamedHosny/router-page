@@ -390,7 +390,7 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
         canGoBack = view.canGoBack()
         facts = facts.copy(pageStarted = true, pageFinished = true)
         readTls(url)
-        if (pageError != null) return
+        if (pageError != null || session.probingHttpsFallback) return
         everLoaded = true
         env.pageOpened(this, url)
         if (facts.signInPhase == SignInPhase.Waiting) startDeadline(SIGN_IN_COVER_MS)
@@ -409,6 +409,14 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
         findClose()
         pageShown = true
         env.trace("error:${error.code}")
+    }
+
+    override fun onHttpsFallback(httpsUrl: String) {
+        url = httpsUrl
+        facts = facts.copy(https = true, pageStarted = false, pageFinished = false)
+        noSearchJob?.cancel()
+        deadlineJob?.cancel()
+        env.trace("https-fallback")
     }
 
     override fun onRendererGone(action: RenderCrashRecovery.Action) {
@@ -449,7 +457,7 @@ class BrowserTab(val id: Int, private val env: TabEnvironment) : RouterSessionHo
 
     /** Takes the loading screen down when [mayReveal] says so. */
     private fun reveal(searchOver: Boolean = false, timedOut: Boolean = false) {
-        if (pageShown || !mayReveal(facts.signInPhase, facts.pageFinished, searchOver || searchEnded, timedOut)) return
+        if (pageShown || session.probingHttpsFallback || !mayReveal(facts.signInPhase, facts.pageFinished, searchOver || searchEnded, timedOut)) return
         env.trace("shown:${facts.signInPhase}")
         pageShown = true
         noSearchJob?.cancel()

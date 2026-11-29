@@ -60,7 +60,7 @@ object Router3DSupport {
 }
 
 /** What the page is loaded with; another value loads it again. */
-internal data class Router3DLook(val dark: Boolean, val still: Boolean)
+internal data class Router3DLook(val dark: Boolean, val still: Boolean, val model: Router3DModel = Router3DModel.Rezus)
 
 /** The place of one [Router3DView] on screen, which the one WebView moves into. */
 internal class Router3DSlot(activity: Activity) : FrameLayout(activity) {
@@ -186,7 +186,7 @@ internal class Router3DEngine private constructor(private val activity: Activity
         ready = false
         boosted = false
         held = true
-        view.loadUrl(Router3DPage.url(next.dark, next.still))
+        view.loadUrl(Router3DPage.url(next.dark, next.still, next.model))
     }
 
     private fun refresh() {

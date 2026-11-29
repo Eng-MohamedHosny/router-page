@@ -9,7 +9,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /**
- * The only things the 3D router's WebView can load: five files of `assets/r3d`, at
+ * The only things the 3D router's WebView can load: seven files of `assets/r3d`, at
  * `https://appassets.androidplatform.net/r3d/`. Every other request is answered here with a 403, so
  * none of them reaches the network, and none reaches the in-app proxy (whose override is
  * process-wide).
@@ -57,11 +57,12 @@ internal class Router3DPage(assets: AssetManager) {
             "router3d.js" to "text/javascript",
             "r3d.js" to "text/javascript",
             "router.glb" to "model/gltf-binary",
+            "we.glb" to "model/gltf-binary",
         )
 
-        /** The page, in [dark] or light; [still] when the phone has animations turned off. */
-        fun url(dark: Boolean, still: Boolean): String =
-            "https://$HOST${PATH}index.html?theme=${if (dark) "dark" else "light"}" +
+        /** The page showing [model], in [dark] or light; [still] when the phone has animations turned off. */
+        fun url(dark: Boolean, still: Boolean, model: Router3DModel = Router3DModel.Rezus): String =
+            "https://$HOST${PATH}index.html?model=${model.id}&theme=${if (dark) "dark" else "light"}" +
                 if (still) "&motion=reduce" else ""
     }
 }

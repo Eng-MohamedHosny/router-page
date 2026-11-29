@@ -9,7 +9,7 @@ import io.github.engmohamedhosny.routerpage.R
 /** The picker's groups, in the desktop's order. */
 enum class RouterArtGroup { Photo, Isometric, Drawn }
 
-/** Every 2D router picture of the desktop app, in its order. */
+/** The desktop app's 2D router pictures, in its order, but for the ones the script leaves out. */
 enum class RouterImage(
     /** The desktop catalog id; this is what is stored. */
     val id: String,
@@ -59,38 +59,6 @@ enum class RouterImage(
             Led(85.9f, 77.64f, 2.08f, 0xFF58B8FF, 0xFF151718),
         ),
     ),
-    Black3e(
-        id = "black3e",
-        title = "Black · Wi-Fi logo",
-        group = RouterArtGroup.Photo,
-        res = R.drawable.router_art_black3e,
-        width = 702,
-        height = 720,
-        pattern = LedPattern.Traffic,
-        leds = listOf(
-            Led(48.08f, 77.99f, 1.42f, 0xFF58B8FF, 0xFF151A1B),
-            Led(56.98f, 75f, 1.28f, 0xFF58B8FF, 0xFF1A1E22),
-            Led(65.67f, 72.08f, 1.28f, 0xFF58B8FF, 0xFF1E2427),
-            Led(74.5f, 68.89f, 1.28f, 0xFF58B8FF, 0xFF22262C),
-            Led(83.12f, 65.97f, 1.42f, 0xFF58B8FF, 0xFF222527),
-        ),
-    ),
-    Black3a(
-        id = "black3a",
-        title = "Black · angled",
-        group = RouterArtGroup.Photo,
-        res = R.drawable.router_art_black3a,
-        width = 688,
-        height = 720,
-        pattern = LedPattern.Traffic,
-        leds = listOf(
-            Led(49.56f, 83.89f, 1.6f, 0xFF58B8FF, 0xFF050708),
-            Led(57.92f, 81.39f, 1.6f, 0xFF58B8FF, 0xFF06090A),
-            Led(65.92f, 79.03f, 1.6f, 0xFF58B8FF, 0xFF090B0C),
-            Led(73.84f, 76.67f, 1.6f, 0xFF58B8FF, 0xFF060707),
-            Led(81.61f, 74.31f, 1.6f, 0xFF58B8FF, 0xFF0D0E0E),
-        ),
-    ),
     Black3b(
         id = "black3b",
         title = "Black · wide",
@@ -105,24 +73,6 @@ enum class RouterImage(
             Led(70.49f, 70f, 2.18f, 0xFF58B8FF, 0xFF161617),
             Led(78.56f, 66.25f, 2.03f, 0xFF58B8FF, 0xFF1A1A1B),
             Led(85.9f, 62.78f, 1.89f, 0xFF58B8FF, 0xFF1A1A1A),
-        ),
-    ),
-    Black3d(
-        id = "black3d",
-        title = "Black · seven lights",
-        group = RouterArtGroup.Photo,
-        res = R.drawable.router_art_black3d,
-        width = 653,
-        height = 720,
-        pattern = LedPattern.Chase,
-        leds = listOf(
-            Led(51.99f, 83.47f, 1.38f, 0xFF58B8FF, 0xFF090909),
-            Led(58.88f, 80.42f, 1.38f, 0xFF58B8FF, 0xFF090909),
-            Led(65.31f, 77.5f, 1.38f, 0xFF58B8FF, 0xFF090909),
-            Led(71.52f, 74.79f, 1.23f, 0xFF58B8FF, 0xFF0A0A0A),
-            Led(77.49f, 72.22f, 1.38f, 0xFF58B8FF, 0xFF0C0D0C),
-            Led(83.54f, 69.51f, 1.23f, 0xFF58B8FF, 0xFF0D0E0E),
-            Led(89.43f, 66.94f, 1.38f, 0xFF58B8FF, 0xFF0F0F0F),
         ),
     ),
     Graphite3(
@@ -366,7 +316,13 @@ enum class RouterImage(
     val hasLights: Boolean get() = leds.isNotEmpty() || bar != null || wifi != null || drawn != null
 
     companion object {
-        /** Desktop pictures that were taken out of the set, and the twin each one became. */
-        val Retired: Map<String, String> = mapOf("white2b" to "white2c", "black3c" to "black3e")
+        /** Pictures taken out of the desktop's set or left out of this app, and the twin each one became. */
+        val Retired: Map<String, String> = mapOf(
+            "white2b" to "white2c",
+            "black3c" to "black3b",
+            "black3e" to "black3b",
+            "black3a" to "black3b",
+            "black3d" to "black3b",
+        )
     }
 }

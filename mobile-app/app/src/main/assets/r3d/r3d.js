@@ -1,18 +1,27 @@
-// Mounts the desktop's glb:rezus router (the catalog's own options, the same Router3D code: float,
-// drag to turn, tap to hop, the model's lights). The app reads the page's state from its title,
+// Mounts one of the desktop's 3D routers (its `glb:*` catalog options, the same Router3D code:
+// float, drag to turn, tap to hop, the model's lights). The app reads the page's state from its title,
 // so it needs no JavaScript interface:
 //   r3d:loading -> r3d:ready | r3d:nowebgl | r3d:error | r3d:lost
 //
-// Query: theme=light|dark, motion=reduce (no turning on its own).
+// Query: model=rezus|we, theme=light|dark, motion=reduce (no turning on its own).
 (function () {
   'use strict';
 
   var query = new URLSearchParams(location.search);
   var dark = query.get('theme') === 'dark';
   var still = query.get('motion') === 'reduce';
-  // catalog entry "glb:rezus": startAngle -0.5, distance 7, exposure 1.1 (dark 1.7), speed 0.35
-  var START_ANGLE = -0.5;
-  var MODEL_DRAWS = 8;
+  // The `opts` of the desktop catalog's entries "glb:rezus" and "glb:we"
+  // (browser/src/renderer/ui/lib/catalog.gen.ts); what is left out is the bundle's own default, which
+  // is hero3d.ts's too. Plain JSON: Router3DModelTest compares it with the catalog.
+  var MODELS = {
+    "rezus": { "url": "router.glb", "startAngle": -0.5, "distance": 7, "exposure": 1.1, "darkExposure": 1.7 },
+    "we": { "url": "we.glb", "startAngle": 2.64, "distance": 6.4, "size": 2.4 }
+  };
+  var name = query.get('model');
+  var model = Object.prototype.hasOwnProperty.call(MODELS, name) ? MODELS[name] : MODELS.rezus;
+  var START_ANGLE = model.startAngle;
+  // the empty scene is one draw (the shadow); the smallest model (antennas) adds five
+  var MODEL_DRAWS = 2;
 
   var pace = window.R3DPace;
   var canvas = document.getElementById('router');
@@ -59,11 +68,13 @@
 
   try {
     router = window.Router3D.mountGLB(canvas, {
-      url: 'router.glb',
+      url: model.url,
       theme: dark ? 'dark' : 'light',
-      exposure: dark ? 1.7 : 1.1,
+      exposure: (dark ? model.darkExposure : model.exposure) || 1,
       startAngle: START_ANGLE,
-      distance: 7,
+      distance: model.distance,
+      elevation: model.elevation,
+      size: model.size,
       speed: 0.35,
       autoRotate: !still,
     });

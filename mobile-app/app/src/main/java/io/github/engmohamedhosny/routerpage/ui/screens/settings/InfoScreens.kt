@@ -78,12 +78,18 @@ val ShippedLicences: List<Licence> = listOf(
         "SIL Open Font License 1.1",
         "github.com/tokotype/PlusJakartaSans",
     ),
-    // the credit written inside assets/r3d/router.glb
+    // the credits written inside assets/r3d/router.glb and we.glb (their `asset.extras`)
     Licence(
         "“ROUTER” (3D model)",
         "by ReZuSZverus, on Sketchfab",
         "CC BY 4.0 · creativecommons.org/licenses/by/4.0",
         "sketchfab.com/3d-models/router-0f07b43af2ec4d60ad94115da8d21c42",
+    ),
+    Licence(
+        "“Router We” (3D model)",
+        "by AmrTi70, on Sketchfab",
+        "CC BY 4.0 · creativecommons.org/licenses/by/4.0",
+        "sketchfab.com/3d-models/router-we-71162989fba549eea055d74398d12b62",
     ),
 )
 

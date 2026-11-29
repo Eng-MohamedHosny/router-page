@@ -76,7 +76,7 @@ class AboutHelpScreenshotTest {
 
     private fun privacy(mode: ThemeMode, name: String) = capture(name, mode) { PrivacyScreen(onBack = {}) }
 
-    private fun licences(mode: ThemeMode, name: String) = capture(name, mode) { LicencesScreen(onBack = {}) }
+    private fun licences(mode: ThemeMode, name: String) = capture(name, mode, 1500.dp) { LicencesScreen(onBack = {}) }
 
     @Test
     fun general_light() = general(ThemeMode.Light, "settings_general_light")
@@ -99,9 +99,11 @@ class AboutHelpScreenshotTest {
     fun privacy_dark() = privacy(ThemeMode.Dark, "privacy_dark")
 
     @Test
+    @Config(qualifiers = "w360dp-h1500dp-xhdpi")
     fun licences_light() = licences(ThemeMode.Light, "licences_light")
 
     @Test
+    @Config(qualifiers = "w360dp-h1500dp-xhdpi")
     fun licences_dark() = licences(ThemeMode.Dark, "licences_dark")
 
     @Test

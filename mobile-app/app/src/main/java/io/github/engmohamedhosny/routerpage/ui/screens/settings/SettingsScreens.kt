@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -287,13 +288,17 @@ data class AppearanceSettingsState(
     val heroChoices: List<RouterArtId> = DefaultHeroChoices,
 ) {
     companion object {
+        /** A row of the two 3D models, then the owner's seven catalog pictures: a 3 x 3 grid. */
         val DefaultHeroChoices = listOf(
             RouterArtId.Rezus,
+            RouterArtId.We,
             RouterArtId.White2c,
-            RouterArtId.SetA3,
             RouterArtId.Black3c,
             RouterArtId.Graphite3,
-            RouterArtId.SetB1,
+            RouterArtId.Slate2,
+            RouterArtId.Front2,
+            RouterArtId.Icon1,
+            RouterArtId.SetA3,
         )
     }
 }
@@ -458,8 +463,10 @@ fun AppearanceSettingsScreen(
                     )
                 }
 
-                // 3-column × 2-row grid (gap: 8dp, tile height: 76dp, radius: 14dp)
-                val rows = state.heroChoices.chunked(3)
+                // 3 columns (gap: 8dp, tile height: 92dp, radius: 14dp), titles under the pictures; the 3D
+                // models get their own row, the pictures start a new one
+                val (models, pictures) = state.heroChoices.partition { it.is3dHero }
+                val rows = models.chunked(3) + pictures.chunked(3)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     rows.forEach { rowItems ->
                         Row(
@@ -469,10 +476,10 @@ fun AppearanceSettingsScreen(
                             rowItems.forEach { art ->
                                 val isSelected = art == state.selectedHero
                                 val tileShape = RoundedCornerShape(14.dp)
-                                Box(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(76.dp)
+                                        .height(92.dp)
                                         .semantics {
                                             contentDescription = art.id
                                             selected = isSelected
@@ -485,35 +492,57 @@ fun AppearanceSettingsScreen(
                                             shape = tileShape,
                                         )
                                         .clickable(role = Role.Button) { onSelectHero(art) }
-                                        .padding(6.dp),
+                                        .padding(horizontal = 3.dp, vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Image(
-                                        painter = painterResource(art.drawableRes),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .align(Alignment.Center),
-                                    )
-                                    if (art.is3dHero) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopStart)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(palette.soft)
-                                                .padding(horizontal = 5.dp, vertical = 2.dp),
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.rp_b_appearance_3d_badge),
-                                                style = TextStyle(
-                                                    fontFamily = PlusJakartaSans,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 9.5.sp,
-                                                    color = palette.accent,
-                                                ),
-                                            )
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 3.dp),
+                                    ) {
+                                        Image(
+                                            painter = painterResource(art.drawableRes),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        if (art.is3dHero) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(palette.soft)
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.rp_b_appearance_3d_badge),
+                                                    style = TextStyle(
+                                                        fontFamily = PlusJakartaSans,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 9.5.sp,
+                                                        color = palette.accent,
+                                                    ),
+                                                )
+                                            }
                                         }
                                     }
+                                    // one line: the longest titles are set a little smaller to fit
+                                    Text(
+                                        text = art.title,
+                                        style = TextStyle(
+                                            fontFamily = PlusJakartaSans,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.muted,
+                                            textAlign = TextAlign.Center,
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 10.5.sp, stepSize = 0.25.sp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                             }
                             repeat(3 - rowItems.size) {

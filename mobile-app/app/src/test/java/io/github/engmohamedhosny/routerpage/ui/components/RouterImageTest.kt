@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,6 +25,9 @@ class RouterImageTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
+    /** Desktop pictures the phone app leaves out: MOBILE_EXCLUDE in tools/gen-router-art.mjs. */
+    private val leftOut = listOf("black3e", "black3a", "black3d")
+
     private fun desktop(): JSONArray {
         // the unit tests run in mobile-app/app
         val text = File("../../browser/src/renderer/ui/lib/catalog.gen.ts").readText()
@@ -33,9 +37,11 @@ class RouterImageTest {
     @Test
     fun theCatalogIsTheDesktops() {
         val all = desktop().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
-        val flat = all.filter { it.getString("kind") == "img" || it.getString("kind") == "svg" }
+        val desktopFlat = all.filter { it.getString("kind") == "img" || it.getString("kind") == "svg" }
+        assertTrue(desktopFlat.map { it.getString("id") }.containsAll(leftOut))
+        val flat = desktopFlat.filter { it.getString("id") !in leftOut }
         assertEquals(flat.map { it.getString("id") }, RouterImage.entries.map { it.id })
-        assertEquals(22, flat.count { it.getString("kind") == "img" })
+        assertEquals(19, flat.count { it.getString("kind") == "img" })
         flat.zip(RouterImage.entries).forEach { (item, image) ->
             assertEquals(item.getString("title"), image.title)
             assertEquals(item.getString("group"), image.group.name)
@@ -66,22 +72,36 @@ class RouterImageTest {
         val old = mapOf(
             "White2c" to RouterImage.White2c,
             "SetA3" to RouterImage.SetA3,
-            "Black3c" to RouterImage.Black3e,
+            "Black3c" to RouterImage.Black3b,
             "SetA6" to RouterImage.SetA6,
             "Graphite3" to RouterImage.Graphite3,
             "Slate2" to RouterImage.Slate2,
             "SetB1" to RouterImage.SetB1,
             // and the desktop's retired ids
-            "black3c" to RouterImage.Black3e,
+            "black3c" to RouterImage.Black3b,
             "white2b" to RouterImage.White2c,
         )
         old.forEach { (name, image) -> assertEquals(name, image, routerImageOf(name)) }
         RouterImage.entries.forEach { assertEquals(it, routerImageOf(it.id)) }
     }
 
+    /** A router or a start page saved with a left-out black router shows the one that stayed. */
+    @Test
+    fun theLeftOutBlackRoutersBecomeBlack3b() {
+        val store = context.getSharedPreferences("router-image-left-out", Context.MODE_PRIVATE)
+        leftOut.forEach { id ->
+            assertEquals(id, RouterImage.Black3b, findRouterImage(id))
+            store.edit().putString("icon.r", id).putString("theme.hero", id).commit()
+            val prefs = AppPrefs(store)
+            assertEquals(id, RouterImage.Black3b, prefs.icon("r"))
+            assertEquals(id, RouterArtId.Black3c, prefs.hero)
+        }
+        assertTrue(RouterImage.entries.none { it.id in leftOut })
+    }
+
     @Test
     fun anUnknownNameIsTheDefaultAndNeverFails() {
-        listOf(null, "", "nope", "glb:we", "rezus").forEach {
+        listOf(null, "", "nope", "glb:we", "rezus", "we", "antennas").forEach {
             assertEquals(RouterImage.White2c, routerImageOf(it))
         }
         assertNull(findRouterImage("nope"))
@@ -95,7 +115,7 @@ class RouterImageTest {
             assertEquals(it.res, it.art().drawableRes)
             assertEquals(it, routerImageForRes(it.res))
         }
-        assertEquals(RouterImage.entries.size + 1, RouterArtId.entries.size)
+        assertEquals(RouterImage.entries.size + 2, RouterArtId.entries.size)
         assertEquals(RouterImage.White2c, RouterArtId.Rezus.image())
     }
 
@@ -109,7 +129,7 @@ class RouterImageTest {
             .putString("theme.hero", "black3c")
             .commit()
         val prefs = AppPrefs(store)
-        assertEquals(RouterImage.Black3e, prefs.icon("a"))
+        assertEquals(RouterImage.Black3b, prefs.icon("a"))
         assertEquals(RouterImage.SetB1, prefs.icon("b"))
         assertEquals(RouterImage.White2c, prefs.icon("c"))
         assertEquals(RouterImage.White2c, prefs.icon("none"))

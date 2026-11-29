@@ -42,6 +42,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.BoardButton
 import io.github.engmohamedhosny.routerpage.ui.components.BoardGlyphs
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
+import io.github.engmohamedhosny.routerpage.ui.components.Router3DModel
 import io.github.engmohamedhosny.routerpage.ui.components.Router3DView
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
@@ -82,6 +83,8 @@ data class LoadingUiState(
      * lights (the desktop's 3D hero has none either), so the checklist alone shows the progress.
      */
     @param:DrawableRes val image: Int = RouterImage.White2c.res,
+    /** The 3D router chosen for the start page; the gaming one when that is a 2D picture. */
+    val model: Router3DModel = Router3DModel.Rezus,
 )
 
 @Immutable
@@ -117,6 +120,7 @@ fun LoadingScreen(
                     Modifier
                         .size(300.dp, 210.dp)
                         .semantics { contentDescription = wake },
+                    model = state.model,
                     fallback = state.image,
                     fallbackModifier = Modifier.padding(top = 12.dp, bottom = 15.dp),
                 )

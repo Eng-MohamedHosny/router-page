@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The 3D router's WebView may load its own five files and nothing else. Every request gets an answer
+ * The 3D router's WebView may load its own seven files and nothing else. Every request gets an answer
  * here, so none goes to the network, where the process-wide proxy override would take it.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -30,7 +30,8 @@ class Router3DPageTest {
 
     @Test
     fun servesThePageAndItsFiles() {
-        for (name in listOf("index.html", "pace.js", "router3d.js", "r3d.js", "router.glb")) {
+        val files = listOf("index.html", "pace.js", "router3d.js", "r3d.js", "router.glb", "we.glb")
+        for (name in files) {
             assertTrue(name, served("https://appassets.androidplatform.net/r3d/$name") > 0)
         }
         assertTrue(served(Router3DPage.url(dark = true, still = true)) > 0)
@@ -64,12 +65,16 @@ class Router3DPageTest {
     @Test
     fun theAddressCarriesTheLook() {
         assertEquals(
-            "https://appassets.androidplatform.net/r3d/index.html?theme=light",
+            "https://appassets.androidplatform.net/r3d/index.html?model=rezus&theme=light",
             Router3DPage.url(dark = false, still = false),
         )
         assertEquals(
-            "https://appassets.androidplatform.net/r3d/index.html?theme=dark&motion=reduce",
+            "https://appassets.androidplatform.net/r3d/index.html?model=rezus&theme=dark&motion=reduce",
             Router3DPage.url(dark = true, still = true),
+        )
+        assertEquals(
+            "https://appassets.androidplatform.net/r3d/index.html?model=we&theme=light",
+            Router3DPage.url(dark = false, still = false, model = Router3DModel.We),
         )
     }
 }

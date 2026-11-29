@@ -17,6 +17,7 @@ import io.github.engmohamedhosny.routerpage.downloads.SafSaveHelper
 import io.github.engmohamedhosny.routerpage.signin.ConfirmReason
 import io.github.engmohamedhosny.routerpage.signin.Origin
 import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
+import io.github.engmohamedhosny.routerpage.ui.components.Router3DModel
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarCallbacks
 import io.github.engmohamedhosny.routerpage.ui.components.TopBarState
@@ -177,6 +178,7 @@ private fun routerPageUi(
                 address = address,
                 steps = loadingSteps(tab.facts.copy(address = Addresses.display(target.url))),
                 image = image.res,
+                model = controller.prefs.hero.model ?: Router3DModel.Rezus,
             )
         } else {
             null

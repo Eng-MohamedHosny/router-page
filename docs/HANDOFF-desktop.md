@@ -48,11 +48,12 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (morning, Windows). R
 6. The real Win7 test on the owner's 2 GB Pentium (`docs/win7-test.md`), including the Legacy installer.
 
 ## Open decisions for the owner
-- **Auto-update go-live (owner action, see `docs/auto-update.md`):**
-  - create a PUBLIC releases-only repo (no source);
-  - run `release-keygen` on his PC and keep the private key off the repo;
-  - give the orchestrator the public key + the repo name to commit.
-  - Until then, the updater stays disabled.
+- **Auto-update is configured (2026-11-29):**
+  - Public repo `Eng-MohamedHosny/router-page-releases`.
+  - The key is at `C:\Users\emoha\routerpage-signing\update-v1.key` (keyId `rp-aab6728a267e7e64`). The passphrase is the owner's; ask via request_secret.
+  - `dist` bakes the repo in; dev/e2e builds don't.
+  - The v0.1.0 manifests are signed in `browser/release/`, but NO GitHub release is published yet. Publishing v0.1.0 waits on the owner's OK.
+  - The owner was asked to back up the key file and passphrase in 1Password.
 
 ## Gotchas learned
 - **The full e2e gate flakes under machine load:**

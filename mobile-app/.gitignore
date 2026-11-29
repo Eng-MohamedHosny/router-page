@@ -22,3 +22,4 @@ keystore.properties
 # logs
 *.log
 *.hprof
+!signing/debug.keystore

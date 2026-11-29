@@ -150,3 +150,16 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 - **Sonnet's consolidation run crashed** (process exit). WIP saved as `c3dbd53`. It was resumed, with an extra task: wire the §18 call sites in the new session core.
 - **Consolidation merged** (`0b89148`): `session/` core, proxy TLS info (no second handshake), the §18 call sites wired, AuthGateFlowTest 5/5, SignInFlowTest 11/11. Gate: 512/512. **Owner rule (2026-11-28): all UI work → Sonnet; non-UI work → Neon.**
 - **Neon non-UI merged** (`bec92a4`): the router-switch wipe gap is fixed (the previous host is wiped + disarmed on an in-tab switch); §18 tests complete (AuthGateFlowTest 8/8, SignInFlowTest 11/11 on API 24). 520/520 JVM. **Sonnet** P-UX + P-3D hit the 5-hour limit (resets 15:40 Cairo); an automatic resume is scheduled at 13:45 UTC.
+
+## Round 6: instabox machine, night run (2026-11-28/29)
+- Work moved from the Windows PC to the instabox Linux machine (no KVM → no emulator; UI checks on Revyl cloud emulators, videos in `docs/mobile/pux/`, `docs/mobile/p3d/`).
+- **P-3D polish merged** (`9eb8aec`): still picture < 3 GiB / lowRam / no WebGL, 512 px textures, splash card from the first frame, 50 ms step cap so the flight always plays (Revyl 3/3). RAM before/after still to measure on a phone.
+- **P-UX merged** (`1293b6b`): sheets, motion, tab swipe + Undo, address editing, chips, onboarding sign-in fields (Revyl-checked).
+- **ZTE H168N short body** (debated with Neon, AGREED round 2):
+  - A (`eca0f00`): fixed-length bodies re-framed as chunked; clean short EOF finishes + is reported; IO error = RST, never a fake complete 200; attachments strict; empty 200 → bad-response; diagnostics carry short body + `net::ERR_*` name, no host.
+  - C (`ed0a639`): error page gets Open https / Copy report and the normal top bar; start hint `e.g. 192.168.1.1`.
+  - B (`b4c18d6`): one-time https fallback (GET, http, port 80) after an active :443 TLS probe.
+  - Neon ran out of quota twice and ended turns before testing; I fixed compile errors, ran tests and committed.
+- **Lint** now passes (pre-existing opt-in errors fixed, MissingTranslation off for English-only).
+- **Gate** (what this machine can run): 597/597 JVM, lint OK, release APK 3.55 MB, debug APK 18.6 MB. Not run here: instrumented tests (SignInFlowTest, AuthGateFlowTest), release-minified TLS test, router smoke.
+- Revyl final check (`main-0368c81-debug`): start, error page actions, Copy report, address edit on the error page, Open https.

@@ -18,7 +18,7 @@ Context: the user confirmed the Electron build works end to end on the HG531. Ru
 | Channel | OS | Arch | Electron | Notes |
 |---|---|---|---|---|
 | **Modern** | Win10/11 | **x64 only** | **42.11.18** pinned; move to 46+ only when it passes the sandbox probe | Never `--no-sandbox`. CI/release sandbox-probe gate. |
-| **Legacy** | Win7/8/8.1 **and any 32-bit Windows** | **ia32 only** | **22.3.27** pinned | EOL Chromium. Labelled "Legacy" in UI/README. |
+| **Legacy** | Win7/8/8.1 **and any 32-bit Windows** | **ia32 only** | **22.3.27** pinned | EOL Chromium. `legacy` is internal only: users see "32-bit" (they read "Legacy" as an old version). |
 
 Legacy channel hardening, because Chromium 108 is unpatched:
 - **Block ALL public sub-resources by default** (strict LAN-only). Allow them only through a per-host opt-in toggle.

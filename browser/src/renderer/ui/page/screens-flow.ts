@@ -167,7 +167,7 @@ export function settingsScreen(c: Ctx): Node[] {
   const routersCard = () => h('div', { class: 'card glass' },
     h('div', { class: 'card-title' }, S.routersCardTitle), h('div', { class: 'card-sub' }, S.routersCardSub(st.routers.length)),
     h('div', { class: 'zoom-row' }, h('button', { class: 'btn-secondary', onClick: () => bridge.nav.showPage('routers') }, S.openMyRouters)));
-  const channelName = st.info.channel === 'modern' ? 'Modern' : 'Legacy';
+  const channelName = S.channelNames[st.info.channel];
   const formatSize = (bytes: number): string =>
     bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const updatesCard = () => {

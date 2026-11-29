@@ -1,7 +1,7 @@
 // Every renderer user-facing string (EN + AR). Plain objects, zero i18n library overhead.
 // `AR` and `SC_AR` are typed against `Strings` / `ChromeStrings` derived from the English tables,
 // so a missing key or mismatched function signature is a compile error.
-import type { InstallKind, LanguageSetting, ResolvedLanguage } from '../../../shared/contract';
+import type { ChannelId, InstallKind, LanguageSetting, ResolvedLanguage } from '../../../shared/contract';
 
 type Widen<T> =
   T extends (...args: infer A) => string ? (...args: A) => string :
@@ -167,7 +167,7 @@ export const EN = {
   themeShort: { sky: 'Graphite', midnight: 'Midnight', violet: 'Violet' },
   heroTitle: 'Start page router',
   heroSub: 'The router shown on the start page and the welcome tour.',
-  hero3dOnlyModern: '3D models need the Modern version. The picture is shown instead.',
+  hero3dOnlyModern: '3D models need the 64-bit version on Windows 10 or later. The picture is shown instead.',
   heroGroups: { '3D': '3D', Photo: 'Photo', Isometric: 'Isometric', Drawn: 'Drawn' },
   catalogTitles: {
     'glb:we': 'Upright · WE style',
@@ -207,10 +207,11 @@ export const EN = {
   routersCardSub: (n: number) => `${n} saved. Open, edit, or remove them in My routers.`,
   openMyRouters: 'Open My routers',
   installKinds: { portable: 'portable', installed: 'installed' } satisfies Record<InstallKind, string>,
+  channelNames: { modern: '64-bit', legacy: '32-bit' } satisfies Record<ChannelId, string>,
   aboutTitle: 'Router Page',
   aboutVersion: (v: string, ch: string, kind: string) => `${v} · ${ch} · ${kind}`,
   aboutLead: "A browser for your router's settings page, old or new.",
-  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · ${ch} channel`,
+  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · ${ch}`,
   // updates (Settings -> About & chrome notice)
   updTitle: 'Updates',
   updDisabled: 'Updates are disabled in this build.',
@@ -545,7 +546,7 @@ export const AR: Strings = {
   themeShort: { sky: 'جرافيتي', midnight: 'ليلي', violet: 'بنفسجي' },
   heroTitle: 'راوتر صفحة البداية',
   heroSub: 'الراوتر الذي يظهر في صفحة البداية وجولة الترحيب.',
-  hero3dOnlyModern: 'النماذج ثلاثية الأبعاد (3D) تحتاج نسخة Modern. تُعرض الصورة بدلاً منها.',
+  hero3dOnlyModern: 'النماذج ثلاثية الأبعاد تحتاج نسخة 64 بت على Windows 10 أو أحدث، لذلك تظهر الصورة بدلاً منها.',
   heroGroups: { '3D': 'ثلاثي الأبعاد (3D)', Photo: 'صور حقيقية', Isometric: 'منظور مجسّم', Drawn: 'رسوم' },
   catalogTitles: {
     'glb:we': 'عمودي · طراز WE',
@@ -585,10 +586,11 @@ export const AR: Strings = {
   routersCardSub: (n: number) => (n ? `${arSavedRouters(n)}. يمكنك فتحها وتعديلها وحذفها من «راوتراتي».` : 'لا توجد راوترات محفوظة بعد.'),
   openMyRouters: 'افتح راوتراتي',
   installKinds: { portable: 'محمولة', installed: 'مثبّتة' },
+  channelNames: { modern: '64 بت', legacy: '32 بت' },
   aboutTitle: 'Router Page',
   aboutVersion: (v: string, ch: string, kind: string) => `${v} · ${ch} · ${kind}`,
   aboutLead: 'متصفح لصفحة إعدادات الراوتر، قديماً كان أو حديثاً.',
-  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · قناة ${ch}`,
+  aboutRuntime: (electron: string, chromium: string, ch: string) => `Electron ${electron} · Chromium ${chromium} · ${ch}`,
   // updates (Settings -> About & chrome notice)
   updTitle: 'التحديثات',
   updDisabled: 'التحديثات معطّلة في هذه النسخة.',

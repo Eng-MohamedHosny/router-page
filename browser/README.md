@@ -33,10 +33,12 @@ npm run dist:modern  | dist:legacy        # build + sandbox gate + electron-buil
 
 Each `dist:<channel>` run produces two artifacts in `release/<channel>/` (or `$ROUTERPAGE_RELEASE_DIR/<channel>/`):
 
-* `RouterPage-<version>-<channel>-<arch>-portable.zip` — unzip anywhere and run `RouterPage.exe`. Profile/userData stays self-contained in `<exeDir>\RouterPageData\` (falling back to `%APPDATA%` only if the folder is read-only), and `RouterPage-selftest.log` is written next to the exe.
-* `RouterPage-<version>-<channel>-<arch>-setup.exe` — assisted NSIS installer (per-user by default, choose install folder, Start Menu + optional Desktop shortcut, uninstaller). Writes `<installDir>\resources\install-kind` (`installed`), so the app always stores profile/userData and `selftest.log` under `%APPDATA%` (`%APPDATA%\RouterPage` for Modern, `%APPDATA%\RouterPage-Legacy` for Legacy) and never clashes with a portable copy or the other channel.
+* `RouterPage-<version>-<x64|x86>-portable.zip` — unzip anywhere and run `RouterPage.exe`. Profile/userData stays self-contained in `<exeDir>\RouterPageData\` (falling back to `%APPDATA%` only if the folder is read-only), and `RouterPage-selftest.log` is written next to the exe.
+* `RouterPage-<version>-<x64|x86>-setup.exe` — assisted NSIS installer (per-user by default, choose install folder, Start Menu + optional Desktop shortcut, uninstaller). Writes `<installDir>\resources\install-kind` (`installed`), so the app always stores profile/userData and `selftest.log` under `%APPDATA%` (`%APPDATA%\RouterPage` for Modern, `%APPDATA%\RouterPage-Legacy` for Legacy) and never clashes with a portable copy or the other channel.
 
-Modern (`Router Page`, `org.routerpage.browser`, x64) and Legacy (`Router Page (Legacy)`, `org.routerpage.browser.legacy`, ia32 / Windows 7 SP1+) use distinct `appId`, install directories, shortcuts, uninstall keys and `%APPDATA%` folders, so both can be installed side by side. The runtime `installKind` (`portable` | `installed`) is shown in **Settings → About**, **Connection diagnostics**, and **Copy report** (e.g. `0.1.0 · Modern · installed`).
+`x64` is the Modern channel and `x86` the Legacy one. **Users never see the word "Legacy"** (they read it as "an old version of the app"): the product, shortcut, install folder and uninstall names are `Router Page` and `Router Page (32-bit)`, and About shows `64-bit` / `32-bit`. `legacy` stays the internal channel id (code, scripts, update feed, `%APPDATA%\RouterPage-Legacy`, settings), so existing installs keep working. The x64 installer refuses Windows older than 10 and names the x86 installer; upgrading a 32-bit install made as "Router Page (Legacy)" moves it to the new folder.
+
+Modern (`org.routerpage.browser`, x64) and Legacy (`org.routerpage.browser.legacy`, ia32 / Windows 7 SP1+) use distinct `appId`, install directories, shortcuts, uninstall keys and `%APPDATA%` folders, so both can be installed side by side. The runtime `installKind` (`portable` | `installed`) is shown in **Settings → About**, **Connection diagnostics** (e.g. `0.1.0 · 64-bit · installed`) and **Copy report** (e.g. `0.1.0 · 32-bit (legacy channel) · installed`).
 
 Individual steps (`<c>` = `modern` or `legacy`): `unit:<c>` (Vitest on the system Node; the CI guard probes that channel's Electron),
 `smoke:<c>` (CA + TLS ladder + proxy under that channel's own runtime via `ELECTRON_RUN_AS_NODE`, i.e. Node 24 / Node 16),
@@ -60,7 +62,8 @@ toolbar and the router page ever share a renderer process.
 
 ### Low-resource mode
 
-Automatic on the Legacy channel or when total RAM <= 4 GiB: `renderer-process-limit=2` (never 1), site-isolation trials off (only
+The UI drops blur and the background blobs; the router pictures keep their animations. Automatic on the Legacy channel or when
+total RAM <= 4 GiB: `renderer-process-limit=2` (never 1), site-isolation trials off (only
 because the ui != router process split is asserted), spellchecker off, hardware acceleration off, and on Legacy
 `--js-flags=--max-old-space-size=256`. Override: `--low-resource[=on|off|auto]` / `ROUTERPAGE_LOW_RESOURCE=1|0|auto`. Hardware acceleration
 is a **separate** switch for A/B testing: `--hwaccel=on|off|auto` / `ROUTERPAGE_HWACCEL=1|0|auto` (the packaged builds include
@@ -131,9 +134,9 @@ masked to `192.168.1.x`.
 
 ---
 
-## Windows 7 / 8 / 8.1 و Windows 32-bit (النسخة Legacy) — المتطلبات
+## Windows 7 / 8 / 8.1 و Windows 32-bit (نسخة 32 بت) — المتطلبات
 
-> **Router Page Legacy** هي النسخة المخصصة لويندوز 7 / 8 / 8.1 ولأي ويندوز **32-bit**. تعتمد على Chromium 108 (قديم ولم يعد يتلقى تحديثات أمان)،
+> **Router Page (32-bit)** هي النسخة المخصصة لويندوز 7 / 8 / 8.1 ولأي ويندوز **32-bit**. تعتمد على Chromium 108 (قديم ولم يعد يتلقى تحديثات أمان)،
 > لذلك تفتح **صفحات الراوتر على الشبكة المحلية فقط** وتمنع أي موارد خارجية (CDN وغيرها) افتراضياً. لا تستخدمها لتصفح الإنترنت.
 
 قبل التشغيل على ويندوز 7 لازم يكون الجهاز عليه:
@@ -144,12 +147,12 @@ masked to `192.168.1.x`.
    (أو حزمة **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe> إن قبلت التثبيت على جهازك).
 4. معالج يدعم **SSE3** (أي معالج من بعد Pentium 4 Prescott / Core 2 تقريباً) و **2 جيجا رام** على الأقل.
 
-الاستخدام: ثبّت البرنامج باستخدام `RouterPage-…-legacy-ia32-setup.exe`، أو فك الضغط عن النسخة المحمولة `RouterPage-…-legacy-ia32-portable.zip` في أي مجلد (مثلاً سطح المكتب) وشغّل `RouterPage.exe`.
+الاستخدام: ثبّت البرنامج باستخدام `RouterPage-…-x86-setup.exe`، أو فك الضغط عن النسخة المحمولة `RouterPage-…-x86-portable.zip` في أي مجلد (مثلاً سطح المكتب) وشغّل `RouterPage.exe`.
 ملف `RouterPage-selftest.log` بيتكتب جنب البرنامج (أو داخل `%APPDATA%\RouterPage-Legacy` للنسخة المثبّتة) — ابعته لو في مشكلة. خطوات الاختبار الكاملة في [`../docs/win7-test.md`](../docs/win7-test.md).
 
-## Windows 7 / 8 / 8.1 and 32-bit Windows (Legacy channel): prerequisites
+## Windows 7 / 8 / 8.1 and 32-bit Windows (the 32-bit build): prerequisites
 
-> **Router Page Legacy** targets Windows 7 / 8 / 8.1 and **any 32-bit Windows**. It is built on Chromium 108, which no longer receives
+> **Router Page (32-bit)** targets Windows 7 / 8 / 8.1 and **any 32-bit Windows**. It is built on Chromium 108, which no longer receives
 > security fixes, so it only opens **router pages on the local network** and blocks every public sub-resource (CDNs etc.) by default.
 > Do not use it to browse the internet.
 
@@ -161,4 +164,4 @@ Before running on Windows 7 the PC needs:
    (or the **Microsoft Visual C++ 2015-2022 Redistributable (x86)**: <https://aka.ms/vs/17/release/vc_redist.x86.exe>, if it installs on that PC).
 4. A CPU with **SSE3** (anything from about Pentium 4 Prescott / Core 2 on) and at least **2 GB RAM**.
 
-Usage: run the installer `RouterPage-…-legacy-ia32-setup.exe`, or unzip the portable `RouterPage-…-legacy-ia32-portable.zip` anywhere and run `RouterPage.exe`. A self-test log is written next to the portable exe (or in `%APPDATA%\RouterPage-Legacy\selftest.log` when installed): send it back with any bug report. Full test steps: [`../docs/win7-test.md`](../docs/win7-test.md).
+Usage: run the installer `RouterPage-…-x86-setup.exe`, or unzip the portable `RouterPage-…-x86-portable.zip` anywhere and run `RouterPage.exe`. A self-test log is written next to the portable exe (or in `%APPDATA%\RouterPage-Legacy\selftest.log` when installed): send it back with any bug report. Full test steps: [`../docs/win7-test.md`](../docs/win7-test.md).

@@ -275,7 +275,7 @@ test('diagnostics: connection facts for the overlay; the copied report is saniti
   expect(d.connection.certProblems).toEqual(expect.arrayContaining(['expired', 'self-signed']));
   expect(d.app.channel).toBe(channelId);
   expect(['portable', 'installed']).toContain(d.app.installKind);
-  const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
+  const channelLabel = channelId === 'modern' ? '64-bit (modern channel)' : '32-bit (legacy channel)';
   const before = await ui.app.evaluate(({ clipboard }) => clipboard.readText());
   try {
     await ui.run('overlay', 'window.rp.diagnostics.copyReport()');

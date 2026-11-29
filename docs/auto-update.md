@@ -55,11 +55,11 @@ npm run dist:modern
 npm run dist:legacy
 ```
 
-This produces 4 release assets:
-- `release/modern/RouterPage-X.Y.Z-modern-x64-setup.exe`
-- `release/modern/RouterPage-X.Y.Z-modern-x64-portable.zip`
-- `release/legacy/RouterPage-X.Y.Z-legacy-ia32-setup.exe`
-- `release/legacy/RouterPage-X.Y.Z-legacy-ia32-portable.zip`
+This produces 4 release assets (`x64` is the modern channel, `x86` the legacy one, for Windows 7/8 and 32-bit Windows):
+- `release/modern/RouterPage-X.Y.Z-x64-setup.exe`
+- `release/modern/RouterPage-X.Y.Z-x64-portable.zip`
+- `release/legacy/RouterPage-X.Y.Z-x86-setup.exe`
+- `release/legacy/RouterPage-X.Y.Z-x86-portable.zip`
 
 ### 2. Sign both channel manifests
 ```powershell
@@ -80,10 +80,10 @@ This writes:
 2. Attach **all 6 files**:
    - `latest-modern.json`
    - `latest-legacy.json`
-   - `RouterPage-X.Y.Z-modern-x64-setup.exe`
-   - `RouterPage-X.Y.Z-modern-x64-portable.zip`
-   - `RouterPage-X.Y.Z-legacy-ia32-setup.exe`
-   - `RouterPage-X.Y.Z-legacy-ia32-portable.zip`
+   - `RouterPage-X.Y.Z-x64-setup.exe`
+   - `RouterPage-X.Y.Z-x64-portable.zip`
+   - `RouterPage-X.Y.Z-x86-setup.exe`
+   - `RouterPage-X.Y.Z-x86-portable.zip`
 3. Write release notes and click **Publish release** (mark as Latest).
 
 ---

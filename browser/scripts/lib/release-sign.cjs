@@ -17,6 +17,12 @@ const ARCH_BY_CHANNEL = {
   legacy: 'ia32',
 };
 
+/** The arch as artifact file names spell it (the manifest's `arch` field stays "ia32"). */
+const FILE_ARCH_BY_CHANNEL = {
+  modern: 'x64',
+  legacy: 'x86',
+};
+
 const STRICT_SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
@@ -157,14 +163,14 @@ function hashFileStream(filePath) {
 
 async function inspectChannelArtifacts(channelDir, version, channel) {
   assertStrictSemver(version);
-  const arch = ARCH_BY_CHANNEL[channel];
-  if (!arch) throw new Error(`Unknown channel: ${channel}`);
+  const fileArch = FILE_ARCH_BY_CHANNEL[channel];
+  if (!fileArch) throw new Error(`Unknown channel: ${channel}`);
   if (!channelDir || !fs.existsSync(channelDir)) {
     throw new Error(`Missing release directory for ${channel}: ${channelDir}`);
   }
 
-  const portableName = `RouterPage-${version}-${channel}-${arch}-portable.zip`;
-  const installerName = `RouterPage-${version}-${channel}-${arch}-setup.exe`;
+  const portableName = `RouterPage-${version}-${fileArch}-portable.zip`;
+  const installerName = `RouterPage-${version}-${fileArch}-setup.exe`;
   const portablePath = path.join(channelDir, portableName);
   const installerPath = path.join(channelDir, installerName);
 

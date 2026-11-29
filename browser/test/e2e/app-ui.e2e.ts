@@ -580,9 +580,9 @@ test('Help and feedback opens the welcome tour; the address shows the settings s
     chromium: process.versions.chrome,
     installKind: (globalThis as any).__rp.info.installKind as string,
   }));
-  const channelLabel = channelId === 'modern' ? 'Modern' : 'Legacy';
+  const channelLabel = channelId === 'modern' ? '64-bit' : '32-bit';
   await expect(ui.page.locator('.about-head .card-sub')).toHaveText(`${runtime.version} · ${channelLabel} · ${runtime.installKind}`);
-  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium}`);
+  await expect(ui.page.locator('.about-versions')).toContainText(`Electron ${runtime.electron} · Chromium ${runtime.chromium} · ${channelLabel}`);
   await expect(ui.page.locator('.author .author-text > span')).toHaveText('Created by Eng. Mohamed Hosny');
   await until(() => ui.page.locator('.author img').evaluate((el: HTMLImageElement) => el.naturalWidth), (w) => w === 256);
   await expect(ui.page.locator('.author .author-link')).toHaveText(['GitHub', 'LinkedIn']);
@@ -619,7 +619,7 @@ test('what is being typed in the address field survives pushes from the app', as
   await ui.chrome.keyboard.press('Escape');
 });
 
-test('the start-page router picker is a setting; Legacy and low-resource show the 2D render', async () => {
+test('the start-page router picker is a setting; 32-bit and low-resource show the 2D render', async () => {
   const { page } = ui;
   const hero = async () => {
     await toolbar('Start page').click();
@@ -642,6 +642,22 @@ test('the start-page router picker is a setting; Legacy and low-resource show th
   await until(async () => stored().hero as string, (h) => h === 'setA3');
   expect(await page.evaluate(() => window.localStorage.getItem('rp.hero'))).toBeNull();
   await expect((await hero()).locator('img')).toHaveAttribute('src', 'assets/routers/setA3.webp');
+
+  // low-resource mode (the 32-bit build) keeps the router art moving: its lights and its float
+  await expect(page.locator('html.rp-lowres')).toHaveCount(modern ? 0 : 1);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ui.chrome.evaluate(() => window.rp.settings.set({ hero: 'setA2' }));
+  await expect(slot.locator('img')).toHaveAttribute('src', 'assets/routers/setA2.webp');
+  const running = (selector: string) =>
+    slot.locator(selector).first().evaluate((el) => el.getAnimations().filter((a) => a.playState === 'running').length);
+  expect(await running('.rs-led b')).toBeGreaterThan(0);
+  expect(await running('.rs-float')).toBeGreaterThan(0);
+  expect(await running('.rs-shadow')).toBeGreaterThan(0);
+  // the system's "reduce motion" still stops them
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await running('.rs-led b')).toBe(0);
+  expect(await running('.rs-float')).toBe(0);
+  await page.emulateMedia({ reducedMotion: null });
   // the chrome and the ⋮ menu may set it (appearance); an id outside the catalog is ignored
   await ui.chrome.evaluate(() => window.rp.settings.set({ hero: 'glb:rezus' }));
   await ui.chrome.evaluate(() => window.rp.settings.set({ hero: 'nope' }));

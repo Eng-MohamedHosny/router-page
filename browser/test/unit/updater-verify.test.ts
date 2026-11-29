@@ -41,12 +41,12 @@ function makeManifest(overrides: Record<string, unknown> = {}): Record<string, u
     notesUrl: `https://github.com/${REPO}/releases/tag/v1.2.3`,
     assets: {
       portable: {
-        name: 'RouterPage-1.2.3-modern-x64-portable.zip',
+        name: 'RouterPage-1.2.3-x64-portable.zip',
         size: 1024,
         sha256: VALID_SHA,
       },
       installer: {
-        name: 'RouterPage-1.2.3-modern-x64-setup.exe',
+        name: 'RouterPage-1.2.3-x64-setup.exe',
         size: 2048,
         sha256: VALID_SHA_2,
       },
@@ -150,8 +150,8 @@ describe('envelope and manifest verification', () => {
     if (res.ok) {
       expect(res.manifest.version).toBe('1.2.3');
       expect(res.manifest.tag).toBe('v1.2.3');
-      expect(res.manifest.assets.installer.name).toBe('RouterPage-1.2.3-modern-x64-setup.exe');
-      expect(res.manifest.assets.portable.name).toBe('RouterPage-1.2.3-modern-x64-portable.zip');
+      expect(res.manifest.assets.installer.name).toBe('RouterPage-1.2.3-x64-setup.exe');
+      expect(res.manifest.assets.portable.name).toBe('RouterPage-1.2.3-x64-portable.zip');
       expect((res.manifest as unknown as Record<string, unknown>).futureField).toBeUndefined();
     }
   });

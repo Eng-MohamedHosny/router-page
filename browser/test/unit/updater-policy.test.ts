@@ -36,7 +36,7 @@ describe('repo and URL/redirect validation', () => {
   it('allows pinned github.com releases URLs and official GitHub asset CDN hosts', () => {
     const opts = { repo: REPO };
     expect(validateUpdateUrl(`https://github.com/${REPO}/releases/latest/download/latest-modern.json`, opts).ok).toBe(true);
-    expect(validateUpdateUrl(`https://github.com/${REPO}/releases/download/v1.0.0/RouterPage-1.0.0-modern-x64-setup.exe`, opts).ok).toBe(true);
+    expect(validateUpdateUrl(`https://github.com/${REPO}/releases/download/v1.0.0/RouterPage-1.0.0-x64-setup.exe`, opts).ok).toBe(true);
     expect(validateUpdateUrl(`https://github.com:443/${REPO}/releases/download/v1.0.0/a.exe`, opts).ok).toBe(true);
     expect(validateUpdateUrl('https://objects.githubusercontent.com/github-production-release-asset-2e65be/123?sig=abc', opts).ok).toBe(true);
     expect(validateUpdateUrl('https://release-assets.githubusercontent.com/github-production-release-asset/123', opts).ok).toBe(true);

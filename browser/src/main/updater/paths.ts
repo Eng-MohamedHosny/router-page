@@ -125,7 +125,7 @@ export async function hashFile(filePath: string): Promise<{ size: number; sha256
   });
 }
 
-/** Extract a strict semver from a cached update filename like `RouterPage-1.2.3-modern-x64-setup.exe`. */
+/** Extract a strict semver from a cached update filename like `RouterPage-1.2.3-x64-setup.exe`. */
 export function extractVersionFromAssetName(fileName: string): string | null {
   const m = VERSION_IN_ASSET_RE.exec(fileName);
   return m?.[1] ?? null;

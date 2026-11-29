@@ -124,7 +124,7 @@ export function mountRouterArt(el: HTMLElement, id: string, dark: boolean, steps
 /** The start-page / onboarding hero: the 3D model when the 3D bundle is present, else its 2D twin. */
 export function mountHero(el: HTMLElement, id: string, dark: boolean): ArtHandle {
   const item = findArt(id);
-  // low-resource mode stops continuous animation, so the 3D view gives way to its 2D render there
+  // low-resource mode has no 3D view: its 2D render takes the place, with the same CSS animations
   if (item.kind !== 'glb' || document.documentElement.classList.contains('rp-lowres')) return mountRouterArt(el, id, dark);
   let current: ArtHandle | null = null;
   let disposed = false;

@@ -1,5 +1,7 @@
 package io.github.engmohamedhosny.routerpage.ui.app
 
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.AboutLinkAction
+import io.github.engmohamedhosny.routerpage.ui.screens.settings.SettingsSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +34,39 @@ class NavigatorTest {
         nav.push(AppScreen.Settings)
         assertNull(nav.overlay)
         assertEquals(2, nav.stack.size)
+    }
+
+    @Test
+    fun `every settings row has its page, except My routers`() {
+        val pages = SettingsSection.entries.associateWith(::screenFor)
+        assertEquals(AppScreen.General, pages[SettingsSection.General])
+        assertEquals(AppScreen.Appearance, pages[SettingsSection.Appearance])
+        assertEquals(AppScreen.Security, pages[SettingsSection.Security])
+        assertEquals(AppScreen.Security, pages[SettingsSection.SavedSignIns])
+        assertEquals(AppScreen.About, pages[SettingsSection.About])
+        assertNull(pages[SettingsSection.MyRouters])
+    }
+
+    @Test
+    fun `about rows open their pages, and the tour is not a page of its own`() {
+        assertEquals(AppScreen.Help, screenFor(AboutLinkAction.HelpAndFeedback))
+        assertEquals(AppScreen.Privacy, screenFor(AboutLinkAction.Privacy))
+        assertEquals(AppScreen.Licences, screenFor(AboutLinkAction.OpenSourceLicences))
+        assertNull(screenFor(AboutLinkAction.ShowWelcomeTour))
+    }
+
+    @Test
+    fun `back from the new pages returns to where they were opened`() {
+        for (page in listOf(AppScreen.General, AppScreen.Help, AppScreen.Privacy, AppScreen.Licences)) {
+            val nav = Navigator(AppScreen.Browser)
+            nav.push(AppScreen.About)
+            nav.push(page)
+            // what the tab has open underneath does not count here
+            val state = BackState(screen = nav.current, canPop = true, routerOpen = true, findOpen = true)
+            assertEquals(page.toString(), BackAction.PopScreen, backAction(state))
+            assertTrue(nav.pop())
+            assertEquals(AppScreen.About, nav.current)
+        }
     }
 
     private val browsing = BackState(screen = AppScreen.Browser, canPop = false, routerOpen = true)

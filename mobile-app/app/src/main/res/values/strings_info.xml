@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- General, Help, Privacy, Open-source licences and the author card. English only for now. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="info_created_by">Created by Eng. Mohamed Hosny</string>
+    <string name="info_github" translatable="false">GitHub</string>
+    <string name="info_linkedin" translatable="false">LinkedIn</string>
+
+    <string name="info_general_tour_sub">What Router Page does, step by step</string>
+
+    <string name="info_help_about_t">What Router Page does</string>
+    <string name="info_help_about_x">It opens the settings pages of old ISP routers that Chrome refuses to load, and of newer ones too.</string>
+    <string name="info_help_open_t">Open a router</string>
+    <string name="info_help_open_ip_t">Type its address</string>
+    <string name="info_help_open_ip_x">Enter the IP, for example 192.168.1.1, on the start page and tap Open. It is often printed on the router\'s sticker.</string>
+    <string name="info_help_open_scan_t">Scan your network</string>
+    <string name="info_help_open_scan_x">The start page looks for routers and offers addresses to try. Tap one to open it.</string>
+    <string name="info_help_open_saved_t">Save it</string>
+    <string name="info_help_open_saved_x">Choose Add a router in the menu. Saved routers are on the start page and in My routers.</string>
+    <string name="info_help_signin_t">Sign-in and the Vault</string>
+    <string name="info_help_signin_fill_t">Auto-fill</string>
+    <string name="info_help_signin_fill_x">Turn on Remember sign-in for a saved router and Router Page fills in the login form. Some routers are not supported yet; sign in by hand there.</string>
+    <string name="info_help_signin_vault_t">The Vault</string>
+    <string name="info_help_signin_vault_x">Saved passwords are encrypted on this phone. To delete one, open Settings, then Saved sign-ins, and tap Forget.</string>
+    <string name="info_help_errors_t">When a page does not open</string>
+    <string name="info_help_errors_reach_t">Can\'t reach the router</string>
+    <string name="info_help_errors_reach_x">Check that it is switched on and that the phone is on its Wi-Fi. Turn off a VPN. If its address changed, scan again.</string>
+    <string name="info_help_errors_broken_t">The page arrived broken</string>
+    <string name="info_help_errors_broken_x">The router answered with a cut-off or malformed page. Try again, tap Open https, or restart the router.</string>
+    <string name="info_help_errors_cert_t">Certificate changed</string>
+    <string name="info_help_errors_cert_x">The router shows a different certificate than the one saved for sign-in. A reset or firmware update can cause this. Check that you are on your own Wi-Fi first.</string>
+    <string name="info_help_feedback_t">Send feedback</string>
+    <string name="info_help_feedback_x">Copy the report, then send it with a few words about the problem to the developer on GitHub or LinkedIn. The report has no IP addresses or host names.</string>
+    <string name="info_help_copy_report">Copy report</string>
+
+    <string name="info_privacy_account_t">No account, analytics or ads</string>
+    <string name="info_privacy_account_x">There is nothing to sign up for. Router Page shows no ads and does not collect usage data.</string>
+    <string name="info_privacy_local_t">Local routers only</string>
+    <string name="info_privacy_local_x">Inside the app, only local and private router addresses open, such as 192.168.x.x and 10.x.x.x. Public links open in your own browser.</string>
+    <string name="info_privacy_password_t">Passwords</string>
+    <string name="info_privacy_password_x">Saved passwords are encrypted on this phone with a key in the Android Keystore. A password is only sent to its own router, to sign you in. Over plain http it crosses your Wi-Fi without encryption.</string>
+    <string name="info_privacy_data_t">Browsing data</string>
+    <string name="info_privacy_data_x">Cookies, site storage and cache from router pages are wiped when a router session ends. Saved routers and recent addresses stay on this phone; Clear browsing data in the menu removes the recent addresses.</string>
+    <string name="info_privacy_report_t">Reports</string>
+    <string name="info_privacy_report_x">A report is only copied when you tap to copy it, and you choose whether to send it. It contains no IP addresses or host names.</string>
+
+    <string name="info_licences_intro">Router Page is built with this work by others.</string>
+</resources>

@@ -168,7 +168,7 @@
     <!-- M10 Settings & About -->
     <string name="rp_b_settings_title">Settings</string>
     <string name="rp_b_settings_general">General</string>
-    <string name="rp_b_settings_general_sub">Start page, tabs, language</string>
+    <string name="rp_b_settings_general_sub">Welcome tour</string>
     <string name="rp_b_settings_appearance">Appearance</string>
     <string name="rp_b_settings_appearance_sub">Light, dark or system · theme</string>
     <string name="rp_b_settings_security">Security for old routers</string>

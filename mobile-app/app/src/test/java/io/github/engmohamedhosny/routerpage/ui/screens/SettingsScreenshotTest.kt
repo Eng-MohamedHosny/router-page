@@ -117,11 +117,11 @@ class SettingsScreenshotTest {
 
     @Test
     fun settings_about_light() = capture("settings_about_light", ThemeMode.Light) {
-        AboutScreen(state = AboutScreenState(), onBack = {}, onLinkClick = {})
+        AboutScreen(state = AboutScreenState(), onBack = {}, onLinkClick = {}, onAuthorLink = {})
     }
 
     @Test
     fun settings_about_dark() = capture("settings_about_dark", ThemeMode.Dark) {
-        AboutScreen(state = AboutScreenState(), onBack = {}, onLinkClick = {})
+        AboutScreen(state = AboutScreenState(), onBack = {}, onLinkClick = {}, onAuthorLink = {})
     }
 }

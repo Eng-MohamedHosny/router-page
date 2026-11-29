@@ -13,7 +13,17 @@ const out = join(app, 'java/io/github/engmohamedhosny/routerpage/ui/components/R
 const gen = readFileSync(join(ui, 'lib/catalog.gen.ts'), 'utf8');
 const data = JSON.parse(gen.slice(gen.indexOf('= [') + 2, gen.lastIndexOf('];') + 1));
 const retiredSrc = /RETIRED_ICONS[^=]*=\s*\{([^}]*)\}/.exec(readFileSync(join(ui, 'lib/catalog.ts'), 'utf8'))[1];
-const retired = [...retiredSrc.matchAll(/(\w+):\s*'(\w+)'/g)].map((m) => [m[1], m[2]]);
+
+// Desktop pictures left out of the phone app, and the picture each one becomes. These black routers look
+// almost the same as black3e; the owner wants only one of them, so the APK carries no dead weight.
+// Routers and start pages already saved with a left-out id show its stand-in (findRouterImage).
+// The desktop keeps them all. A left-out picture's drawable is deleted by hand.
+const MOBILE_EXCLUDE = { black3a: 'black3e', black3b: 'black3e', black3d: 'black3e' };
+
+const retired = [
+  ...[...retiredSrc.matchAll(/(\w+):\s*'(\w+)'/g)].map((m) => [m[1], MOBILE_EXCLUDE[m[2]] ?? m[2]]),
+  ...Object.entries(MOBILE_EXCLUDE),
+];
 
 // The drawn routers are drawn in Kotlin (DrawnRouterArt.kt) and have hand-written still vectors;
 // their size is the crop of the desktop's 600x420 view box that both use.
@@ -22,7 +32,11 @@ const DRAWN = {
   'svg:app': { name: 'SvgApp', res: 'router_art_svg_app', w: 328, h: 376, drawn: 'App' },
 };
 
-const items = data.filter((c) => c.kind === 'img' || c.kind === 'svg');
+const items = data.filter((c) => (c.kind === 'img' || c.kind === 'svg') && !Object.hasOwn(MOBILE_EXCLUDE, c.id));
+for (const [id, standIn] of Object.entries(MOBILE_EXCLUDE)) {
+  if (!data.some((c) => c.id === id)) throw new Error(`${id} is not in the desktop catalog any more`);
+  if (!items.some((c) => c.id === standIn)) throw new Error(`${id}: its stand-in ${standIn} is not a picture here`);
+}
 const float = (n) => `${Number(n)}f`;
 const color = (hex) => `0xFF${hex.slice(1).toUpperCase()}`;
 const quote = (s) => JSON.stringify(s).replace(/\$/g, '\\$');
@@ -62,7 +76,7 @@ import io.github.engmohamedhosny.routerpage.R
 /** The picker's groups, in the desktop's order. */
 enum class RouterArtGroup { ${groups.join(', ')} }
 
-/** Every 2D router picture of the desktop app, in its order. */
+/** The desktop app's 2D router pictures, in its order, but for the ones the script leaves out. */
 enum class RouterImage(
     /** The desktop catalog id; this is what is stored. */
     val id: String,
@@ -85,8 +99,10 @@ ${entries.join('\n')}
     val hasLights: Boolean get() = leds.isNotEmpty() || bar != null || wifi != null || drawn != null
 
     companion object {
-        /** Desktop pictures that were taken out of the set, and the twin each one became. */
-        val Retired: Map<String, String> = mapOf(${retired.map(([a, b]) => `${quote(a)} to ${quote(b)}`).join(', ')})
+        /** Pictures taken out of the desktop's set or left out of this app, and the twin each one became. */
+        val Retired: Map<String, String> = mapOf(
+${retired.map(([a, b]) => `            ${quote(a)} to ${quote(b)},`).join('\n')}
+        )
     }
 }
 `);

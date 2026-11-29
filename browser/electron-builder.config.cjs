@@ -44,7 +44,7 @@ module.exports = {
   afterPack: path.join(__dirname, 'scripts', 'after-pack.cjs'),
   // one-click A/B launchers for the hardware-acceleration test (docs/win7-test.md); they sit next to the exe
   extraFiles: [{ from: 'packaging', to: '.', filter: ['*.bat'] }],
-  artifactName: `RouterPage-\${version}-${fileArch}-portable.\${ext}`,
+  artifactName: `RouterPage-\${version}-windows-${fileArch}-portable.\${ext}`,
   win: {
     // the exe icon (and, through productName, its version info: Windows names the print dialog after it)
     icon: iconPath,
@@ -69,6 +69,6 @@ module.exports = {
     include: path.join(__dirname, 'packaging', 'installer.nsh'),
     deleteAppDataOnUninstall: false,
     differentialPackage: false,
-    artifactName: `RouterPage-\${version}-${fileArch}-setup.\${ext}`,
+    artifactName: `RouterPage-\${version}-windows-${fileArch}-setup.\${ext}`,
   },
 };

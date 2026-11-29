@@ -107,7 +107,7 @@ const build = (skipTypecheck = false, env = {}) => {
   must(node('esbuild.mjs', [channelId], env), 'esbuild');
 };
 /** Release builds point the updater at the public releases repo; dev/test builds keep it off (no network). */
-const RELEASE_UPDATE_REPO = 'Eng-MohamedHosny/router-page-releases';
+const RELEASE_UPDATE_REPO = 'Eng-MohamedHosny/router-page';
 const vitest = (args) => node(bin('vitest', 'vitest.mjs'), ['run', ...args]);
 const playwright = (args) => node(bin('@playwright/test', 'cli.js'), ['test', ...args]);
 

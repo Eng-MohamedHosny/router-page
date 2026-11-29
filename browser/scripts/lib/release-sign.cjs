@@ -5,6 +5,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+/** Tag of a desktop release in the code repo, e.g. `desktop-v0.1.1` (Android uses `android-v...`). */
+const DESKTOP_TAG_PREFIX = 'desktop-v';
+
 const SIGNING_DOMAIN_PREFIX = 'RouterPage-Update-Manifest-v1\n';
 
 const APP_ID_BY_CHANNEL = {
@@ -169,8 +172,8 @@ async function inspectChannelArtifacts(channelDir, version, channel) {
     throw new Error(`Missing release directory for ${channel}: ${channelDir}`);
   }
 
-  const portableName = `RouterPage-${version}-${fileArch}-portable.zip`;
-  const installerName = `RouterPage-${version}-${fileArch}-setup.exe`;
+  const portableName = `RouterPage-${version}-windows-${fileArch}-portable.zip`;
+  const installerName = `RouterPage-${version}-windows-${fileArch}-setup.exe`;
   const portablePath = path.join(channelDir, portableName);
   const installerPath = path.join(channelDir, installerName);
 
@@ -192,7 +195,7 @@ async function inspectChannelArtifacts(channelDir, version, channel) {
   };
 }
 
-function buildManifest({ channel, version, releasedAt, notesUrl, portable, installer }) {
+function buildManifest({ channel, version, releasedAt, notesUrl, portable, installer, tagPrefix = DESKTOP_TAG_PREFIX }) {
   assertStrictSemver(version);
   const appId = APP_ID_BY_CHANNEL[channel];
   const arch = ARCH_BY_CHANNEL[channel];
@@ -203,7 +206,7 @@ function buildManifest({ channel, version, releasedAt, notesUrl, portable, insta
     channel,
     arch,
     version,
-    tag: `v${version}`,
+    tag: `${tagPrefix}${version}`,
     releasedAt: releasedAt || new Date().toISOString(),
     ...(notesUrl ? { notesUrl } : {}),
     assets: {
@@ -234,6 +237,9 @@ function signManifest(manifest, privateKey, keyId) {
  */
 async function signBothChannels(opts) {
   const { modernDir, legacyDir, version, privateKey, keyId, repo, releasedAt, outDir } = opts;
+  // 'desktop-v' for the code repo (0.1.1+ clients); plain 'v' only for the bridge copy that 0.1.0 clients read
+  const tagPrefix = opts.tagPrefix ?? DESKTOP_TAG_PREFIX;
+  if (tagPrefix !== DESKTOP_TAG_PREFIX && tagPrefix !== 'v') throw new Error(`Unsupported tag prefix: ${tagPrefix}`);
   assertStrictSemver(version);
   if (!modernDir || !legacyDir) {
     throw new Error('Both modernDir and legacyDir are required (refusing to emit only one channel)');
@@ -241,7 +247,7 @@ async function signBothChannels(opts) {
   let notesUrl;
   if (repo) {
     assertValidRepo(repo);
-    notesUrl = `https://github.com/${repo}/releases/tag/v${version}`;
+    notesUrl = `https://github.com/${repo}/releases/tag/${tagPrefix}${version}`;
   }
   const timestamp = releasedAt || new Date().toISOString();
 
@@ -255,6 +261,7 @@ async function signBothChannels(opts) {
     version,
     releasedAt: timestamp,
     notesUrl,
+    tagPrefix,
     portable: modernAssets.portable,
     installer: modernAssets.installer,
   });
@@ -263,6 +270,7 @@ async function signBothChannels(opts) {
     version,
     releasedAt: timestamp,
     notesUrl,
+    tagPrefix,
     portable: legacyAssets.portable,
     installer: legacyAssets.installer,
   });
@@ -294,6 +302,7 @@ async function signBothChannels(opts) {
 }
 
 module.exports = {
+  DESKTOP_TAG_PREFIX,
   SIGNING_DOMAIN_PREFIX,
   APP_ID_BY_CHANNEL,
   ARCH_BY_CHANNEL,

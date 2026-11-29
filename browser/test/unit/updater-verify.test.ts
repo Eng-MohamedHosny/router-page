@@ -36,17 +36,17 @@ function makeManifest(overrides: Record<string, unknown> = {}): Record<string, u
     channel: 'modern',
     arch: 'x64',
     version: '1.2.3',
-    tag: 'v1.2.3',
+    tag: 'desktop-v1.2.3',
     releasedAt: '2026-11-28T12:00:00Z',
-    notesUrl: `https://github.com/${REPO}/releases/tag/v1.2.3`,
+    notesUrl: `https://github.com/${REPO}/releases/tag/desktop-v1.2.3`,
     assets: {
       portable: {
-        name: 'RouterPage-1.2.3-x64-portable.zip',
+        name: 'RouterPage-1.2.3-windows-x64-portable.zip',
         size: 1024,
         sha256: VALID_SHA,
       },
       installer: {
-        name: 'RouterPage-1.2.3-x64-setup.exe',
+        name: 'RouterPage-1.2.3-windows-x64-setup.exe',
         size: 2048,
         sha256: VALID_SHA_2,
       },
@@ -109,10 +109,11 @@ describe('strict semver', () => {
 });
 
 describe('packaging/update-keys.json & key map parsing', () => {
-  it('committed packaging/update-keys.json is an empty object {}', () => {
+  it('committed packaging/update-keys.json holds the release key, and it parses as Ed25519', () => {
     const file = path.resolve(import.meta.dirname, '..', '..', 'packaging', 'update-keys.json');
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(parsed).toEqual({});
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>;
+    expect(Object.keys(parsed)).toEqual(['rp-aab6728a267e7e64']);
+    expect(parseEd25519PublicKey(parsed['rp-aab6728a267e7e64']!).asymmetricKeyType).toBe('ed25519');
   });
 
   it('parses both base64 SPKI DER and PEM Ed25519 public keys', () => {
@@ -149,9 +150,9 @@ describe('envelope and manifest verification', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.manifest.version).toBe('1.2.3');
-      expect(res.manifest.tag).toBe('v1.2.3');
-      expect(res.manifest.assets.installer.name).toBe('RouterPage-1.2.3-x64-setup.exe');
-      expect(res.manifest.assets.portable.name).toBe('RouterPage-1.2.3-x64-portable.zip');
+      expect(res.manifest.tag).toBe('desktop-v1.2.3');
+      expect(res.manifest.assets.installer.name).toBe('RouterPage-1.2.3-windows-x64-setup.exe');
+      expect(res.manifest.assets.portable.name).toBe('RouterPage-1.2.3-windows-x64-portable.zip');
       expect((res.manifest as unknown as Record<string, unknown>).futureField).toBeUndefined();
     }
   });
@@ -249,7 +250,7 @@ describe('envelope and manifest verification', () => {
   it('rejects same/older version, prerelease version, tag mismatch, and bad schema/releasedAt', () => {
     // Same version
     const rSame = verifyEnvelopeAndManifest(
-      signEnvelope(makeManifest({ version: '0.1.0', tag: 'v0.1.0' }), kp.privateKey),
+      signEnvelope(makeManifest({ version: '0.1.0', tag: 'desktop-v0.1.0' }), kp.privateKey),
       baseCtx,
     );
     expect(rSame.ok).toBe(false);
@@ -260,7 +261,7 @@ describe('envelope and manifest verification', () => {
 
     // Downgrade
     const rOld = verifyEnvelopeAndManifest(
-      signEnvelope(makeManifest({ version: '0.0.9', tag: 'v0.0.9' }), kp.privateKey),
+      signEnvelope(makeManifest({ version: '0.0.9', tag: 'desktop-v0.0.9' }), kp.privateKey),
       baseCtx,
     );
     expect(rOld.ok).toBe(false);
@@ -271,7 +272,7 @@ describe('envelope and manifest verification', () => {
 
     // Prerelease
     const rPre = verifyEnvelopeAndManifest(
-      signEnvelope(makeManifest({ version: '2.0.0-beta.1', tag: 'v2.0.0-beta.1' }), kp.privateKey),
+      signEnvelope(makeManifest({ version: '2.0.0-beta.1', tag: 'desktop-v2.0.0-beta.1' }), kp.privateKey),
       baseCtx,
     );
     expect(rPre.ok).toBe(false);
@@ -279,7 +280,7 @@ describe('envelope and manifest verification', () => {
 
     // Tag mismatch
     const rTag = verifyEnvelopeAndManifest(
-      signEnvelope(makeManifest({ version: '1.2.3', tag: 'v1.2.4' }), kp.privateKey),
+      signEnvelope(makeManifest({ version: '1.2.3', tag: 'desktop-v1.2.4' }), kp.privateKey),
       baseCtx,
     );
     expect(rTag.ok).toBe(false);
@@ -335,13 +336,13 @@ describe('envelope and manifest verification', () => {
     }
 
     const badNotes = [
-      'http://github.com/owner/router-page-releases/releases/tag/v1.2.3',
-      'https://evil.com/owner/router-page-releases/releases/tag/v1.2.3',
-      'https://user:pass@github.com/owner/router-page-releases/releases/tag/v1.2.3',
-      'https://github.com:443/owner/router-page-releases/releases/tag/v1.2.3',
-      'https://github.com:8443/owner/router-page-releases/releases/tag/v1.2.3',
-      'https://github.com/other/repo/releases/tag/v1.2.3',
-      'https://github.com/owner/router-page-releases/releases/../../other/repo/releases/tag/v1.2.3',
+      'http://github.com/owner/router-page-releases/releases/tag/desktop-v1.2.3',
+      'https://evil.com/owner/router-page-releases/releases/tag/desktop-v1.2.3',
+      'https://user:pass@github.com/owner/router-page-releases/releases/tag/desktop-v1.2.3',
+      'https://github.com:443/owner/router-page-releases/releases/tag/desktop-v1.2.3',
+      'https://github.com:8443/owner/router-page-releases/releases/tag/desktop-v1.2.3',
+      'https://github.com/other/repo/releases/tag/desktop-v1.2.3',
+      'https://github.com/owner/router-page-releases/releases/../../other/repo/releases/tag/desktop-v1.2.3',
       'https://github.com/owner/router-page-releases/issues/1',
       'javascript:alert(1)',
       '',

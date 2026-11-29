@@ -1,95 +1,61 @@
-# Desktop auto-update — owner release guide
+# Desktop auto-update: release guide
 
-Router Page's desktop updater uses signed manifests hosted on a separate **public releases-only** GitHub repository so the main source repository stays private.
+Router Page for Windows updates itself from signed manifests published as GitHub Releases of the code repo, **`Eng-MohamedHosny/router-page`**. Desktop releases are tagged `desktop-v<version>`; Android releases (`android-v…`) live in the same repo.
 
-By default, `UPDATE_REPO` is empty and `browser/packaging/update-keys.json` is `{}`, so updates are disabled in unconfigured builds.
-
----
-
-## One-time setup
-
-### 1. Create the public releases-only repository
-Create a new **public** GitHub repository (for example, `Eng-MohamedHosny/router-page-releases`) with just a README. Never push source code or secrets to it — it holds only GitHub Releases and their attached binaries/manifests.
-
-### 2. Generate the signing keypair (outside the git repo)
-On your release PC, run:
-
-```bash
-cd browser
-node scripts/release-keygen.mjs --out "C:\Users\<you>\routerpage-signing\update-v1.key" --encrypt
-```
-
-- Pick a path **outside** any git repository (`release-keygen.mjs` refuses to write inside a git work tree or overwrite an existing key).
-- Use `--encrypt` so the private key is stored as passphrase-encrypted PKCS#8. Back it up in a password manager / offline backup.
-- Copy the printed JSON snippet (`{ "<keyId>": "<base64-public-key>" }`).
-
-### 3. Configure the public key and `UPDATE_REPO`
-1. Paste the printed key entry into `browser/packaging/update-keys.json` and commit it:
-   ```json
-   {
-     "rp-xxxxxxxxxxxxxxxx": "<base64-spki-public-key>"
-   }
-   ```
-2. When building release bundles, pass `UPDATE_REPO` in the environment (matching the exact GitHub `<owner>/<repo>` casing):
-   - PowerShell:
-     ```powershell
-     $env:UPDATE_REPO = "Eng-MohamedHosny/router-page-releases"
-     ```
-   - bash:
-     ```bash
-     export UPDATE_REPO="Eng-MohamedHosny/router-page-releases"
-     ```
+How it works for users: the app checks once a day (Settings → About → Updates, on by default). When a newer signed release exists it shows a notice; nothing downloads until the user clicks **Download**. Installed builds then upgrade silently and relaunch. Portable builds download the zip and open its folder.
 
 ---
 
-## Publishing a release (`vX.Y.Z`)
+## One-time setup (done 2026-11-29)
+- **Signing key:** encrypted Ed25519 private key, kept OFF the repo. keyId `rp-aab6728a267e7e64`. The owner keeps a backup in 1Password.
+- **Public key:** committed in `browser/packaging/update-keys.json`.
+- **Feed repo:** `npm run dist:*` bakes `Eng-MohamedHosny/router-page` into release builds (`RELEASE_UPDATE_REPO` in `browser/scripts/channel.mjs`; `UPDATE_REPO` in the environment overrides it). Dev and e2e builds have no repo, so tests never reach GitHub.
 
-Use a strict `MAJOR.MINOR.PATCH` version (no prerelease suffix) in `browser/package.json`.
+---
 
-### 1. Build both channels on Windows
-From `browser/` with `UPDATE_REPO` set:
+## Publishing a desktop release
 
+Use a strict `MAJOR.MINOR.PATCH` version in `browser/package.json`.
+
+### 1. Build both channels on Windows (from `browser/`)
 ```powershell
-$env:UPDATE_REPO = "Eng-MohamedHosny/router-page-releases"
 npm run dist:modern
 npm run dist:legacy
 ```
+This produces:
+- `release/modern/RouterPage-X.Y.Z-windows-x64-setup.exe`
+- `release/modern/RouterPage-X.Y.Z-windows-x64-portable.zip`
+- `release/legacy/RouterPage-X.Y.Z-windows-x86-setup.exe`
+- `release/legacy/RouterPage-X.Y.Z-windows-x86-portable.zip`
 
-This produces 4 release assets (`x64` is the modern channel, `x86` the legacy one, for Windows 7/8 and 32-bit Windows):
-- `release/modern/RouterPage-X.Y.Z-x64-setup.exe`
-- `release/modern/RouterPage-X.Y.Z-x64-portable.zip`
-- `release/legacy/RouterPage-X.Y.Z-x86-setup.exe`
-- `release/legacy/RouterPage-X.Y.Z-x86-portable.zip`
+x64 is the 64-bit build for Windows 10/11. x86 is the 32-bit build for Windows 7/8 and 32-bit Windows (internal channel id `legacy`).
 
 ### 2. Sign both channel manifests
 ```powershell
-node scripts/release-sign.mjs `
-  --key "C:\Users\<you>\routerpage-signing\update-v1.key" `
-  --repo "Eng-MohamedHosny/router-page-releases"
+$env:ROUTERPAGE_KEY_PASSPHRASE = "<passphrase>"   # or let the script prompt
+node scripts/release-sign.mjs --key "C:\Users\<you>\routerpage-signing\update-v1.key" --repo Eng-MohamedHosny/router-page
 ```
-(You can also pass `--release-dir <dir>` if `ROUTERPAGE_RELEASE_DIR` was used, or set `ROUTERPAGE_UPDATE_KEY` instead of `--key`.)
+This writes `release/latest-modern.json` and `release/latest-legacy.json`, signed for tag `desktop-vX.Y.Z`. A release must always carry both.
 
-This writes:
-- `latest-modern.json`
-- `latest-legacy.json`
+### 3. Publish on GitHub
+Create release **`desktop-vX.Y.Z`** in `Eng-MohamedHosny/router-page`, attach all 6 files, and mark it **Latest**. The app reads `releases/latest/download/latest-<channel>.json`, so:
+- **Desktop releases must be the Latest release.**
+- **Every Android release must be published with `--latest=false`.** Otherwise desktop builds stop seeing updates.
 
-> **Note:** Every GitHub release **must** include both `latest-modern.json` and `latest-legacy.json` (`release-sign.mjs` refuses to emit only one). For a single-channel hotfix, re-upload the unchanged channel's envelope alongside the updated one.
+After `gh release create`, check that all 6 assets are listed and that the release is not left as a draft. Large uploads can drop on a flaky connection.
 
-### 3. Upload and publish on GitHub
-1. In your public releases-only repo, create a new release with tag **`vX.Y.Z`** (must match `v` + `version` in `package.json`).
-2. Attach **all 6 files**:
-   - `latest-modern.json`
-   - `latest-legacy.json`
-   - `RouterPage-X.Y.Z-x64-setup.exe`
-   - `RouterPage-X.Y.Z-x64-portable.zip`
-   - `RouterPage-X.Y.Z-x86-setup.exe`
-   - `RouterPage-X.Y.Z-x86-portable.zip`
-3. Write release notes and click **Publish release** (mark as Latest).
+---
+
+## History: the 0.1.0 bridge
+0.1.0 was published to the separate repo `Eng-MohamedHosny/router-page-releases` with tag `v0.1.0`, and its updater only reads that repo and only accepts `v<version>` tags. 0.1.1 bridges it:
+- `desktop-v0.1.1` in `router-page` (normal manifests).
+- `v0.1.1` in `router-page-releases`, with manifests signed by `release-sign.mjs --tag-style legacy --repo Eng-MohamedHosny/router-page-releases` (same binaries).
+
+0.1.0 installs update to 0.1.1, which reads `router-page` from then on. Keep `router-page-releases` (archived) while 0.1.0 installs may still be around. Deleting it is the owner's call.
 
 ---
 
 ## Key rotation
-To rotate keys without breaking existing users:
-1. Generate a new keypair with `release-keygen.mjs`.
-2. Add the new `keyId` alongside the old one in `browser/packaging/update-keys.json` and ship a release signed with the old key first (so installed clients learn the new public key).
-3. On subsequent releases, sign with the new key. Once users have upgraded, you can remove the old key from `update-keys.json`.
+1. Generate a new keypair with `node scripts/release-keygen.mjs --out <path outside git> --encrypt`.
+2. Add the new `keyId` next to the old one in `browser/packaging/update-keys.json`, and ship a release signed with the OLD key, so installed clients learn the new public key.
+3. Sign later releases with the new key. Once users have upgraded, remove the old key.

@@ -69,10 +69,10 @@ describe('release-sign -> updater verify round trip', () => {
     fs.mkdirSync(legacyDir);
 
     const version = '1.0.0';
-    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-x64-portable.zip`), 'modern-zip-bytes');
-    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-x64-setup.exe`), 'modern-exe-bytes');
-    fs.writeFileSync(path.join(legacyDir, `RouterPage-${version}-x86-portable.zip`), 'legacy-zip-bytes');
-    fs.writeFileSync(path.join(legacyDir, `RouterPage-${version}-x86-setup.exe`), 'legacy-exe-bytes');
+    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-windows-x64-portable.zip`), 'modern-zip-bytes');
+    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-windows-x64-setup.exe`), 'modern-exe-bytes');
+    fs.writeFileSync(path.join(legacyDir, `RouterPage-${version}-windows-x86-portable.zip`), 'legacy-zip-bytes');
+    fs.writeFileSync(path.join(legacyDir, `RouterPage-${version}-windows-x86-setup.exe`), 'legacy-exe-bytes');
 
     const kp = generateSigningKeyPair();
     const res = await signBothChannels({
@@ -99,11 +99,11 @@ describe('release-sign -> updater verify round trip', () => {
     expect(vModern.ok).toBe(true);
     if (vModern.ok) {
       expect(vModern.manifest.version).toBe('1.0.0');
-      expect(vModern.manifest.tag).toBe('v1.0.0');
-      expect(vModern.manifest.notesUrl).toBe(`https://github.com/${REPO}/releases/tag/v1.0.0`);
+      expect(vModern.manifest.tag).toBe('desktop-v1.0.0');
+      expect(vModern.manifest.notesUrl).toBe(`https://github.com/${REPO}/releases/tag/desktop-v1.0.0`);
       expect(vModern.manifest.assets.installer.size).toBe('modern-exe-bytes'.length);
-      expect(vModern.manifest.assets.installer.name).toBe(`RouterPage-${version}-x64-setup.exe`);
-      expect(vModern.manifest.assets.portable.name).toBe(`RouterPage-${version}-x64-portable.zip`);
+      expect(vModern.manifest.assets.installer.name).toBe(`RouterPage-${version}-windows-x64-setup.exe`);
+      expect(vModern.manifest.assets.portable.name).toBe(`RouterPage-${version}-windows-x64-portable.zip`);
     }
 
     // Legacy verifies legacy
@@ -119,8 +119,8 @@ describe('release-sign -> updater verify round trip', () => {
       expect(vLegacy.manifest.channel).toBe('legacy');
       expect(vLegacy.manifest.arch).toBe('ia32');
       expect(vLegacy.manifest.appId).toBe('org.routerpage.browser.legacy');
-      expect(vLegacy.manifest.assets.installer.name).toBe(`RouterPage-${version}-x86-setup.exe`);
-      expect(vLegacy.manifest.assets.portable.name).toBe(`RouterPage-${version}-x86-portable.zip`);
+      expect(vLegacy.manifest.assets.installer.name).toBe(`RouterPage-${version}-windows-x86-setup.exe`);
+      expect(vLegacy.manifest.assets.portable.name).toBe(`RouterPage-${version}-windows-x86-portable.zip`);
     }
 
     // Cross-channel replay fails
@@ -138,16 +138,16 @@ describe('release-sign -> updater verify round trip', () => {
   it('each channel only picks its own files, even when both builds sit in one folder', async () => {
     const dir = mkTmpDir();
     const version = '1.0.0';
-    for (const name of ['x64-portable.zip', 'x64-setup.exe', 'x86-portable.zip', 'x86-setup.exe']) {
+    for (const name of ['windows-x64-portable.zip', 'windows-x64-setup.exe', 'windows-x86-portable.zip', 'windows-x86-setup.exe']) {
       fs.writeFileSync(path.join(dir, `RouterPage-${version}-${name}`), name);
     }
     const kp = generateSigningKeyPair();
     const res = await signBothChannels({ modernDir: dir, legacyDir: dir, version, privateKey: kp.privateKey });
-    expect([res.modernManifest.assets.installer.name, res.modernManifest.assets.portable.name]).toEqual([`RouterPage-${version}-x64-setup.exe`, `RouterPage-${version}-x64-portable.zip`]);
-    expect([res.legacyManifest.assets.installer.name, res.legacyManifest.assets.portable.name]).toEqual([`RouterPage-${version}-x86-setup.exe`, `RouterPage-${version}-x86-portable.zip`]);
+    expect([res.modernManifest.assets.installer.name, res.modernManifest.assets.portable.name]).toEqual([`RouterPage-${version}-windows-x64-setup.exe`, `RouterPage-${version}-windows-x64-portable.zip`]);
+    expect([res.legacyManifest.assets.installer.name, res.legacyManifest.assets.portable.name]).toEqual([`RouterPage-${version}-windows-x86-setup.exe`, `RouterPage-${version}-windows-x86-portable.zip`]);
 
     // a folder holding only the x64 build is not a 32-bit release
-    fs.rmSync(path.join(dir, `RouterPage-${version}-x86-portable.zip`));
+    fs.rmSync(path.join(dir, `RouterPage-${version}-windows-x86-portable.zip`));
     await expect(signBothChannels({ modernDir: dir, legacyDir: dir, version, privateKey: kp.privateKey })).rejects.toThrow(/Missing legacy portable/);
   });
 
@@ -159,8 +159,8 @@ describe('release-sign -> updater verify round trip', () => {
     fs.mkdirSync(legacyDir);
 
     const version = '1.0.0';
-    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-x64-portable.zip`), 'a');
-    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-x64-setup.exe`), 'b');
+    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-windows-x64-portable.zip`), 'a');
+    fs.writeFileSync(path.join(modernDir, `RouterPage-${version}-windows-x64-setup.exe`), 'b');
     // legacyDir has no artifacts
 
     const kp = generateSigningKeyPair();

@@ -1,6 +1,6 @@
 {
   "name": "router-page-browser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Single-purpose browser for legacy router admin pages",
   "license": "MIT",

@@ -205,8 +205,8 @@ describe('electron-builder config: side-by-side Modern and Legacy installers + p
     for (const ch of ['modern', 'legacy'] as const) {
       const cfg = loadBuilderConfig(ch);
       const fileArch = ch === 'modern' ? 'x64' : 'x86';
-      expect(cfg.artifactName).toBe(`RouterPage-\${version}-${fileArch}-portable.\${ext}`);
-      expect(cfg.nsis.artifactName).toBe(`RouterPage-\${version}-${fileArch}-setup.\${ext}`);
+      expect(cfg.artifactName).toBe(`RouterPage-\${version}-windows-${fileArch}-portable.\${ext}`);
+      expect(cfg.nsis.artifactName).toBe(`RouterPage-\${version}-windows-${fileArch}-setup.\${ext}`);
       expect(cfg.nsis).toMatchObject({
         oneClick: false,
         allowToChangeInstallationDirectory: true,

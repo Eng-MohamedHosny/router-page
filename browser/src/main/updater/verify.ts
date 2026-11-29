@@ -75,6 +75,8 @@ export type VerifyEnvelopeResult =
 
 const KEY_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const ASSET_NAME_RE = /^[A-Za-z0-9._-]+$/;
+/** Desktop releases share the code repo with Android ones; only `desktop-v<semver>` tags are ours. */
+export const RELEASE_TAG_PREFIX = 'desktop-v';
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const STRICT_BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -241,8 +243,8 @@ export function verifyEnvelopeAndManifest(
     return { ok: false, code: 'invalid-version', reason: 'current app version is not strict MAJOR.MINOR.PATCH' };
   }
 
-  if (manifestObj.tag !== `v${manifestSemver.raw}`) {
-    return { ok: false, code: 'tag-mismatch', reason: `tag must equal v${manifestSemver.raw}` };
+  if (manifestObj.tag !== `${RELEASE_TAG_PREFIX}${manifestSemver.raw}`) {
+    return { ok: false, code: 'tag-mismatch', reason: `tag must equal ${RELEASE_TAG_PREFIX}${manifestSemver.raw}` };
   }
 
   if (
@@ -293,7 +295,7 @@ export function verifyEnvelopeAndManifest(
     channel: ctx.expectedChannel,
     arch: ctx.expectedArch,
     version: manifestSemver.raw,
-    tag: `v${manifestSemver.raw}`,
+    tag: `${RELEASE_TAG_PREFIX}${manifestSemver.raw}`,
     releasedAt: manifestObj.releasedAt,
     ...(notesUrl ? { notesUrl } : {}),
     assets: { portable, installer },

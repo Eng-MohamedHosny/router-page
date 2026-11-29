@@ -27,6 +27,7 @@ function parseArgs(argv) {
     legacyDir: '',
     outDir: '',
     keyId: '',
+    tagStyle: 'desktop',
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -40,6 +41,7 @@ function parseArgs(argv) {
     else if (a === '--legacy-dir') out.legacyDir = argv[++i] ?? '';
     else if (a === '--out' || a === '-o') out.outDir = argv[++i] ?? '';
     else if (a === '--key-id') out.keyId = argv[++i] ?? '';
+    else if (a === '--tag-style') out.tagStyle = argv[++i] ?? '';
     else throw new Error(`Unknown argument: ${a}`);
   }
   return out;
@@ -66,7 +68,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      'Usage: node scripts/release-sign.mjs --key <path.key> [--version X.Y.Z] [--repo owner/repo] [--release-dir <dir>] [--out <dir>]',
+      'Usage: node scripts/release-sign.mjs --key <path.key> [--version X.Y.Z] [--repo owner/repo] [--release-dir <dir>] [--out <dir>] [--tag-style desktop|legacy]',
     );
     process.exit(0);
   }
@@ -90,6 +92,10 @@ async function main() {
     passphrase = await promptHidden('Enter private key passphrase: ');
   }
   const privateKey = loadPrivateKey(pem, passphrase);
+  // desktop: `desktop-v<ver>` in the code repo (0.1.1+ clients). legacy: `v<ver>`, only for the old
+  // router-page-releases bridge that 0.1.0 clients read.
+  if (args.tagStyle !== 'desktop' && args.tagStyle !== 'legacy') throw new Error('--tag-style must be desktop or legacy');
+  const tagPrefix = args.tagStyle === 'legacy' ? 'v' : 'desktop-v';
 
   const result = await signBothChannels({
     modernDir,
@@ -98,11 +104,12 @@ async function main() {
     privateKey,
     keyId: args.keyId || undefined,
     repo: args.repo || undefined,
+    tagPrefix,
     outDir,
   });
 
   console.log(`\nSigned Router Page v${version} with keyId "${result.keyId}".\n`);
-  console.log('Upload ALL 6 files to GitHub release tag v' + version + ':');
+  console.log(`Upload ALL 6 files to GitHub release tag ${tagPrefix}${version}${args.repo ? ` in ${args.repo}` : ''}:`);
   console.log(`  1. ${result.modernEnvelopePath}`);
   console.log(`  2. ${result.legacyEnvelopePath}`);
   console.log(`  3. ${result.modernAssets.installer.path}`);

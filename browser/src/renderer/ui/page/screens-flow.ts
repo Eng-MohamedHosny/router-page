@@ -3,7 +3,7 @@
 import type { LanguageSetting, RouterDraft, SettingsSection, ThemeId } from '../../../shared/contract';
 import { rp } from '../lib/app';
 import { CATALOG, iconSrc } from '../lib/catalog';
-import { h, icon, isIPv4 } from '../lib/dom';
+import { h, icon, isIPv4, isolate } from '../lib/dom';
 import { catalogTitle, t as tr } from '../lib/strings';
 import { type Ctx, footer, runScan, savedFor } from './ctx';
 
@@ -16,7 +16,7 @@ export function loadingScreen(c: Ctx): Node[] {
   queueMicrotask(() => c.setLit('load', done * 2));
   return [h('div', { class: 'loading', 'data-scroll': 'loading', 'aria-live': 'polite' },
     c.art('load', p.router.icon ?? 'white2c', 'steps', 'loading-art'),
-    h('h1', null, S.openingRouter(p.router.name)),
+    h('h1', null, S.openingRouter(isolate(p.router.name))),
     h('p', { class: 'ip', dir: 'ltr' }, p.router.ip),
     h('div', { class: 'stages glass' }, p.stages.map((s) =>
       h('div', { class: ['stage', s.state, s.state !== 'pending' && 'reached'] },
@@ -39,7 +39,7 @@ export function errorScreen(c: Ctx): Node[] {
   const found = ui.scan === 'done' ? (c.st.scan ?? []).find((f) => !f.savedId && f.ip !== r.ip && f.ip.startsWith(net)) ?? null : null;
   const scanDone = ui.scan === 'done';
   const tip3 = scanDone && found
-    ? { title: S.tip3FoundTitle(found.ip), text: S.tip3FoundText(r.name), btn: S.useIp(found.ip), primary: true }
+    ? { title: S.tip3FoundTitle(found.ip), text: S.tip3FoundText(isolate(r.name)), btn: S.useIp(found.ip), primary: true }
     : scanDone ? { title: S.tip3NoneTitle, text: S.tip3NoneText, btn: S.scanNetwork, primary: false }
     : { title: S.tip3Title, text: S.tip3Text, btn: ui.scan === 'busy' ? S.scanning : S.scanNetwork, primary: false };
   const onTip3 = () => {
@@ -66,7 +66,7 @@ export function errorScreen(c: Ctx): Node[] {
   return [h('div', { class: 'error', 'data-scroll': 'error' },
     h('div', { class: 'err-card glass', role: 'alert' },
       h('div', { class: 'err-art' }, h('img', { src: iconSrc(r.icon), alt: '' }), h('span', { class: 'err-x' }, icon('close', 16, 3))),
-      h('h1', null, broken ? S.badTitle(r.name) : S.cantReach(r.name)),
+      h('h1', null, broken ? S.badTitle(isolate(r.name)) : S.cantReach(isolate(r.name))),
       h('p', { class: 'lead' }, lead),
       h('div', { class: 'tips' }, tips.map((t) =>
         h('div', { class: ['tip', t.n === '3' && found && 'found'] },
@@ -118,8 +118,8 @@ export function settingsScreen(c: Ctx): Node[] {
       h('div', { class: 'card-head' }, h('span', { class: 'card-title' }, S.signinsTitle), h('span', { class: 'note' }, S.signinsNote)),
       list.length ? list.map((r) => h('div', { class: 'signin' },
         h('img', { src: iconSrc(r.icon), alt: '' }),
-        h('span', { class: 't' }, r.name, ' ', h('span', { dir: 'ltr' }, `· ${r.ip} · ${r.user || 'admin'}`)),
-        h('button', { class: 'forget', onClick: () => { void bridge.routers.forgetSignIn(r.id).then(() => bridge.overlay.toast({ tone: 'ok', text: tr().tForgot(r.name) })); } }, S.forget)))
+        h('span', { class: 't' }, h('bdi', null, r.name), ' ', h('span', { dir: 'ltr' }, `· ${r.ip} · ${r.user || 'admin'}`)),
+        h('button', { class: 'forget', onClick: () => { void bridge.routers.forgetSignIn(r.id).then(() => bridge.overlay.toast({ tone: 'ok', text: tr().tForgot(isolate(r.name)) })); } }, S.forget)))
         : h('div', { class: 'card-empty' }, S.signinsEmpty));
   };
   // the head of a card that has an icon tile: General's tour card and About's product card
@@ -340,7 +340,7 @@ export function onboardingScreen(c: Ctx): Node[] {
         scanning ? h('div', { class: 'found-note' }, icon('spinner', 16, 2.6, { class: 'spin' }), S.ob3Scanning)
         : found.length ? found.map((f, i) =>
             h('button', { class: 'found-row', role: 'radio', 'aria-checked': String(!typed && ui.sel === i), 'data-k': 'ob-found-' + f.ip, onClick: () => { ui.sel = i; ui.obIp = ''; c.render(); } },
-              h('span', { class: 'radio' }), h('span', { class: 'ip', dir: 'ltr' }, f.ip), h('span', { class: 'nm' }, savedFor(c.st, f)?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd', dir: 'ltr' }, f.tls) : null))
+              h('span', { class: 'radio' }), h('span', { class: 'ip', dir: 'ltr' }, f.ip), h('span', { class: 'nm', dir: 'auto' }, savedFor(c.st, f)?.name ?? f.label ?? ''), f.tls ? h('span', { class: 'bd', dir: 'ltr' }, f.tls) : null))
         : h('div', { class: 'found-note' }, S.ob3None)),
       h('div', { class: 'type-ip' },
         h('div', { class: 'type-head' },
@@ -357,7 +357,7 @@ export function onboardingScreen(c: Ctx): Node[] {
   } else if (step === 4) {
     body = [h('h1', null, S.ob4Title), h('p', { class: 'lead', style: { 'margin-top': '8px' } }, S.ob4Lead),
       h('div', { class: 'save-row' },
-        h('label', null, h('span', { class: 'lbl' }, S.name), h('input', { class: 'field', value: ui.name, placeholder: S.defaultRouterName, 'data-k': 'ob-name', onInput: (e: Event) => { ui.name = (e.target as HTMLInputElement).value; } })),
+        h('label', null, h('span', { class: 'lbl' }, S.name), h('input', { class: 'field', dir: 'auto', value: ui.name, placeholder: S.defaultRouterName, 'data-k': 'ob-name', onInput: (e: Event) => { ui.name = (e.target as HTMLInputElement).value; } })),
         h('span', { class: 'ip-pill', dir: chosenIp ? 'ltr' : null }, chosenIp || S.ob4NoIp),
         h('span', { class: 'icon-row', role: 'radiogroup', 'aria-label': S.icon }, ['white2c', 'black3e', 'setA3', 'setA6', 'setB1', 'graphite3'].map((id) =>
           h('button', { class: 'icon-pick', role: 'radio', 'aria-checked': String(ui.icon === id), 'aria-label': S.iconLabel(id), onClick: () => { ui.icon = id; c.render(); } }, h('img', { src: iconSrc(id), alt: '' }))))),
@@ -383,5 +383,5 @@ export function onboardingScreen(c: Ctx): Node[] {
         ui.err ? h('span', { class: 'dlg-actions' }, h('span', { class: 'err', role: 'alert' }, ui.err))
           : h('div', { class: 'dots', 'aria-hidden': 'true' }, [1, 2, 3, 4].map((n) => h('span', { class: [n <= step && 'reached', n === Math.min(step, 4) && 'now'] }))),
         h('button', { class: 'btn-primary onb-next', onClick: next },
-          h('span', { class: 't' }, known ? S.obOpenSaved(known.name) : S.obNext[step - 1]), icon('arrow', 16, 2.2))))), footer()];
+          h('span', { class: 't' }, known ? S.obOpenSaved(isolate(known.name)) : S.obNext[step - 1]), icon('arrow', 16, 2.2))))), footer()];
 }

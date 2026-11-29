@@ -31,6 +31,6 @@ window.rpDrag = (card) => {
   root.setAttribute('dir', dirFor(lang));
   document.body.classList.toggle('solid', card.solid);
   morph(document.getElementById('root')!, h('div', { class: 'dragcard' },
-    h('div', { class: 'row' }, icon(card.icon, 16, 2), h('span', { class: 'title' }, card.title)),
+    h('div', { class: 'row' }, icon(card.icon, 16, 2), h('span', { class: 'title', dir: 'auto' }, card.title)),
     h('div', { class: 'row act' }, icon(card.action === 'thisWindow' ? 'windowIn' : 'windowOut', 16, 2), h('span', { class: 'label' }, sc.drag[card.action]))));
 };

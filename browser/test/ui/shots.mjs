@@ -2,6 +2,8 @@
 // step, and Legacy / low-resource passes) into docs/ui-build/screens/<screen>-<theme>-<mode>.png.
 //   npm run ui:shots                 everything
 //   npm run ui:shots -- start error  only screens whose name starts with one of these
+// Env: SHOTS_OUT=<dir> (write elsewhere: keep RTL/experiment shots out of the tracked folder),
+//      SHOTS_LANG=ar (the UI language; files get an "-ar" suffix), SHOTS_THEMES=sky,midnight (a subset).
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +14,8 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const OUT = process.env.SHOTS_OUT || join(HERE, '../../../docs/ui-build/screens');
 mkdirSync(OUT, { recursive: true });
 const PORT = 5180;
+const LANG = process.env.SHOTS_LANG || '';
+const SUFFIX = LANG ? `-${LANG}` : '';
 
 const click = (sel, frame = '#page') => async (p) => { await p.frameLocator(frame).locator(sel).first().click(); await p.waitForTimeout(350); };
 const next = click('.onb-nav .btn-primary');
@@ -51,7 +55,7 @@ const SHOTS = [
   ['onboarding-4-signin', 'onboarding', '', [next, next, next, click('.creds .switch')]],
   ['onboarding-5', 'onboarding', '', [next, next, next, next]],
 ];
-const THEMES = ['sky', 'midnight', 'violet'];
+const THEMES = process.env.SHOTS_THEMES ? process.env.SHOTS_THEMES.split(',') : ['sky', 'midnight', 'violet'];
 const MODES = ['light', 'dark'];
 const EXTRA = ['start', 'routers', 'loading', 'error', 'onboarding-1', 'menu', 'dialog-add', 'settings-appearance'];
 
@@ -81,7 +85,7 @@ async function shot(file, scenario, query, actions = []) {
   }
   errors.length = 0;
   if (process.env.SHOTS_VERBOSE) console.log('shot', file);
-  await page.evaluate(({ scenario, theme, mode }) => { const h = window.__rpHub; h.api['settings.set']({ theme, mode }); h.scenario(scenario); }, { scenario, theme: qs.get('theme'), mode: qs.get('mode') });
+  await page.evaluate(({ scenario, theme, mode, lang }) => { const h = window.__rpHub; h.api['settings.set']({ theme, mode, ...(lang ? { language: lang } : {}) }); h.scenario(scenario); }, { scenario, theme: qs.get('theme'), mode: qs.get('mode'), lang: LANG });
   await page.waitForTimeout(450);
   for (const a of actions) await a(page);
   await page.waitForTimeout(scenario.startsWith('start') || scenario.startsWith('onboarding') ? 1300 : 450);
@@ -93,7 +97,7 @@ let n = 0;
 for (const [name, scenario, q = '', actions] of SHOTS) {
   if (!want(name)) continue;
   for (const theme of THEMES) for (const mode of MODES) {
-    await shot(`${name}-${theme}-${mode}.png`, scenario, `theme=${theme}&mode=${mode}${q}`, actions);
+    await shot(`${name}-${theme}-${mode}${SUFFIX}.png`, scenario, `theme=${theme}&mode=${mode}${q}`, actions);
     n++;
   }
   console.log('done', name);
@@ -101,11 +105,11 @@ for (const [name, scenario, q = '', actions] of SHOTS) {
 for (const [name, scenario, q = '', actions] of SHOTS) {
   if (!want(name) || !EXTRA.includes(name)) continue;
   for (const v of ['channel=legacy', 'lowres=1']) for (const mode of MODES) {
-    await shot(`${name}-${v.startsWith('channel') ? 'legacy' : 'lowres'}-${mode}.png`, scenario, `theme=sky&mode=${mode}&${v}${q}`, actions);
+    await shot(`${name}-${v.startsWith('channel') ? 'legacy' : 'lowres'}-${mode}${SUFFIX}.png`, scenario, `theme=sky&mode=${mode}&${v}${q}`, actions);
     n++;
   }
   console.log('done extra', name);
 }
-console.log(`${n} screenshots in docs/ui-build/screens`);
+console.log(`${n} screenshots in ${OUT}`);
 await browser.close();
 server.close();

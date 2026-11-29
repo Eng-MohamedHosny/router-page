@@ -77,8 +77,9 @@ export function runScan(c: Ctx, then?: () => void): void {
 export const footer = () => {
   const S = tr();
   return h('div', { class: 'footer' },
-    h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), S.footerTls),
-    h('span', null, '·'), h('span', null, S.footerCerts), h('span', null, '·'), h('span', null, S.footerLocal));
+    h('span', { class: 'f-lead' }, icon('shield', 13, 2.2), h('span', { class: 'f-item' }, S.footerTls)),
+    h('span', { class: 'f-sep', 'aria-hidden': 'true' }, '·'), h('span', { class: 'f-item' }, S.footerCerts),
+    h('span', { class: 'f-sep', 'aria-hidden': 'true' }, '·'), h('span', { class: 'f-item' }, S.footerLocal));
 };
 
 export function statusOf(st: PageState, id: string): RouterStatus['status'] {

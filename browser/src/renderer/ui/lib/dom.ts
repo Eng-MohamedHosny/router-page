@@ -12,11 +12,55 @@ export interface Attrs {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/**
+ * Technical LTR runs inside running text: IPs and masks (192.168.1.1, 192.168.x.x, 10.x.x.x), versions (1.0,
+ * 0.1.0), MACs, host:port and URLs. Each must contain a digit. In an RTL paragraph the bidi algorithm would
+ * reorder their parts ("192.168.x.x" shows as "x.x.192.168"), so each is wrapped in an LTR EMBEDDING
+ * (<bdi dir="ltr" class="ltr-run">, which ui.css turns from an isolate into unicode-bidi: embed). An isolate
+ * counts as a neutral, so "TLS 1.0 – 1.2" inside Arabic would come apart into "1.2 – 1.0 TLS"; an embedding
+ * keeps acting as LTR text towards its neighbours. A <bdi>, not a <span>: no "x span" rule styles it.
+ */
+const LTR_RUN = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s،,()«»]+|[0-9A-Za-z]+(?:[.:][0-9A-Za-z]+)+(?:\/[^\s،,()«»]*)?/g;
+const HAS_DIGIT = /\d/;
+/** elements whose children must stay plain text */
+const TEXT_ONLY = new Set(['OPTION', 'TEXTAREA', 'TITLE', 'STYLE', 'SCRIPT']);
+
+/** Splits `text` into text nodes and LTR runs (see LTR_RUN). Only in RTL documents: LTR needs none. */
+function textNodes(el: Element, text: string): Node[] {
+  if (document.documentElement.dir !== 'rtl' || TEXT_ONLY.has(el.tagName)) return [document.createTextNode(text)];
+  const out: Node[] = [];
+  let at = 0;
+  for (const m of text.matchAll(LTR_RUN)) {
+    if (!HAS_DIGIT.test(m[0])) continue;
+    let start = m.index!;
+    let end = start + m[0].length;
+    // "(192.168.1.x)": the brackets go inside the run, or the pair would be split across two levels and mirror
+    if (text[start - 1] === '(' && text[end] === ')' && start - 1 >= at) { start--; end++; }
+    if (start > at) out.push(document.createTextNode(text.slice(at, start)));
+    const b = document.createElement('bdi');
+    b.setAttribute('dir', 'ltr');
+    b.className = 'ltr-run';
+    b.textContent = text.slice(start, end);
+    out.push(b);
+    at = end;
+  }
+  if (at < text.length || !out.length) out.push(document.createTextNode(text.slice(at)));
+  return out;
+}
+
 function append(el: Element, c: Child): void {
   if (c == null || c === false) return;
   if (Array.isArray(c)) { c.forEach((x) => append(el, x)); return; }
-  el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  if (c instanceof Node) el.appendChild(c);
+  else for (const n of textNodes(el, String(c))) el.appendChild(n);
 }
+
+/**
+ * A user-chosen value (a router name, a page title) placed inside a translated sentence: First Strong Isolate ..
+ * Pop Directional Isolate, so an English name in an Arabic sentence (or the reverse) keeps its own order and
+ * does not drag the punctuation around it. Invisible in both directions.
+ */
+export const isolate = (s: string): string => '⁨' + s + '⁩';
 
 export function setStyle(el: HTMLElement | SVGElement, style: Attrs['style']): void {
   if (!style) return;

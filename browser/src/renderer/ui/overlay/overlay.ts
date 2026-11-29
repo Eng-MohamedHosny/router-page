@@ -4,7 +4,7 @@ import type { DiagnosticsInfo, FindResult, OverlayRequest, RouterDraft, SavedRou
 import { isRtl } from '../../../shared/locale';
 import { boot, resolvedLanguage, rp } from '../lib/app';
 import { CATALOG, DIALOG_ICONS, ICON_IDS, iconSrc } from '../lib/catalog';
-import { h, icon, isIPv4, morph } from '../lib/dom';
+import { h, icon, isIPv4, isolate, morph } from '../lib/dom';
 import { anchoredPanelLeft, routerMenuLeft } from '../lib/rtl';
 import { catalogTitle, certProblemLabel, t as tr } from '../lib/strings';
 
@@ -156,7 +156,7 @@ export async function startOverlay(): Promise<void> {
   // The menu closes first: the app shows a toast only once the overlay is free.
   const openSaved = (R: SavedRouter, target: 'current' | 'newTab' | 'newWindow' = 'current') => { bridge.nav.openRouter(R.id, target); close(); };
   const editSaved = (R: SavedRouter) => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id });
-  const removeSaved = (R: SavedRouter) => { close(); void bridge.routers.remove(R.id).then(() => toast(tr().tRemoved(R.name), 'bad')); };
+  const removeSaved = (R: SavedRouter) => { close(); void bridge.routers.remove(R.id).then(() => toast(tr().tRemoved(isolate(R.name)), 'bad')); };
 
   function routerMenu(r: Extract<OverlayRequest, { kind: 'routerMenu' }>): Node {
     const S = tr();
@@ -172,15 +172,15 @@ export async function startOverlay(): Promise<void> {
     let y = a.width > 0 ? a.y + a.height + 4 : a.y;
     y = Math.max(8, Math.min(y, H - ROUTER_MENU_H - 8));
     return backdrop(h('div', { class: 'menu router pop', role: 'menu', tabindex: '-1', 'aria-label': `${R.name} · ${R.ip}`, 'data-scroll': 'router-menu', style: { left: x + 'px', top: y + 'px', 'max-height': H - y - 8 + 'px' } },
-      h('div', { class: 'menu-head' }, `${R.name} · `, h('span', { dir: 'ltr' }, R.ip)),
+      h('div', { class: 'menu-head' }, h('bdi', null, R.name), ' · ', h('span', { dir: 'ltr' }, R.ip)),
       it(S.rm.open, 'arrow', () => openSaved(R), 'Enter'),
       it(S.rm.newTab, 'tab', () => openSaved(R, 'newTab'), 'Ctrl+click'),
       it(S.rm.newWindow, 'window', () => openSaved(R, 'newWindow'), 'Shift+click'),
       sep(),
       it(S.rm.copy, 'copy', () => { close(); void bridge.routers.copyIp(R.id).then(() => toast(S.tCopied(R.ip))); }),
-      it(S.rm.check, 'pulse', () => { close(); void bridge.routers.check([R.id]).then(([s]) => s?.status === 'online' ? toast(S.tAnswered(R.name, s.ms ?? 3)) : toast(S.tNotAnswering(R.name), 'bad')); }),
+      it(S.rm.check, 'pulse', () => { close(); void bridge.routers.check([R.id]).then(([s]) => s?.status === 'online' ? toast(S.tAnswered(isolate(R.name), s.ms ?? 3)) : toast(S.tNotAnswering(isolate(R.name)), 'bad')); }),
       R.creds
-        ? it(S.rm.forgetSignIn, 'key', () => { close(); void bridge.routers.forgetSignIn(R.id).then(() => toast(S.tForgot(R.name))); })
+        ? it(S.rm.forgetSignIn, 'key', () => { close(); void bridge.routers.forgetSignIn(R.id).then(() => toast(S.tForgot(isolate(R.name)))); })
         : it(S.rm.saveSignIn, 'key', () => bridge.overlay.open({ kind: 'routerDialog', routerId: R.id, prefill: { rememberSignIn: true } })),
       it(S.rm.edit, 'edit', () => editSaved(R), 'F2'),
       sep(),
@@ -210,7 +210,7 @@ export async function startOverlay(): Promise<void> {
       if (!res.ok) { f.err = res.message; f.errField = res.field; render(); return; }
       f.pass = '';
       close();
-      toast(isEdit ? SNow.tSaved(res.router.name) : SNow.tAdded(res.router.name));
+      toast(isEdit ? SNow.tSaved(isolate(res.router.name)) : SNow.tAdded(isolate(res.router.name)));
     };
     // the quick row keeps the chosen icon on show even when it was picked from the whole set
     const quick = DIALOG_ICONS.includes(f.icon) || !ICON_IDS.includes(f.icon) ? DIALOG_ICONS : [...DIALOG_ICONS.slice(0, -1), f.icon];
@@ -235,7 +235,7 @@ export async function startOverlay(): Promise<void> {
       h('div', { class: 'dialog pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': isEdit ? S.dlgEdit : S.dlgAdd, 'data-scroll': 'dialog' },
         h('div', { class: 'dlg-head' }, h('h2', null, isEdit ? S.dlgEdit : S.dlgAdd), h('button', { class: 'x-btn', 'aria-label': S.close, onClick: close }, icon('close', 16, 2.2))),
         h('div', { class: 'dlg-row' },
-          h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { placeholder: S.namePh, 'data-autofocus': '' })),
+          h('label', { style: { flex: '1.3' } }, h('span', { class: 'lbl' }, S.name), inp('name', { dir: 'auto', placeholder: S.namePh, 'data-autofocus': '' })),
           h('label', { style: { flex: '1' } }, h('span', { class: 'lbl' }, S.ipAddress), inp('ip', { dir: 'ltr', placeholder: S.ipPh }))),
         twin ? h('div', { class: 'dup-note', role: 'alert' }, h('span', null, f.err),
           h('button', { class: 'link', 'data-k': 'dlg-edit-twin', onClick: editTwin }, S.editInstead)) : null,
@@ -251,7 +251,7 @@ export async function startOverlay(): Promise<void> {
             inp('user', { 'aria-label': S.username, placeholder: S.usernamePh }),
             inp('pass', { type: 'password', 'aria-label': S.password, placeholder: f.hadCreds ? S.passwordSavedPh : S.password })) : null),
         h('div', { class: 'dlg-actions' },
-          isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(tr().tRemoved(n), 'bad'); }); } }, S.remove) : null,
+          isEdit ? h('button', { class: 'btn-danger', onClick: () => { const n = f.name; void bridge.routers.remove(f.id!).then(() => { close(); toast(tr().tRemoved(isolate(n)), 'bad'); }); } }, S.remove) : null,
           h('span', { class: 'err', role: 'alert' }, twin ? '' : f.err),
           h('button', { class: 'btn-ghost', onClick: close }, S.cancel),
           h('button', { class: 'btn-primary', onClick: () => void save() }, isEdit ? S.saveChanges : S.addRouter))));
@@ -287,7 +287,7 @@ export async function startOverlay(): Promise<void> {
     const ans = (a: 'allow' | 'allow-and-update' | 'deny') => bridge.overlay.respondSignIn(r.requestId, a);
     const cert = r.reason === 'cert-changed';
     const generic = r.reason === 'generic-first-use' || r.reason === 'generic-form-changed';
-    const title = cert ? S.csCertTitle(r.name) : r.reason === 'generic-form-changed' ? S.csFormChangedTitle(r.name) : S.csAskTitle(r.name);
+    const title = cert ? S.csCertTitle(isolate(r.name)) : r.reason === 'generic-form-changed' ? S.csFormChangedTitle(isolate(r.name)) : S.csAskTitle(isolate(r.name));
     const text = cert ? S.csCertText(r.ip) : generic ? S.csFoundText(r.ip, r.path ?? '/', r.user) : S.csAskText(r.user, r.ip);
     return h('div', { class: 'scrim' },
       h('div', { class: 'dialog narrow pop', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title },

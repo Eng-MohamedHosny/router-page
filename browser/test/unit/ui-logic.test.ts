@@ -167,7 +167,7 @@ describe('credits', () => {
   it('both channels credit all three shipped router models (3D or their 2D renders); three.js on Modern only', () => {
     for (const channel of ['modern', 'legacy'] as const) {
       const authors = credits(channel).map((c) => c.author);
-      expect(authors).toEqual(expect.arrayContaining(['ReZuSZverus', 'AmrTi70', 'assetfactory', 'Tokotype']));
+      expect(authors).toEqual(expect.arrayContaining(['ReZuSZverus', 'AmrTi70', 'assetfactory', 'Tokotype', 'The Cairo Project Authors']));
       expect(authors.includes('three.js authors')).toBe(channel === 'modern');
     }
   });

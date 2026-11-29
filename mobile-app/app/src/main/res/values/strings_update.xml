@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The update notifier. English only for now. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_sub">Only tells you; never downloads or installs by itself.</string>
+    <string name="update_available_title">Update available: v%1$s</string>
+    <string name="update_no_notes">A newer version of Router Page is ready.</string>
+    <string name="update_download">Download</string>
+    <string name="update_notes">Release notes</string>
+    <string name="update_later">Later</string>
+    <string name="update_up_to_date">You\'re up to date</string>
+    <string name="update_check_failed">Couldn\'t check</string>
+
+    <string name="info_privacy_update_t">Update check</string>
+    <string name="info_privacy_update_x">With Check for updates on, the app asks GitHub for the newest version when it opens, at most once a day. GitHub sees your IP address, as any website does; nothing about you or your routers is sent. Turn it off in Settings, then General.</string>
+</resources>

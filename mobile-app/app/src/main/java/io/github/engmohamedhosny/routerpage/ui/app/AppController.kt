@@ -56,6 +56,10 @@ import io.github.engmohamedhosny.routerpage.ui.screens.settings.AuthorLink
 import io.github.engmohamedhosny.routerpage.ui.screens.settings.SettingsSection
 import io.github.engmohamedhosny.routerpage.ui.screens.sheets.BrowserMenuAction
 import io.github.engmohamedhosny.routerpage.ui.screens.splash.SplashConcept
+import io.github.engmohamedhosny.routerpage.update.UpdateChecker
+import io.github.engmohamedhosny.routerpage.update.UpdateController
+import io.github.engmohamedhosny.routerpage.update.UpdateInfo
+import io.github.engmohamedhosny.routerpage.update.UpdateResult
 import java.io.IOException
 import java.net.Inet4Address
 import kotlinx.coroutines.CoroutineScope
@@ -183,8 +187,18 @@ class AppController(
         applyTabs(tabs)
     }
 
-    /** Before anything loads: the startup wipe, and the proxy (plan §3.1, §5). */
-    fun start() = sessions.start()
+    /** The update notifier: it only tells, it never downloads or installs. */
+    val updates = UpdateController(
+        prefs,
+        scope,
+        UpdateChecker(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE)::check,
+    )
+
+    /** Before anything loads: the startup wipe, and the proxy (plan §3.1, §5). Then the daily update check. */
+    fun start() {
+        sessions.start()
+        updates.checkOnStart()
+    }
 
     /** Out of sight: a closed tab does not stay open behind the user's back. */
     fun stopped() = commitClosedTab()
@@ -760,9 +774,46 @@ class AppController(
     }
 
     fun aboutLink(action: AboutLinkAction) {
+        if (action == AboutLinkAction.CheckForUpdates) {
+            checkForUpdates()
+            return
+        }
         val screen = screenFor(action)
         if (screen == null) showTour() else nav.push(screen)
     }
+
+    // ------------------------------------------------------------------ updates
+
+    /** An update found shows itself ([updatePrompt]); anything else is said in a toast. */
+    private fun checkForUpdates() = updates.checkNow { result ->
+        when (result) {
+            UpdateResult.UpToDate -> message(R.string.update_up_to_date)
+            UpdateResult.Failed -> message(R.string.update_check_failed, warn = true)
+            is UpdateResult.Available -> Unit
+        }
+    }
+
+    /** The update to tell about now: it waits for anything else that is asking for the user. */
+    fun updatePrompt(): UpdateInfo? {
+        val offer = updates.offer ?: return null
+        val screen = nav.current
+        if (screen == AppScreen.Splash || screen == AppScreen.Onboarding || screen is AppScreen.AddEdit) return null
+        if (nav.overlay != null || addressEdit != null) return null
+        if (screen == AppScreen.Browser) {
+            val current = tab
+            if (current.question != null || current.auth != null) return null
+            if (current.externalLink != null || current.download != null || current.popups.isNotEmpty()) return null
+        }
+        return offer
+    }
+
+    fun downloadUpdate(info: UpdateInfo) {
+        updates.dismiss()
+        openInBrowser(Uri.parse(info.apkUrl))
+    }
+
+    /** The offer stays, to be answered on coming back. */
+    fun openReleaseNotes(info: UpdateInfo) = openInBrowser(Uri.parse(info.pageUrl))
 
     /** The tap on the button that names the page is the confirmation. */
     fun openAuthorLink(link: AuthorLink) = openInBrowser(Uri.parse(link.url))

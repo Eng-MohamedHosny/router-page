@@ -367,6 +367,8 @@ fun QuestionCard(
     onExtra: () -> Unit = {},
     /** the cancel answer gets the filled button */
     emphasiseCancel: Boolean = false,
+    /** the extra answer gets the filled button too */
+    filledExtra: Boolean = !emphasiseCancel,
 ) {
     val p = RouterPageTheme.palette
     val shape = RoundedCornerShape(26.dp)
@@ -383,7 +385,7 @@ fun QuestionCard(
         Text(title, style = rpStyle(20f, ExtraBold, p.fg, tracking = -0.02f))
         Text(body, style = rpStyle(13.5f, color = p.muted, line = 1.5f))
         if (extraLabel != null) {
-            AnswerButton(extraLabel, onExtra, filled = !emphasiseCancel, Modifier.fillMaxWidth())
+            AnswerButton(extraLabel, onExtra, filled = filledExtra, Modifier.fillMaxWidth())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AnswerButton(cancelLabel, onCancel, filled = emphasiseCancel, Modifier.weight(1f))

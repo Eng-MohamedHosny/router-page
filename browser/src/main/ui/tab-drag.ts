@@ -22,8 +22,9 @@ export function tabWidth(width: number, count: number): number {
 export function dropIndex(x: number, width: number, count: number, rtl = false): number {
   if (!count) return 0;
   const w = tabWidth(width, count);
-  // In RTL, window controls (captions) stay at the right edge followed by the app icon, and tabs grow leftward.
-  const offset = rtl ? width - STRIP.captions - STRIP.left - x : x - STRIP.left;
+  // RTL mirrors the strip: the app icon (STRIP.left) sits at the RIGHT edge, the tabs grow leftward from it and
+  // the caption buttons are at the left edge.
+  const offset = rtl ? width - STRIP.left - x : x - STRIP.left;
   const index = Math.round(offset / w);
   return Math.min(count, Math.max(0, index));
 }
@@ -52,7 +53,7 @@ export function resolveDrop<T>(cursor: Point, candidates: readonly DropCandidate
 
 /** Top-left of a window torn off at `cursor` (its first tab ends up under the pointer), kept on the screen. */
 export function tearOffPosition(cursor: Point, size: { width: number; height: number }, work: Rect, rtl = false): Point {
-  const tabCenterX = rtl ? size.width - STRIP.captions - STRIP.left - STRIP.tabWidth / 2 : STRIP.left + STRIP.tabWidth / 2;
+  const tabCenterX = rtl ? size.width - STRIP.left - STRIP.tabWidth / 2 : STRIP.left + STRIP.tabWidth / 2;
   const x = cursor.x - tabCenterX;
   const y = cursor.y - TAB_STRIP_HEIGHT / 2;
   return {

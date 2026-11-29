@@ -8,18 +8,39 @@
 @font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 600; font-display: block; src: url('../fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; font-display: block; src: url('../fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; font-display: block; src: url('../fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+/* Arabic (WS12): Cairo (SIL OFL 1.1, @fontsource/cairo, Arabic subset only, see assets/LICENSES.md). The
+   unicode-range keeps it to Arabic: Latin letters and digits stay Plus Jakarta Sans. The ascent/descent
+   overrides bring Cairo's very tall line box (1.87em) close to Jakarta's, so mixed lines keep the canvas rhythm. */
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 400; font-display: block; src: url('../fonts/cairo-arabic-400-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; ascent-override: 105%; descent-override: 45%; line-gap-override: 0%; }
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 500; font-display: block; src: url('../fonts/cairo-arabic-500-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; ascent-override: 105%; descent-override: 45%; line-gap-override: 0%; }
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 600; font-display: block; src: url('../fonts/cairo-arabic-600-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; ascent-override: 105%; descent-override: 45%; line-gap-override: 0%; }
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 700; font-display: block; src: url('../fonts/cairo-arabic-700-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; ascent-override: 105%; descent-override: 45%; line-gap-override: 0%; }
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 800; font-display: block; src: url('../fonts/cairo-arabic-800-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; ascent-override: 105%; descent-override: 45%; line-gap-override: 0%; }
+/* Every text box takes its family from here: Arabic switches it once, on <html lang="ar">. */
+:root { --rp-font: 'Plus Jakarta Sans', system-ui, sans-serif; }
+html[lang="ar"] { --rp-font: 'Plus Jakarta Sans', 'Cairo', Tahoma, sans-serif; }
+/* tracking is for Latin caps and display sizes: in Arabic it pulls the joined letters apart (Chromium 108 even
+   breaks the joins), so the Arabic UI drops it everywhere */
+html[lang="ar"] body * { letter-spacing: normal !important; }
 
 /* ------------------------------------------------------------------ base */
 /* The canvas boards use the browser default (content-box) and set border-box only on some elements:
    mirror exactly that, so every padded box has the canvas size. */
 .start, .routers, .loading, .error, .settings, .onb, .hero-card, .err-card, .onb-card, .dialog, .field, .tip, .toolbar, .set-body, .grid, .toast, .findbar, .tabs, .diag, .banner { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
-body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--rp-fg); -webkit-font-smoothing: antialiased; user-select: none; }
+body { font-family: var(--rp-font); color: var(--rp-fg); -webkit-font-smoothing: antialiased; user-select: none; }
 button { font: inherit; cursor: pointer; color: inherit; }
 input { font: inherit; color: inherit; user-select: text; }
 input::placeholder { color: inherit; opacity: .6; }
-/* Arabic (WS12): Plus Jakarta Sans has no Arabic glyphs; Segoe UI lacks them on Windows 7, Tahoma has them everywhere. */
-html[lang="ar"] body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Tahoma, system-ui, sans-serif; }
+/* RTL: an address / IP box is LTR (what is typed is), but while it is EMPTY its Arabic placeholder reads RTL from
+   the right, like every other field. The example IP inside the placeholder stays a number run. */
+html[dir="rtl"] input[dir="ltr"]:placeholder-shown { direction: rtl; text-align: right; }
+/* an IP / version / URL inside Arabic text (dom.ts LTR_RUN): an embedding, not an isolate (see there) */
+bdi.ltr-run { unicode-bidi: embed; }
+/* a router name or a page title takes its own direction (dir="auto": an English name truncates at ITS end), but
+   in the Arabic UI it still lines up on the right like the text around it */
+html[dir="rtl"] .tile-name, html[dir="rtl"] .mini .n, html[dir="rtl"] .tab-title, html[dir="rtl"] .dragcard .title, html[dir="rtl"] .found-row .nm { text-align: right; }
+html[dir="rtl"] input[dir="auto"] { text-align: right; }
 /* Direction-implying icons (dom.ts DIRECTIONAL_ICONS) mirror in RTL. */
 html[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
 input:focus { outline: none; }
@@ -49,7 +70,7 @@ input:focus-visible { outline: none; }
 .tabs button, .tabs .tab { -webkit-app-region: no-drag; }
 .app-icon-wrap { height: 42px; display: flex; align-items: center; padding-inline-end: 12px; }
 .app-icon { width: 26px; height: 26px; border-radius: 8px; background: var(--rp-iconBg); display: flex; align-items: center; justify-content: center; color: var(--rp-accent); }
-.tab { height: 34px; width: 210px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-radius: 10px 10px 0 0; background: transparent; font-size: 13px; font-weight: 500; color: var(--rp-muted); }
+.tab { height: 34px; width: 210px; flex: none; display: flex; align-items: center; gap: 8px; padding-block: 0; padding-inline: 12px 8px; border-radius: 10px 10px 0 0; background: transparent; font-size: 13px; font-weight: 500; color: var(--rp-muted); }
 .tab.active { background: var(--rp-toolbar); font-weight: 700; color: var(--rp-fg); }
 .tab-main { flex: 1; min-width: 0; height: 34px; border: 0; padding: 0; background: transparent; color: inherit; font-weight: inherit; display: flex; align-items: center; gap: 8px; text-align: start; }
 .tab-main svg { color: var(--rp-accent); flex: none; }
@@ -73,7 +94,7 @@ input:focus-visible { outline: none; }
 .tb-btn:disabled { color: var(--rp-muted); cursor: default; }
 .tb-btn:disabled:hover { background: transparent; }
 .tb-btn.on { background: var(--rp-soft); }
-.routers-btn { height: 36px; flex: none; padding: 0 12px 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--rp-fg); display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
+.routers-btn { height: 36px; flex: none; padding-block: 0; padding-inline: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--rp-fg); display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
 .routers-btn:hover { background: var(--rp-hover); }
 .routers-btn.on { background: var(--rp-soft); color: var(--rp-accent); }
 .addr { flex: 1; min-width: 0; height: 36px; margin: 0 8px; border-radius: 18px; background: var(--rp-glass); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 10px; padding: 0 6px; overflow: hidden; }
@@ -94,7 +115,13 @@ input:focus-visible { outline: none; }
 
 /* ------------------------------------------------------------------ page: footer bar (start, routers) */
 .footer { position: absolute; inset-inline: 0; bottom: 0; height: 42px; border-top: 1px solid var(--rp-glassLine); background: var(--rp-glassChrome); display: flex; align-items: center; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--rp-muted); z-index: 1; }
-.footer .f-lead { display: flex; align-items: center; gap: 6px; }
+.footer { padding-inline: 16px; overflow: hidden; }
+/* each item is one isolated line: it never wraps inside the 42px bar (a wrapped item spilled over its
+   neighbours) and, when the window is too narrow, it shortens with an ellipsis at its own end */
+.footer .f-item { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; }
+.footer .f-sep { flex: none; }
+.footer .f-lead { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.footer .f-lead svg { flex: none; }
 .footer svg { color: var(--rp-accent); }
 
 /* ------------------------------------------------------------------ buttons, fields, chips, switch */
@@ -105,7 +132,7 @@ input:focus-visible { outline: none; }
 .btn-ghost { height: 44px; padding: 0 18px; border-radius: 13px; border: 1px solid var(--rp-glassLine); background: transparent; color: var(--rp-fg); font-size: 14.5px; font-weight: 600; flex: none; }
 .btn-ghost:hover { background: var(--rp-hover); }
 .btn-danger { height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--rp-badSoft); color: var(--rp-bad); font-size: 14px; font-weight: 700; flex: none; }
-.field { height: 46px; border-radius: 13px; background: var(--rp-field); border: 1px solid var(--rp-glassLine); color: var(--rp-fg); padding: 0 14px; font: 500 14.5px 'Plus Jakarta Sans', sans-serif; width: 100%; }
+.field { height: 46px; border-radius: 13px; background: var(--rp-field); border: 1px solid var(--rp-glassLine); color: var(--rp-fg); padding: 0 14px; font: 500 14.5px var(--rp-font); width: 100%; }
 .field:focus { border-color: var(--rp-accent); }
 .field.sm { height: 40px; }
 .field.err { border-color: var(--rp-bad); }
@@ -134,10 +161,10 @@ input:focus-visible { outline: none; }
 .hero-slot { position: absolute; top: -88px; inset-inline-start: 50%; margin-inline-start: -180px; width: 360px; height: 220px; }
 .start h1 { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; text-align: center; line-height: 1.1; }
 .lead { margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--rp-muted); text-align: center; max-width: 520px; }
-.ipfield { align-self: stretch; margin-top: 22px; height: 58px; border-radius: 18px; background: var(--rp-field); border: 1px solid var(--rp-glassLine); box-shadow: 0 10px 30px var(--rp-cardShadow); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; }
+.ipfield { align-self: stretch; margin-top: 22px; height: 58px; border-radius: 18px; background: var(--rp-field); border: 1px solid var(--rp-glassLine); box-shadow: 0 10px 30px var(--rp-cardShadow); display: flex; align-items: center; gap: 12px; padding-block: 0; padding-inline: 20px 8px; }
 .ipfield:focus-within { border-color: var(--rp-accent); }
 .ipfield > svg { color: var(--rp-muted); flex: none; }
-.ipfield input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--rp-fg); font: 500 16px 'Plus Jakarta Sans', sans-serif; }
+.ipfield input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--rp-fg); font: 500 16px var(--rp-font); }
 .chips { align-self: stretch; margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .scan-panel { align-self: stretch; margin-top: 14px; display: flex; flex-direction: column; gap: 8px; scroll-margin-bottom: 30px; }
 .scan-panel .found-row { height: 46px; flex: none; }
@@ -167,7 +194,7 @@ input:focus-visible { outline: none; }
 .routers-head p { margin-top: 6px; font-size: 15px; color: var(--rp-muted); }
 .search { width: 280px; min-width: 140px; flex: 0 1 280px; height: 42px; border-radius: 13px; background: var(--rp-glass); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--rp-muted); }
 .search:focus-within { border-color: var(--rp-accent); }
-.search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--rp-fg); font: 500 14px 'Plus Jakarta Sans', sans-serif; }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--rp-fg); font: 500 14px var(--rp-font); }
 .add-btn { height: 42px; padding: 0 18px; font-size: 14.5px; }
 /* rows keep their natural height and the grid scrolls: tiles clip their overflow, so auto rows would be squashed
    to fit as soon as there are more than two */
@@ -227,7 +254,7 @@ input:focus-visible { outline: none; }
 .error h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; text-align: center; }
 .error .lead { margin-top: 8px; max-width: none; }
 .tips { align-self: stretch; margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
-.tip { min-height: 56px; border-radius: 16px; background: var(--rp-chip); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 14px; }
+.tip { min-height: 56px; border-radius: 16px; background: var(--rp-chip); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 14px; padding-block: 8px; padding-inline: 14px 10px; }
 .tip .n { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--rp-soft); color: var(--rp-accent); font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .tip.found .n { background: var(--rp-okSoft); color: var(--rp-ok); }
 .tip .t { flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -469,9 +496,9 @@ input:focus-visible { outline: none; }
 .toast .t { overflow: hidden; text-overflow: ellipsis; }
 .toast .dot { width: 8px; height: 8px; }
 .toast.bad .dot { background: var(--rp-bad); }
-.findbar { position: absolute; inset: 0; border-radius: 16px; background: var(--rp-dialog); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 4px; padding: 0 8px 0 14px; }
+.findbar { position: absolute; inset: 0; border-radius: 16px; background: var(--rp-dialog); border: 1px solid var(--rp-glassLine); display: flex; align-items: center; gap: 4px; padding-block: 0; padding-inline: 14px 8px; }
 .findbar > svg { color: var(--rp-muted); flex: none; }
-.findbar input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 8px; font: 500 14px 'Plus Jakarta Sans', sans-serif; color: var(--rp-fg); }
+.findbar input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 8px; font: 500 14px var(--rp-font); color: var(--rp-fg); }
 .findbar .count { font-size: 12.5px; color: var(--rp-muted); white-space: nowrap; padding: 0 6px; }
 .findbar .tb-btn { width: 32px; height: 32px; border-radius: 10px; }
 

@@ -19,9 +19,13 @@ function routerMenu(r: SavedRouter, e: MouseEvent, fromButton: boolean): void {
   rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor });
 }
 function routerKeys(r: SavedRouter, e: KeyboardEvent): void {
+  // a keyboard-opened menu acts like a right-click at the tile's START corner (the right one in RTL, where the
+  // menu then opens leftwards: rtl.ts routerMenuLeft)
+  const rtl = document.documentElement.dir === 'rtl';
+  const startX = (rr: DOMRect, inset: number) => (rtl ? rr.right - inset : rr.left + inset);
   if (e.key === 'F2') { e.preventDefault(); rp().overlay.open({ kind: 'routerDialog', routerId: r.id }); }
-  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(rr.left, rr.bottom) }); }
-  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(rr.left + 20, rr.top + 20) }); }
+  else if (e.key === 'Delete') { e.preventDefault(); const t = e.currentTarget as HTMLElement; const rr = t.getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(startX(rr, 0), rr.bottom) }); }
+  else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rr = (e.currentTarget as HTMLElement).getBoundingClientRect(); rp().overlay.open({ kind: 'routerMenu', routerId: r.id, anchor: toWindow(startX(rr, 20), rr.top + 20) }); }
 }
 
 /** "Find my router" results: the same rows as onboarding step 3, and a click opens the device. */
@@ -88,7 +92,7 @@ export function startScreen(c: Ctx): Node[] {
       onClick: (e: MouseEvent) => openFromEvent(r, e), onAuxclick: (e: MouseEvent) => { if (e.button === 1) openFromEvent(r, e); },
       onContextmenu: (e: MouseEvent) => routerMenu(r, e, false), onKeydown: (e: KeyboardEvent) => routerKeys(r, e) },
       h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null }),
-      h('span', { class: 't' }, h('span', { class: 'n' }, r.name), h('span', { class: 'ip' }, h('span', { class: ['dot', off && 'off'] }), h('span', { dir: 'ltr' }, r.ip))));
+      h('span', { class: 't' }, h('span', { class: 'n', dir: 'auto' }, r.name), h('span', { class: 'ip' }, h('span', { class: ['dot', off && 'off'] }), h('span', { dir: 'ltr' }, r.ip))));
   });
 
   return [
@@ -116,7 +120,7 @@ export function routersScreen(c: Ctx): Node[] {
         onKeydown: (e: KeyboardEvent) => routerKeys(r, e) },
         h('span', { class: ['tile-status', off && 'off', s === 'checking' && 'checking'] }, s === 'online' ? S.online : off ? S.offline : S.checking),
         h('span', { class: 'thumb' }, h('img', { src: iconSrc(r.icon), alt: '', class: off ? 'dim' : null })),
-        h('span', { class: 'tile-name' }, r.name),
+        h('span', { class: 'tile-name', dir: 'auto' }, r.name),
         h('span', { class: 'tile-ip', dir: 'ltr' }, r.ip),
         h('span', { class: ['tile-cred', r.creds && 'on'] }, icon(r.creds ? 'key' : 'lock', 13, 2.2), r.creds ? S.signsInAs(r.user || 'admin') : S.asksForSignIn)),
       h('button', { class: 'tile-more', 'aria-label': S.moreFor(r.name), 'aria-haspopup': 'menu', onClick: (e: MouseEvent) => routerMenu(r, e, true) }, icon('dotsH', 22)));

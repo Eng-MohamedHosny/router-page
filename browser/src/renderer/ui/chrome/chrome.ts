@@ -85,12 +85,14 @@ export async function startChrome(): Promise<void> {
           h('button', { class: 'tab-main', role: 'tab', 'aria-selected': String(t.active), 'data-k': 'tab-' + t.id, onClick: () => bridge.tabs.activate(t.id),
             onAuxclick: (e: MouseEvent) => { if (e.button === 1) bridge.tabs.close(t.id); } },
             t.view === 'loading' ? icon('spinner', 14, 2.6, { class: 'spin' }) : icon(ic, 14, 2),
-            h('span', { class: 'tab-title' }, t.title)),
+            h('span', { class: 'tab-title', dir: 'auto' }, t.title)),
           h('button', { class: 'tab-close', 'aria-label': `${S.closeTab}: ${t.title}`, onClick: () => bridge.tabs.close(t.id) }, icon('close', 12, 2.4)));
       }),
       h('button', { class: 'tab-new', 'aria-label': S.newTab, title: `${S.newTab} (Ctrl+T)`, onClick: () => bridge.tabs.newTab() }, icon('plus', 15, 2)),
       h('div', { class: 'tabs-spacer' }),
-      h('div', { class: 'winbtns', dir: 'ltr' },
+      // the caption buttons follow the strip's direction, as on Arabic Windows and in Chrome: in RTL they sit
+      // at the left edge with close OUTERMOST, then maximize / restore, then minimize
+      h('div', { class: 'winbtns' },
         h('button', { class: 'winbtn', 'aria-label': S.minimize, onClick: () => bridge.window.minimize() }, captionGlyph('minimize')),
         h('button', { class: 'winbtn', 'aria-label': st.maximized ? S.restore : S.maximize, onClick: () => bridge.window.toggleMaximize() }, captionGlyph(st.maximized ? 'restore' : 'maximize')),
         h('button', { class: 'winbtn close', 'aria-label': S.closeWindow, onClick: () => bridge.window.close() }, captionGlyph('close'))));

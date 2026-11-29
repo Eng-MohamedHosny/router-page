@@ -52,7 +52,10 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (morning, Windows). R
   - Public repo `Eng-MohamedHosny/router-page-releases`.
   - The key is at `C:\Users\emoha\routerpage-signing\update-v1.key` (keyId `rp-aab6728a267e7e64`). The passphrase is the owner's; ask via request_secret.
   - `dist` bakes the repo in; dev/e2e builds don't.
-  - The v0.1.0 manifests are signed in `browser/release/`, but NO GitHub release is published yet. Publishing v0.1.0 waits on the owner's OK.
+  - **v0.1.0 is PUBLISHED (2026-11-29):** https://github.com/Eng-MohamedHosny/router-page-releases/releases/tag/v0.1.0 with 6 assets. The `releases/latest/download/latest-{modern,legacy}.json` URLs return 200.
+  - The owner keeps 0.1.0 until he is sure it works perfectly.
+  - Update UX (owner-confirmed): notify only; the download starts only when the user clicks.
+  - `gh` uploads of the big assets can drop on this connection. Check the asset list and draft state after `gh release create`.
   - The owner was asked to back up the key file and passphrase in 1Password.
 
 ## Gotchas learned

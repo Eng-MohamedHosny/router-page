@@ -48,15 +48,14 @@ Snapshot for a fresh orchestrator chat. Updated 2026-11-29 (morning, Windows). R
 6. The real Win7 test on the owner's 2 GB Pentium (`docs/win7-test.md`), including the Legacy installer.
 
 ## Open decisions for the owner
-- **Auto-update is configured (2026-11-29):**
-  - Public repo `Eng-MohamedHosny/router-page-releases`.
-  - The key is at `C:\Users\emoha\routerpage-signing\update-v1.key` (keyId `rp-aab6728a267e7e64`). The passphrase is the owner's; ask via request_secret.
-  - `dist` bakes the repo in; dev/e2e builds don't.
-  - **v0.1.0 is PUBLISHED (2026-11-29):** https://github.com/Eng-MohamedHosny/router-page-releases/releases/tag/v0.1.0 with 6 assets. The `releases/latest/download/latest-{modern,legacy}.json` URLs return 200.
-  - The owner keeps 0.1.0 until he is sure it works perfectly.
-  - Update UX (owner-confirmed): notify only; the download starts only when the user clicks.
-  - `gh` uploads of the big assets can drop on this connection. Check the asset list and draft state after `gh release create`.
-  - The owner was asked to back up the key file and passphrase in 1Password.
+- **Desktop 0.1.0 is RELEASED (2026-11-29):** https://github.com/Eng-MohamedHosny/router-page/releases/tag/desktop-v0.1.0, marked Latest.
+  - The code repo `Eng-MohamedHosny/router-page` is now PUBLIC and the only home for code and all releases. The history was rewritten to the noreply email by the mobile chat. Repo-local `user.email` = `92038848+Eng-MohamedHosny@users.noreply.github.com`.
+  - Desktop tags are `desktop-v<ver>`; Android tags are `android-v<ver>` and are always published `--latest=false`.
+  - Assets: `RouterPage-<ver>-windows-{x64,x86}-{setup.exe,portable.zip}` + `latest-{modern,legacy}.json`.
+  - The updater only accepts `desktop-v` tags (`verify.ts` `RELEASE_TAG_PREFIX`).
+  - Signing key: `C:\Users\emoha\routerpage-signing\update-v1.key` (keyId `rp-aab6728a267e7e64`), backed up in 1Password. Get the passphrase via request_secret; don't read 1Password unasked.
+  - The old test repo `router-page-releases` is to be deleted by the owner. Publish nothing there.
+  - Release steps: `docs/auto-update.md`.
 
 ## Gotchas learned
 - **The full e2e gate flakes under machine load:**

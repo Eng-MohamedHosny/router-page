@@ -173,3 +173,8 @@ The mobile orchestrator's working memory. Desktop status is in `docs/STATUS.md`;
 
 ## Round 8: badge animation + update notifier (2026-11-29)
 - The About badge's signals animate; a notify-only update check reads `router-page-releases` (publishing rules, incl. `--latest=false`: `updater-notes.md`). Targeted tests only; animation not yet seen on a device.
+
+## 2026-11-29: public, one repo
+- `router-page` is public and holds every release: `android-v<x.y.z>` (`RouterPage-<v>-android.apk`, never Latest) and `desktop-v<x.y.z>`.
+- Android 0.1.0 is published and signed with the release key (kept outside the repo; see `docs/mobile/updater-notes.md`).
+- The old test pre-releases were removed.

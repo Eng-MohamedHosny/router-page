@@ -128,10 +128,10 @@ class Router3DViewTest {
         val web = webViews().single()
         assertTrue(shadowOf(web).lastLoadedUrl.contains("?model=we&"))
 
-        hero = Router3DModel.Antennas.still
+        hero = Router3DModel.Rezus.still
         composeRule.waitForIdle()
         assertSame(web, webViews().single())
-        assertTrue(shadowOf(web).lastLoadedUrl.contains("?model=antennas&"))
+        assertTrue(shadowOf(web).lastLoadedUrl.contains("?model=rezus&"))
 
         // a 2D picture is drawn as a picture
         hero = RouterImage.Slate2.res

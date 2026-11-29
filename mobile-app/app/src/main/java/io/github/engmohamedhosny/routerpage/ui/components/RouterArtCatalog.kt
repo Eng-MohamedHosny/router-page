@@ -59,20 +59,20 @@ enum class RouterImage(
             Led(85.9f, 77.64f, 2.08f, 0xFF58B8FF, 0xFF151718),
         ),
     ),
-    Black3e(
-        id = "black3e",
-        title = "Black · Wi-Fi logo",
+    Black3b(
+        id = "black3b",
+        title = "Black · wide",
         group = RouterArtGroup.Photo,
-        res = R.drawable.router_art_black3e,
-        width = 702,
+        res = R.drawable.router_art_black3b,
+        width = 688,
         height = 720,
-        pattern = LedPattern.Traffic,
+        pattern = LedPattern.Boot,
         leds = listOf(
-            Led(48.08f, 77.99f, 1.42f, 0xFF58B8FF, 0xFF151A1B),
-            Led(56.98f, 75f, 1.28f, 0xFF58B8FF, 0xFF1A1E22),
-            Led(65.67f, 72.08f, 1.28f, 0xFF58B8FF, 0xFF1E2427),
-            Led(74.5f, 68.89f, 1.28f, 0xFF58B8FF, 0xFF22262C),
-            Led(83.12f, 65.97f, 1.42f, 0xFF58B8FF, 0xFF222527),
+            Led(54.07f, 77.85f, 2.18f, 0xFF58B8FF, 0xFF19191A),
+            Led(62.5f, 73.75f, 2.18f, 0xFF58B8FF, 0xFF1A1A1B),
+            Led(70.49f, 70f, 2.18f, 0xFF58B8FF, 0xFF161617),
+            Led(78.56f, 66.25f, 2.03f, 0xFF58B8FF, 0xFF1A1A1B),
+            Led(85.9f, 62.78f, 1.89f, 0xFF58B8FF, 0xFF1A1A1A),
         ),
     ),
     Graphite3(
@@ -319,10 +319,10 @@ enum class RouterImage(
         /** Pictures taken out of the desktop's set or left out of this app, and the twin each one became. */
         val Retired: Map<String, String> = mapOf(
             "white2b" to "white2c",
-            "black3c" to "black3e",
-            "black3a" to "black3e",
-            "black3b" to "black3e",
-            "black3d" to "black3e",
+            "black3c" to "black3b",
+            "black3e" to "black3b",
+            "black3a" to "black3b",
+            "black3d" to "black3b",
         )
     }
 }

@@ -82,7 +82,7 @@ class Router3DModelTest {
     @Test
     fun theChosenHeroIsStoredAndDrawnAsItsOwnModel() {
         val store = context.getSharedPreferences("router-3d-model", Context.MODE_PRIVATE)
-        listOf(RouterArtId.Rezus, RouterArtId.We, RouterArtId.Antennas).forEach { art ->
+        listOf(RouterArtId.Rezus, RouterArtId.We).forEach { art ->
             assertTrue(art.is3dHero)
             AppPrefs(store).hero = art
             val read = AppPrefs(store)
@@ -97,9 +97,9 @@ class Router3DModelTest {
     }
 
     @Test
-    fun theStartPageGridIsThreeModelsThenThreePictures() {
+    fun theStartPageGridIsTheTwoModelsThenTheOwnersPictures() {
         assertEquals(
-            listOf("rezus", "we", "antennas", "slate2", "front2", "icon1"),
+            listOf("rezus", "we", "white2c", "black3b", "graphite3", "slate2", "front2", "icon1", "seta3"),
             AppearanceSettingsState.DefaultHeroChoices.map { it.id },
         )
         assertEquals(RouterArtId.Rezus, AppearanceSettingsState().selectedHero)

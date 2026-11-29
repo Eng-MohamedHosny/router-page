@@ -15,10 +15,10 @@ const data = JSON.parse(gen.slice(gen.indexOf('= [') + 2, gen.lastIndexOf('];') 
 const retiredSrc = /RETIRED_ICONS[^=]*=\s*\{([^}]*)\}/.exec(readFileSync(join(ui, 'lib/catalog.ts'), 'utf8'))[1];
 
 // Desktop pictures left out of the phone app, and the picture each one becomes. These black routers look
-// almost the same as black3e; the owner wants only one of them, so the APK carries no dead weight.
+// almost the same as black3b ("Black · wide"); the owner kept only that one, so the APK carries no dead weight.
 // Routers and start pages already saved with a left-out id show its stand-in (findRouterImage).
 // The desktop keeps them all. A left-out picture's drawable is deleted by hand.
-const MOBILE_EXCLUDE = { black3a: 'black3e', black3b: 'black3e', black3d: 'black3e' };
+const MOBILE_EXCLUDE = { black3e: 'black3b', black3a: 'black3b', black3d: 'black3b' };
 
 const retired = [
   ...[...retiredSrc.matchAll(/(\w+):\s*'(\w+)'/g)].map((m) => [m[1], MOBILE_EXCLUDE[m[2]] ?? m[2]]),

@@ -3,7 +3,7 @@
 // so it needs no JavaScript interface:
 //   r3d:loading -> r3d:ready | r3d:nowebgl | r3d:error | r3d:lost
 //
-// Query: model=rezus|we|antennas, theme=light|dark, motion=reduce (no turning on its own).
+// Query: model=rezus|we, theme=light|dark, motion=reduce (no turning on its own).
 (function () {
   'use strict';
 
@@ -16,7 +16,6 @@
   var MODELS = {
     "rezus": { "url": "router.glb", "startAngle": -0.5, "distance": 7, "exposure": 1.1, "darkExposure": 1.7 },
     "we": { "url": "we.glb", "startAngle": 2.64, "distance": 6.4, "size": 2.4 },
-    "antennas": { "url": "antennas.glb", "startAngle": 2.64, "distance": 7.6, "elevation": 0.22, "exposure": 1.1, "darkExposure": 1.7 }
   };
   var name = query.get('model');
   var model = Object.prototype.hasOwnProperty.call(MODELS, name) ? MODELS[name] : MODELS.rezus;

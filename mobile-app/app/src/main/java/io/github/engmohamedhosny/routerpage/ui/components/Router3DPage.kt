@@ -58,7 +58,6 @@ internal class Router3DPage(assets: AssetManager) {
             "r3d.js" to "text/javascript",
             "router.glb" to "model/gltf-binary",
             "we.glb" to "model/gltf-binary",
-            "antennas.glb" to "model/gltf-binary",
         )
 
         /** The page showing [model], in [dark] or light; [still] when the phone has animations turned off. */

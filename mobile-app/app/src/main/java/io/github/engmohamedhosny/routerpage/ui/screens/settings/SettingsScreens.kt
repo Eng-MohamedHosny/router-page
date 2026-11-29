@@ -287,14 +287,17 @@ data class AppearanceSettingsState(
     val heroChoices: List<RouterArtId> = DefaultHeroChoices,
 ) {
     companion object {
-        /** A row of the three 3D models, then a row of catalog pictures. */
+        /** A row of the two 3D models, then the owner's seven catalog pictures: a 3 x 3 grid. */
         val DefaultHeroChoices = listOf(
             RouterArtId.Rezus,
             RouterArtId.We,
-            RouterArtId.Antennas,
+            RouterArtId.White2c,
+            RouterArtId.Black3c,
+            RouterArtId.Graphite3,
             RouterArtId.Slate2,
             RouterArtId.Front2,
             RouterArtId.Icon1,
+            RouterArtId.SetA3,
         )
     }
 }
@@ -459,8 +462,10 @@ fun AppearanceSettingsScreen(
                     )
                 }
 
-                // 3-column × 2-row grid (gap: 8dp, tile height: 92dp, radius: 14dp), titles under the pictures
-                val rows = state.heroChoices.chunked(3)
+                // 3 columns (gap: 8dp, tile height: 92dp, radius: 14dp), titles under the pictures; the 3D
+                // models get their own row, the pictures start a new one
+                val (models, pictures) = state.heroChoices.partition { it.is3dHero }
+                val rows = models.chunked(3) + pictures.chunked(3)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     rows.forEach { rowItems ->
                         Row(

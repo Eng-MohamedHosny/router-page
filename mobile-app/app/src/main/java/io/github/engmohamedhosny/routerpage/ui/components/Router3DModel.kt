@@ -36,14 +36,6 @@ enum class Router3DModel(
         poster = R.drawable.r3d_poster_we,
         posterDark = R.drawable.r3d_poster_we_dark,
     ),
-    Antennas(
-        id = "antennas",
-        title = "Black · two antennas",
-        twin = R.drawable.b_router_antennas,
-        still = R.drawable.b_router_antennas,
-        poster = R.drawable.r3d_poster_antennas,
-        posterDark = R.drawable.r3d_poster_antennas_dark,
-    ),
     ;
 
     companion object {

@@ -94,7 +94,7 @@ fun rememberBoardColors(): BoardColors {
 
 /**
  * A router picture as the hero, onboarding, error and saved sign-in screens take it: a 3D router
- * ([Rezus], [We], [Antennas]), or a picture of the desktop catalog.
+ * ([Rezus], [We]), or a picture of the desktop catalog.
  */
 class RouterArtId private constructor(
     val id: String,
@@ -114,16 +114,15 @@ class RouterArtId private constructor(
 
         val Rezus = of3d(Router3DModel.Rezus)
         val We = of3d(Router3DModel.We)
-        val Antennas = of3d(Router3DModel.Antennas)
-        private val models = listOf(Rezus, We, Antennas)
+        private val models = listOf(Rezus, We)
         private val pictures = RouterImage.entries.map { RouterArtId(it.id, it.res, it.title, image = it) }
 
         fun of(image: RouterImage): RouterArtId = pictures[image.ordinal]
 
         val White2c = of(RouterImage.White2c)
         val SetA3 = of(RouterImage.SetA3)
-        /** The desktop retired black3c for its twin. */
-        val Black3c = of(RouterImage.Black3e)
+        /** The desktop retired black3c; on the phone every black look-alike became black3b. */
+        val Black3c = of(RouterImage.Black3b)
         val SetA6 = of(RouterImage.SetA6)
         val SetB1 = of(RouterImage.SetB1)
         val Graphite3 = of(RouterImage.Graphite3)

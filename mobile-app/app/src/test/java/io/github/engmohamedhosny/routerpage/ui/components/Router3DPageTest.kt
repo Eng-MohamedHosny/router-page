@@ -30,7 +30,7 @@ class Router3DPageTest {
 
     @Test
     fun servesThePageAndItsFiles() {
-        val files = listOf("index.html", "pace.js", "router3d.js", "r3d.js", "router.glb", "we.glb", "antennas.glb")
+        val files = listOf("index.html", "pace.js", "router3d.js", "r3d.js", "router.glb", "we.glb")
         for (name in files) {
             assertTrue(name, served("https://appassets.androidplatform.net/r3d/$name") > 0)
         }

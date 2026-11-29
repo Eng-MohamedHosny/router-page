@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -180,16 +181,18 @@ private fun RowScope.AuthorButton(
 internal fun AuthorCard(onAuthorLink: (AuthorLink) -> Unit) {
     val palette = RouterPageTheme.palette
     InfoCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        // the owner's choice (B): the photo on top, large, the name centred under it
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Image(
                 painter = painterResource(R.drawable.author),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(128.dp)
                     .border(1.dp, palette.divider, CircleShape)
                     .padding(1.dp)
                     .border(3.dp, palette.soft, CircleShape)
@@ -199,7 +202,8 @@ internal fun AuthorCard(onAuthorLink: (AuthorLink) -> Unit) {
             Text(
                 text = stringResource(R.string.info_created_by),
                 style = rpStyle(15f, Bold, palette.fg, line = 1.35f),
-                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         AuthorButtons(onAuthorLink)

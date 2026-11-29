@@ -32,13 +32,17 @@ function textNodes(el: Element, text: string): Node[] {
   let at = 0;
   for (const m of text.matchAll(LTR_RUN)) {
     if (!HAS_DIGIT.test(m[0])) continue;
-    if (m.index! > at) out.push(document.createTextNode(text.slice(at, m.index)));
+    let start = m.index!;
+    let end = start + m[0].length;
+    // "(192.168.1.x)": the brackets go inside the run, or the pair would be split across two levels and mirror
+    if (text[start - 1] === '(' && text[end] === ')' && start - 1 >= at) { start--; end++; }
+    if (start > at) out.push(document.createTextNode(text.slice(at, start)));
     const b = document.createElement('bdi');
     b.setAttribute('dir', 'ltr');
     b.className = 'ltr-run';
-    b.textContent = m[0];
+    b.textContent = text.slice(start, end);
     out.push(b);
-    at = m.index! + m[0].length;
+    at = end;
   }
   if (at < text.length || !out.length) out.push(document.createTextNode(text.slice(at)));
   return out;

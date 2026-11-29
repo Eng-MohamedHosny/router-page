@@ -51,7 +51,10 @@ import io.github.engmohamedhosny.routerpage.ui.components.Bold
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.FieldLabel
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArt
+import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
+import io.github.engmohamedhosny.routerpage.ui.components.routerImageForRes
 import io.github.engmohamedhosny.routerpage.ui.components.Scrim
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
 import io.github.engmohamedhosny.routerpage.ui.components.SvgIcon
@@ -102,6 +105,17 @@ data class HttpAuthCallbacks(
     val onSignIn: () -> Unit = {},
 )
 
+/** [image] with its lights lit and holding still, where it is one of the catalog's. */
+@Composable
+private fun RouterStill(@DrawableRes image: Int, modifier: Modifier, alpha: Float) {
+    val art = routerImageForRes(image)
+    if (art != null) {
+        RouterArt(art, modifier, alpha = alpha, animate = false)
+    } else {
+        RouterPicture(image, modifier, alpha)
+    }
+}
+
 /** The board's stand-in for the page behind a prompt: the router's picture and name. */
 @Composable
 fun DimmedRouter(name: String, @DrawableRes image: Int, modifier: Modifier = Modifier) {
@@ -112,7 +126,8 @@ fun DimmedRouter(name: String, @DrawableRes image: Int, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
-        RouterPicture(image, Modifier.size(150.dp, 120.dp), alpha = 0.9f)
+        // behind a blurred scrim: still, so that the blur is not redone every frame
+        RouterStill(image, Modifier.size(150.dp, 120.dp), alpha = 0.9f)
         Text(
             name,
             style = rpStyle(20f, ExtraBold, RouterPageTheme.palette.fg, align = TextAlign.Center),
@@ -209,7 +224,8 @@ fun SignInPromptSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RouterPicture(state.image, Modifier.size(38.dp))
+            val art = routerImageForRes(state.image)
+            if (art != null) RouterArt(art, Modifier.size(38.dp)) else RouterPicture(state.image, Modifier.size(38.dp))
             Column(Modifier.weight(1f)) {
                 Text(state.routerName, style = rpStyle(14f, Bold, p.fg))
                 Text("${state.url} · ${state.user}", style = rpStyle(12.5f, color = p.muted, ltr = true))
@@ -254,7 +270,7 @@ fun HttpAuthScreen(
     state: HttpAuthUiState,
     callbacks: HttpAuthCallbacks,
     modifier: Modifier = Modifier,
-    behind: @Composable BoxScope.() -> Unit = { DimmedRouter("", R.drawable.router_set_a6) },
+    behind: @Composable BoxScope.() -> Unit = { DimmedRouter("", RouterImage.SetA6.res) },
 ) {
     PromptScaffold(topBar, callbacks.topBar, onDismiss = {}, modifier, behind) {
         Box(

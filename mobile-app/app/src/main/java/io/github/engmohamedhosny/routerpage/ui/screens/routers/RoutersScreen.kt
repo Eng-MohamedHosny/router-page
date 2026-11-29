@@ -70,6 +70,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.Bold
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.Medium
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArt
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
@@ -339,13 +340,15 @@ private fun Tile(router: RouterCardUi, menuOpen: Boolean, callbacks: RoutersCall
                     .floorShadow(p.floor),
                 contentAlignment = Alignment.Center,
             ) {
-                RouterPicture(
-                    router.image.res,
-                    Modifier
-                        .fillMaxWidth(0.8f)
-                        .height(76.dp),
-                    alpha = if (offline) 0.5f else 1f,
-                )
+                val art = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(76.dp)
+                // an offline router is the dimmed picture alone: no lights
+                if (offline) {
+                    RouterPicture(router.image.res, art, alpha = 0.5f)
+                } else {
+                    RouterArt(router.image, art)
+                }
             }
             Text(router.name, style = rpStyle(14.5f, Bold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -437,7 +440,7 @@ private fun RouterMenuSheet(router: RouterCardUi, callbacks: RoutersCallbacks, m
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RouterPicture(router.image.res, Modifier.size(40.dp))
+                RouterArt(router.image, Modifier.size(40.dp))
                 Column {
                     Text(router.name, style = rpStyle(15f, ExtraBold, p.fg), maxLines = 1)
                     Text(

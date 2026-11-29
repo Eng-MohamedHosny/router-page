@@ -7,6 +7,7 @@ import io.github.engmohamedhosny.routerpage.discovery.TlsSummary
 import io.github.engmohamedhosny.routerpage.proxy.UpstreamTlsInfo
 import io.github.engmohamedhosny.routerpage.session.ShortBodyInfo
 import io.github.engmohamedhosny.routerpage.signin.SavedRouter
+import io.github.engmohamedhosny.routerpage.ui.components.DefaultRouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterStatus
 import io.github.engmohamedhosny.routerpage.ui.screens.common.RouterArtId
@@ -58,18 +59,10 @@ fun startRouters(
     )
 }
 
-fun RouterImage.art(): RouterArtId = when (this) {
-    RouterImage.White2c -> RouterArtId.White2c
-    RouterImage.SetA3 -> RouterArtId.SetA3
-    RouterImage.Black3c -> RouterArtId.Black3c
-    RouterImage.SetA6 -> RouterArtId.SetA6
-    RouterImage.Graphite3 -> RouterArtId.Graphite3
-    RouterImage.Slate2 -> RouterArtId.Slate2
-    RouterImage.SetB1 -> RouterArtId.SetB1
-}
+fun RouterImage.art(): RouterArtId = RouterArtId.of(this)
 
-fun RouterArtId.image(): RouterImage =
-    RouterImage.entries.firstOrNull { it.art() == this } ?: RouterImage.White2c
+/** The 3D router is not a saved router's picture. */
+fun RouterArtId.image(): RouterImage = image ?: DefaultRouterImage
 
 fun savedSignIns(routers: List<SavedRouter>, icon: (String) -> RouterImage): List<SavedSignInItem> =
     routers.filter { it.hasPassword }.map {

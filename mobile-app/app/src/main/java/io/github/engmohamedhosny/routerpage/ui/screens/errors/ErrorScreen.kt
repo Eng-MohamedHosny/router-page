@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArt
 import io.github.engmohamedhosny.routerpage.ui.components.AddressPillContent
 import io.github.engmohamedhosny.routerpage.ui.components.BrowserTopBar
 import io.github.engmohamedhosny.routerpage.ui.components.GlassSurface
@@ -463,15 +464,19 @@ fun RouterErrorScreen(
                     ) {
                         if (spec.useRouterImage) {
                             val grayMatrix = ColorMatrix().apply { setToSaturation(0.1f) }
-                            Image(
-                                painter = painterResource(state.routerArt.drawableRes),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.colorMatrix(grayMatrix),
-                                modifier = Modifier
-                                    .size(width = 130.dp, height = 100.dp)
-                                    .alpha(0.7f),
-                            )
+                            val art = Modifier.size(width = 130.dp, height = 100.dp)
+                            val image = state.routerArt.image
+                            if (image != null) {
+                                RouterArt(image, art, alpha = 0.7f, colorFilter = ColorFilter.colorMatrix(grayMatrix))
+                            } else {
+                                Image(
+                                    painter = painterResource(state.routerArt.drawableRes),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = ColorFilter.colorMatrix(grayMatrix),
+                                    modifier = art.alpha(0.7f),
+                                )
+                            }
                         } else if (spec.icon != null) {
                             val iconTileShape = RoundedCornerShape(26.dp)
                             Box(

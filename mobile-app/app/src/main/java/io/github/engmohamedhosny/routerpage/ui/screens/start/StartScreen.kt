@@ -81,6 +81,7 @@ import io.github.engmohamedhosny.routerpage.ui.components.ExtraBold
 import io.github.engmohamedhosny.routerpage.ui.components.HeroRouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.Medium
 import io.github.engmohamedhosny.routerpage.ui.components.Router3DHero
+import io.github.engmohamedhosny.routerpage.ui.components.RouterArt
 import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
 import io.github.engmohamedhosny.routerpage.ui.components.RouterPicture
 import io.github.engmohamedhosny.routerpage.ui.components.SemiBold
@@ -511,7 +512,12 @@ private fun MiniRouter(router: StartRouter, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RouterPicture(router.image.res, Modifier.size(40.dp), alpha = if (router.online) 1f else 0.5f)
+        // an offline router is the dimmed picture alone: no lights
+        if (router.online) {
+            RouterArt(router.image, Modifier.size(40.dp))
+        } else {
+            RouterPicture(router.image.res, Modifier.size(40.dp), alpha = 0.5f)
+        }
         Column {
             Text(router.name, style = rpStyle(13f, Bold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(

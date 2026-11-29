@@ -60,7 +60,7 @@ object Samples {
         routers = listOf(
             StartRouter("1", "Home router", "192.168.1.250", RouterImage.White2c, true),
             StartRouter("2", "Living room AP", "192.168.1.2", RouterImage.SetA3, true),
-            StartRouter("3", "Upstairs extender", "192.168.1.3", RouterImage.Black3c, false),
+            StartRouter("3", "Upstairs extender", "192.168.1.3", RouterImage.Black3e, false),
             StartRouter("4", "WE modem", "192.168.1.1", RouterImage.SetA6, true),
         ),
     )
@@ -109,7 +109,7 @@ object Samples {
     private val allRouters = listOf(
         RouterCardUi("1", "Home router", "192.168.1.250", RouterImage.White2c, RouterStatus.Online, "admin", "HG531"),
         RouterCardUi("2", "Living room AP", "192.168.1.2", RouterImage.SetA3, RouterStatus.Online),
-        RouterCardUi("3", "Upstairs extender", "192.168.1.3", RouterImage.Black3c, RouterStatus.Offline, "admin"),
+        RouterCardUi("3", "Upstairs extender", "192.168.1.3", RouterImage.Black3e, RouterStatus.Offline, "admin"),
         RouterCardUi("4", "WE modem", "192.168.1.1", RouterImage.SetA6, RouterStatus.Online),
         RouterCardUi("5", "Garage AP", "192.168.1.5", RouterImage.Graphite3, RouterStatus.Online),
         RouterCardUi("6", "Office router", "10.0.0.1", RouterImage.Slate2, RouterStatus.Online, "admin"),
@@ -144,7 +144,7 @@ object Samples {
         tabCount = 2,
         loadingProgress = 0.30f,
     )
-    val ask = SignInPromptUiState("WE modem", "http://192.168.1.1", "admin", R.drawable.router_set_a6)
+    val ask = SignInPromptUiState("WE modem", "http://192.168.1.1", "admin", RouterImage.SetA6.res)
 
     val authBar = TopBarState(
         AddressPillContent.Page(PageSecurity.Local, "192.168.1.3"),

@@ -8,12 +8,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.engmohamedhosny.routerpage.R
+import io.github.engmohamedhosny.routerpage.ui.components.RouterImage
+import io.github.engmohamedhosny.routerpage.ui.components.findRouterImage
 import io.github.engmohamedhosny.routerpage.ui.theme.RouterPageTheme
 
 /**
  * Mobile design-handoff board tokens (`TK` in `docs/mobile/design-handoff/project/` boards)
  * that extend [io.github.engmohamedhosny.routerpage.ui.theme.RpPalette] without modifying
- * `ui/theme` or `ui/components`.
+ * `ui/theme`.
  *
  * Light values match Sky light (English rows); dark values match Graphite dark (Arabic rows).
  */
@@ -90,20 +92,37 @@ fun rememberBoardColors(): BoardColors {
 }
 
 /**
- * Router hardware artwork bundled from `docs/mobile/design-handoff/assets/` with a `b_` prefix
- * for part B (to be deduped with part A on integration).
+ * A router picture as the hero, onboarding, error and saved sign-in screens take it: the 3D router
+ * [Rezus], or any picture of the desktop catalog.
  */
-enum class RouterArtId(
+class RouterArtId private constructor(
     val id: String,
     @DrawableRes val drawableRes: Int,
+    /** The catalog picture; null for the 3D router. */
+    val image: RouterImage? = null,
     val is3dHero: Boolean = false,
 ) {
-    Rezus("rezus", R.drawable.b_router_rezus, is3dHero = true),
-    White2c("white2c", R.drawable.b_router_white2c),
-    SetA3("setA3", R.drawable.b_router_seta3),
-    Black3c("black3c", R.drawable.b_router_black3c),
-    SetA6("setA6", R.drawable.b_router_seta6),
-    SetB1("setB1", R.drawable.b_router_setb1),
-    Graphite3("graphite3", R.drawable.b_router_graphite3),
-    Slate2("slate2", R.drawable.b_router_slate2),
+    override fun toString(): String = "RouterArtId($id)"
+
+    companion object {
+        val Rezus = RouterArtId("rezus", R.drawable.b_router_rezus, is3dHero = true)
+        private val pictures = RouterImage.entries.map { RouterArtId(it.id, it.res, it) }
+
+        fun of(image: RouterImage): RouterArtId = pictures[image.ordinal]
+
+        val White2c = of(RouterImage.White2c)
+        val SetA3 = of(RouterImage.SetA3)
+        /** The desktop retired black3c for its twin. */
+        val Black3c = of(RouterImage.Black3e)
+        val SetA6 = of(RouterImage.SetA6)
+        val SetB1 = of(RouterImage.SetB1)
+        val Graphite3 = of(RouterImage.Graphite3)
+        val Slate2 = of(RouterImage.Slate2)
+
+        val entries: List<RouterArtId> = listOf(Rezus) + pictures
+
+        /** The art stored as [stored], or null when there is none by that name. */
+        fun find(stored: String?): RouterArtId? =
+            if (stored == Rezus.id) Rezus else findRouterImage(stored)?.let(::of)
+    }
 }

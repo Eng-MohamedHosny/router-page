@@ -269,6 +269,7 @@ export class Hub {
         { title: 'Router We (3D model)', author: 'AmrTi70', license: 'CC BY 4.0', url: 'https://sketchfab.com/' },
         { title: 'Router with antennas (3D model)', author: 'assetfactory', license: 'Sketchfab Standard' },
         { title: 'Plus Jakarta Sans', author: 'Tokotype', license: 'SIL Open Font License 1.1' },
+        { title: 'Cairo', author: 'The Cairo Project Authors', license: 'SIL Open Font License 1.1' },
       ],
     }),
     'settings.get': () => this.settings,

@@ -7,6 +7,7 @@ Status values: `licensed`, `CC BY: credit needed`, `stock comp: MUST be licensed
 | Asset | Source | Licence | Status |
 |---|---|---|---|
 | `fonts/plus-jakarta-sans-latin-{400,500,600,700,800}-normal.woff2` | Plus Jakarta Sans by Tokotype, via the `@fontsource/plus-jakarta-sans` npm package | SIL Open Font License 1.1 (`fonts/OFL.txt`) | licensed |
+| `fonts/cairo-arabic-{400,500,600,700,800}-normal.woff2` | Cairo by Mohamed Gaber (The Cairo Project Authors), Arabic subset via the `@fontsource/cairo` npm package | SIL Open Font License 1.1 (`fonts/OFL-Cairo.txt`) | licensed |
 
 ## 3D models (Modern build only, embedded in `hero3d.js`)
 

@@ -21,6 +21,19 @@ describe('tab strip geometry', () => {
     expect(dropIndex(500, 1280, 0)).toBe(0);
   });
 
+  it('RTL mirrors the strip: the app icon at the right edge, tabs growing leftward, captions at the left', () => {
+    // the first tab spans 1280-50-230 .. 1280-50
+    expect(dropIndex(1279, 1280, 3, true)).toBe(0);
+    expect(dropIndex(1280 - 50 - 114, 1280, 3, true)).toBe(0);
+    expect(dropIndex(1280 - 50 - 116, 1280, 3, true)).toBe(1);
+    expect(dropIndex(1280 - 50 - 230 * 2, 1280, 3, true)).toBe(2);
+    // over the caption buttons (left edge): after the last tab
+    expect(dropIndex(20, 1280, 3, true)).toBe(3);
+    const work = { x: 0, y: 0, width: 1920, height: 1032 };
+    // the first tab's middle (1280-50-115 = 1115) lands under the pointer
+    expect(tearOffPosition({ x: 1600, y: 300 }, { width: 1280, height: 800 }, work, true)).toEqual({ x: 485, y: 279 });
+  });
+
   const a = { window: 'a', bounds: { x: 100, y: 100, width: 1000, height: 700 }, tabs: 2 };
   const b = { window: 'b', bounds: { x: 600, y: 50, width: 1000, height: 700 }, tabs: 3 };
 

@@ -58,9 +58,11 @@ function append(el: Element, c: Child): void {
 /**
  * A user-chosen value (a router name, a page title) placed inside a translated sentence: First Strong Isolate ..
  * Pop Directional Isolate, so an English name in an Arabic sentence (or the reverse) keeps its own order and
- * does not drag the punctuation around it. Invisible in both directions.
+ * does not drag the punctuation around it. Only in RTL: in LTR the marks would buy nothing and would leak into
+ * accessible names and copied text.
  */
-export const isolate = (s: string): string => '⁨' + s + '⁩';
+export const isolate = (s: string): string =>
+  (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? '⁨' + s + '⁩' : s);
 
 export function setStyle(el: HTMLElement | SVGElement, style: Attrs['style']): void {
   if (!style) return;

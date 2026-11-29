@@ -1,8 +1,52 @@
+<div align="center">
+
+<img src="browser/build/icon.svg" width="112" alt="Router Page icon">
+
 # Router Page
 
-**A browser built for one job: opening your router's settings page.**
+**The browser that opens your router's settings page, even when Chrome refuses.**
 
-Many ISP routers still serve their admin page over old TLS (1.0/1.1), weak ciphers or self-signed certificates. Modern browsers block those pages with security errors, so you can't reach your own router. Router Page opens them safely: it only talks to addresses on your local network, so the old protocols it allows never reach the internet.
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0A84FF?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Eng-MohamedHosny/router-page/releases)
+&nbsp;
+[![Download for Android](https://img.shields.io/badge/Download-Android-34A853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Eng-MohamedHosny/router-page/releases/tag/android-v0.1.0)
+
+<br>
+
+<img src="docs/readme/compat.svg" width="860" alt="Chrome, Edge, Brave and Firefox can't open an old router admin page; Router Page opens it">
+
+</div>
+
+## The problem
+
+Many ISP routers still serve their admin page over **old TLS (1.0/1.1), weak ciphers or self-signed certificates**. Every modern browser blocks those pages with security errors such as `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`, so you can't change your own Wi-Fi password or settings.
+
+**Router Page** opens them. It only connects to addresses on your local network, so the old protocols it allows never reach the internet.
+
+<div align="center">
+<img src="docs/readme/how-it-works.svg" width="860" alt="How it works: join your router's network, open Router Page, the admin page opens">
+</div>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="68%" align="center"><img src="docs/readme/windows.png" alt="Router Page on Windows"><br><sub><b>Windows</b></sub></td>
+    <td width="16%" align="center"><img src="docs/readme/android-start.png" alt="Router Page on Android"><br><sub><b>Android</b></sub></td>
+    <td width="16%" align="center"><img src="docs/readme/android-about.png" alt="About screen on Android"><br><sub><b>About</b></sub></td>
+  </tr>
+</table>
+
+## Features
+
+| | |
+|---|---|
+| 🔓 **Opens blocked router pages** | Legacy TLS 1.0–1.2, old ciphers and self-signed certificates |
+| 🏠 **Local network only** | 192.168.x.x, 10.x.x.x and other private addresses; nothing on the internet is reachable |
+| 📡 **Finds your router** | Detects the router on your network and keeps a list of your routers with their status |
+| 🔑 **Saved sign-in** | Optional, encrypted on your device |
+| 🗂️ **A real browser** | Tabs, find on page, zoom and downloads |
+| 🎨 **Looks good** | Light and dark themes, three colour schemes, English and Arabic |
+| 🔄 **Safe updates** | Tells you when a new version is out; updates are signed |
 
 ## Download
 
@@ -13,17 +57,6 @@ Get the latest version from **[Releases](https://github.com/Eng-MohamedHosny/rou
 | Windows 10/11 (64-bit) | `RouterPage-<version>-windows-x64-setup.exe` (installer) or `-windows-x64-portable.zip` |
 | Windows 7/8 or 32-bit | `RouterPage-<version>-windows-x86-setup.exe` or `-windows-x86-portable.zip` |
 | Android 7.0+ | `RouterPage-<version>-android.apk` |
-
-Both apps check for updates themselves and only tell you when there is one. Updates are signed: Windows builds verify an Ed25519 signature, and Android only installs an update signed with the same key.
-
-## Features
-
-- Opens router pages that Chrome, Edge and Firefox refuse (legacy TLS 1.0–1.2, old ciphers, self-signed certificates)
-- Local addresses only (192.168.x.x, 10.x.x.x, …): nothing on the internet is reachable through it
-- Finds your router on the network and remembers your routers
-- Optional saved sign-in, stored encrypted on your device
-- Tabs, find on page, zoom, downloads
-- Light and dark themes, English and Arabic
 
 ## Repository layout
 
@@ -55,4 +88,7 @@ Release builds are signed with keys that are not in this repository.
 
 ## Author
 
-Created by **Eng. Mohamed Hosny**: [GitHub](https://github.com/Eng-MohamedHosny)
+<a href="https://github.com/Eng-MohamedHosny"><img src="https://github.com/Eng-MohamedHosny.png" width="56" align="left" style="border-radius:50%" alt=""></a>
+
+Created by **Eng. Mohamed Hosny**<br>
+[GitHub](https://github.com/Eng-MohamedHosny) · [LinkedIn](https://www.linkedin.com/in/eng-mohamedhosny)

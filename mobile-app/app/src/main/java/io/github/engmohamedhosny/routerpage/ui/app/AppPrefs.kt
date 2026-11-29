@@ -12,12 +12,13 @@ import io.github.engmohamedhosny.routerpage.ui.screens.splash.DefaultSplashConce
 import io.github.engmohamedhosny.routerpage.ui.screens.splash.SplashConcept
 import io.github.engmohamedhosny.routerpage.ui.theme.ThemeMode
 import io.github.engmohamedhosny.routerpage.ui.theme.ThemeOption
+import io.github.engmohamedhosny.routerpage.update.UpdateStore
 
 /**
  * The app's own settings, observable by Compose. No secrets: passwords are only ever in the vault.
  * Excluded from backups with everything else (`data_extraction_rules.xml`).
  */
-class AppPrefs(private val store: SharedPreferences) {
+class AppPrefs(private val store: SharedPreferences) : UpdateStore {
 
     constructor(context: Context) : this(context.getSharedPreferences("app", Context.MODE_PRIVATE))
 
@@ -33,6 +34,22 @@ class AppPrefs(private val store: SharedPreferences) {
         store.getString(RECENTS, null).orEmpty().split('\n').filter { it.isNotEmpty() },
     )
     private var iconsVersion by mutableStateOf(0)
+    private var checkUpdatesState by mutableStateOf(store.getBoolean(UPDATES, true))
+
+    override var checkUpdates: Boolean
+        get() = checkUpdatesState
+        set(value) {
+            checkUpdatesState = value
+            store.edit().putBoolean(UPDATES, value).apply()
+        }
+
+    override var lastUpdateCheck: Long
+        get() = store.getLong(UPDATE_CHECKED, 0L)
+        set(value) = store.edit().putLong(UPDATE_CHECKED, value).apply()
+
+    override var skippedUpdate: Int
+        get() = store.getInt(UPDATE_SKIPPED, 0)
+        set(value) = store.edit().putInt(UPDATE_SKIPPED, value).apply()
 
     var onboardingDone: Boolean
         get() = onboardingState
@@ -130,5 +147,8 @@ class AppPrefs(private val store: SharedPreferences) {
         const val RECENTS = "recents"
         const val ICON = "icon."
         const val HINT = "hint."
+        const val UPDATES = "update.check"
+        const val UPDATE_CHECKED = "update.checked"
+        const val UPDATE_SKIPPED = "update.skipped"
     }
 }

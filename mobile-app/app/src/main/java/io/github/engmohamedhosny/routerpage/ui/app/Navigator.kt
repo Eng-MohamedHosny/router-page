@@ -47,8 +47,12 @@ fun screenFor(section: SettingsSection): AppScreen? = when (section) {
     SettingsSection.About -> AppScreen.About
 }
 
-/** The page an About row opens; null for the welcome tour, which starts over at its first step. */
+/**
+ * The page an About row opens; null for the welcome tour, which starts over at its first step, and
+ * for the update check, which opens no page.
+ */
 fun screenFor(action: AboutLinkAction): AppScreen? = when (action) {
+    AboutLinkAction.CheckForUpdates -> null
     AboutLinkAction.HelpAndFeedback -> AppScreen.Help
     AboutLinkAction.ShowWelcomeTour -> null
     AboutLinkAction.Privacy -> AppScreen.Privacy

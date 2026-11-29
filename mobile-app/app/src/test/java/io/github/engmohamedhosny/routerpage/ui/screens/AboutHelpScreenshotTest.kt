@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -65,7 +66,7 @@ class AboutHelpScreenshotTest {
     }
 
     private fun general(mode: ThemeMode, name: String) = capture(name, mode) {
-        GeneralSettingsScreen(onBack = {}, onShowTour = {})
+        GeneralSettingsScreen(onBack = {}, onShowTour = {}, checkUpdates = true, onCheckUpdatesChange = {})
     }
 
     // the long pages are captured whole
@@ -118,14 +119,33 @@ class AboutHelpScreenshotTest {
                 )
             }
         }
-        for (label in listOf("GitHub", "LinkedIn", "Privacy", "Open-source licences")) {
+        for (label in listOf("GitHub", "LinkedIn", "Privacy", "Open-source licences", "Check for updates")) {
             composeRule.onNodeWithText(label).performScrollTo().performClick()
         }
         composeRule.waitForIdle()
         assertEquals(
-            listOf(AuthorLink.GitHub, AuthorLink.LinkedIn, AboutLinkAction.Privacy, AboutLinkAction.OpenSourceLicences),
+            listOf(
+                AuthorLink.GitHub,
+                AuthorLink.LinkedIn,
+                AboutLinkAction.Privacy,
+                AboutLinkAction.OpenSourceLicences,
+                AboutLinkAction.CheckForUpdates,
+            ),
             tapped,
         )
+    }
+
+    @Test
+    fun general_switch_reports_the_new_value() {
+        val changes = mutableListOf<Boolean>()
+        composeRule.setContent {
+            RouterPageTheme(mode = ThemeMode.Light, isLowRamOverride = false) {
+                GeneralSettingsScreen(onBack = {}, onShowTour = {}, checkUpdates = true, onCheckUpdatesChange = { changes += it })
+            }
+        }
+        composeRule.onNodeWithContentDescription("Check for updates").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(false), changes)
     }
 
     @Test

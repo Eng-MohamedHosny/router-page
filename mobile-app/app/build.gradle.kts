@@ -20,6 +20,8 @@ android {
         versionCode = 1
         versionName = "0.0.1-m0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The public repo whose releases the update notifier reads (docs/mobile/updater-notes.md).
+        buildConfigField("String", "UPDATE_REPO", "\"Eng-MohamedHosny/router-page-releases\"")
     }
 
     signingConfigs {

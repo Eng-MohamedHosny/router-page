@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import io.github.engmohamedhosny.routerpage.ui.components.RpIcons
 import androidx.compose.ui.layout.ContentScale
@@ -926,7 +927,8 @@ fun AboutScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val badgeShape = RoundedCornerShape(22.dp)
-                Box(
+                SignalBadge(
+                    color = Color(0xFF0A7CC2),
                     modifier = Modifier
                         .size(76.dp)
                         .shadow(
@@ -937,16 +939,9 @@ fun AboutScreen(
                             spotColor = palette.cardShadow,
                         )
                         .clip(badgeShape)
-                        .background(Color(0xFFDCEFFB)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = BoardIcons.RouterApp,
-                        contentDescription = null,
-                        tint = Color(0xFF0A7CC2),
-                        modifier = Modifier.size(46.dp),
-                    )
-                }
+                        .background(Color(0xFFDCEFFB))
+                        .testTag("rp-about-badge"),
+                )
 
                 Text(
                     text = stringResource(R.string.app_name),

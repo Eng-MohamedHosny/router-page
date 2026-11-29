@@ -1,5 +1,6 @@
 package io.github.engmohamedhosny.routerpage.ui.components.motion
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -47,6 +49,16 @@ object Motion {
     const val MENU = 150
     const val SCREEN = 220
     const val SWIPE_OUT = 180
+}
+
+/**
+ * True when the system's animations are off ("Remove animations"), for looping decoration that has
+ * to hold still, fully drawn, instead of only running instantly.
+ */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
 
 /** What last was not null, so that it can still be drawn while it leaves. */
